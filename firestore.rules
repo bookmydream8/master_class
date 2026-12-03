@@ -201,6 +201,23 @@ service cloud.firestore {
         allow update, delete: if isOwner(uid);
       }
 
+      match /joined/{listingId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['listingId', 'title', 'masterName', 'schedule', 'city'])
+          && request.resource.data.listingId == listingId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 200
+          && request.resource.data.masterName is string
+          && request.resource.data.masterName.size() <= 120
+          && request.resource.data.schedule is string
+          && request.resource.data.schedule.size() <= 120
+          && request.resource.data.city is string
+          && request.resource.data.city.size() <= 80;
+        allow delete: if isOwner(uid);
+      }
+
       match /following/{masterId} {
         allow read: if isOwner(uid);
         allow create, delete: if isOwner(uid) && masterId.size() > 0 && masterId.size() <= 80;
@@ -1013,6 +1030,68 @@ service cloud.firestore {
       match /reads/{userId} {
         allow read, write: if isOwner(userId);
       }
+    }
+
+    match /groups/{groupId} {
+      function classOwnedByMe(id) {
+        return id is string
+          && id.size() > 0
+          && id.size() <= 80
+          && get(/databases/$(database)/documents/listings/$(id)).data.creatorId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/listings/$(id)).data.get('groupId', '') == groupId;
+      }
+
+      function ownsEveryClass() {
+        let ids = request.resource.data.classIds;
+        return ids.size() == 0
+          || (ids.size() == 1 && classOwnedByMe(ids[0]))
+          || (ids.size() == 2 && classOwnedByMe(ids[0]) && classOwnedByMe(ids[1]))
+          || (ids.size() == 3 && classOwnedByMe(ids[0]) && classOwnedByMe(ids[1]) && classOwnedByMe(ids[2]))
+          || (ids.size() == 4 && classOwnedByMe(ids[0]) && classOwnedByMe(ids[1]) && classOwnedByMe(ids[2]) && classOwnedByMe(ids[3]))
+          || (ids.size() == 5 && classOwnedByMe(ids[0]) && classOwnedByMe(ids[1]) && classOwnedByMe(ids[2]) && classOwnedByMe(ids[3]) && classOwnedByMe(ids[4]))
+          || (ids.size() == 6 && classOwnedByMe(ids[0]) && classOwnedByMe(ids[1]) && classOwnedByMe(ids[2]) && classOwnedByMe(ids[3]) && classOwnedByMe(ids[4]) && classOwnedByMe(ids[5]))
+          || (ids.size() == 7 && classOwnedByMe(ids[0]) && classOwnedByMe(ids[1]) && classOwnedByMe(ids[2]) && classOwnedByMe(ids[3]) && classOwnedByMe(ids[4]) && classOwnedByMe(ids[5]) && classOwnedByMe(ids[6]))
+          || (ids.size() == 8 && classOwnedByMe(ids[0]) && classOwnedByMe(ids[1]) && classOwnedByMe(ids[2]) && classOwnedByMe(ids[3]) && classOwnedByMe(ids[4]) && classOwnedByMe(ids[5]) && classOwnedByMe(ids[6]) && classOwnedByMe(ids[7]));
+      }
+
+      function enrolledInGroup() {
+        let ids = resource.data.classIds;
+        return (ids.size() > 0 && hasMyEnrollment(ids[0]))
+          || (ids.size() > 1 && hasMyEnrollment(ids[1]))
+          || (ids.size() > 2 && hasMyEnrollment(ids[2]))
+          || (ids.size() > 3 && hasMyEnrollment(ids[3]))
+          || (ids.size() > 4 && hasMyEnrollment(ids[4]))
+          || (ids.size() > 5 && hasMyEnrollment(ids[5]))
+          || (ids.size() > 6 && hasMyEnrollment(ids[6]))
+          || (ids.size() > 7 && hasMyEnrollment(ids[7]));
+      }
+
+      function groupShape() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['ownerId', 'name', 'description', 'color', 'classIds', 'createdAt', 'updatedAt'])
+          && data.ownerId == request.auth.uid
+          && data.name is string
+          && data.name.size() > 0
+          && data.name.size() <= 80
+          && data.description is string
+          && data.description.size() <= 300
+          && data.color is string
+          && data.color.size() <= 20
+          && data.classIds is list
+          && data.classIds.size() <= 8
+          && ownsEveryClass();
+      }
+
+      allow get: if signedIn() && (
+        resource.data.ownerId == request.auth.uid || enrolledInGroup()
+      );
+      allow list: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if groupShape();
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && groupShape();
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
     }
 
     match /reports/{reportId} {

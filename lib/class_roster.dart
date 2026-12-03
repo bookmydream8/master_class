@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'firestore_database.dart';
 import 'attendance_place.dart';
@@ -18,14 +19,18 @@ class Attendee {
   final String phone;
   final String batchId;
 
-  Attendee copyWith({String? name, String? age, String? phone, String? batchId}) =>
-      Attendee(
-        id: id,
-        name: name ?? this.name,
-        age: age ?? this.age,
-        phone: phone ?? this.phone,
-        batchId: batchId ?? this.batchId,
-      );
+  Attendee copyWith({
+    String? name,
+    String? age,
+    String? phone,
+    String? batchId,
+  }) => Attendee(
+    id: id,
+    name: name ?? this.name,
+    age: age ?? this.age,
+    phone: phone ?? this.phone,
+    batchId: batchId ?? this.batchId,
+  );
 
   Map<String, String> toMap() => {
     'id': id,
@@ -139,9 +144,8 @@ class ClassRoster {
   final int feeAmount;
   final String feePeriod;
 
-  int attended(String key) => sessionDates
-      .where((date) => marks[date]?[key] == 'present')
-      .length;
+  int attended(String key) =>
+      sessionDates.where((date) => marks[date]?[key] == 'present').length;
 
   int get totalDue => fees.fold(0, (total, fee) => total + fee.amountDue);
 
@@ -161,7 +165,8 @@ int monthsSince(String enrolledAt) {
   return months < 1 ? 1 : months;
 }
 
-bool classSupportsRoster(String format) => format == 'online' || format == 'physical';
+bool classSupportsRoster(String format) =>
+    format == 'online' || format == 'physical';
 
 class ClassRosterStore {
   ClassRosterStore._();
@@ -196,55 +201,57 @@ class ClassRosterStore {
           );
     }
     try {
-    final root = firestore.collection('listings').doc(listingId);
-    final enrollmentDocs = await root.collection('enrollments').get();
-    final attendanceDocs = await root.collection('attendance').get();
-    final feeDocs = await root.collection('fees').get();
-    final enrollments = enrollmentDocs.docs.map(_enrollmentFromDoc).toList();
-    final marks = <String, Map<String, String>>{};
-    final dates = <String>[];
-    for (final doc in attendanceDocs.docs) {
-      dates.add(doc.id);
-      final raw = doc.data()['marks'];
-      marks[doc.id] = raw is Map
-          ? raw.map((key, value) => MapEntry(key.toString(), value.toString()))
-          : {};
-    }
-    dates.sort();
-    if (dates.isEmpty) dates.addAll(_recentDates());
-    final fees = feeDocs.docs.map((doc) {
-      final data = doc.data();
-      final period = (data['feePeriod'] ?? feePeriod).toString();
-      final unit = (data['unitAmount'] as num?)?.toInt() ?? feeAmount;
-      final enrolledAt = (data['enrolledAt'] ?? '').toString();
-      final months = period == 'course' ? 1 : monthsSince(enrolledAt);
-      final due = period == 'course' ? unit : unit * months;
-      final storedPaid = (data['amountPaid'] as num?)?.toInt();
-      final legacyPaid = (data['status'] ?? '') == 'paid';
-      final paid = (storedPaid ?? (legacyPaid ? due : 0)).clamp(0, due);
-      return FeeLine(
-        mcId: (data['mcId'] ?? '').toString(),
-        attendeeId: (data['attendeeId'] ?? '').toString(),
-        attendeeName: (data['attendeeName'] ?? '').toString(),
-        amountDue: due,
-        amountPaid: paid,
-        unitAmount: unit,
-        monthsBilled: months,
-        feePeriod: period == 'course' ? 'course' : 'month',
-        paidAt: (data['paidAt'] ?? '').toString(),
-        utr: (data['utr'] ?? '').toString(),
-        utrStatus: (data['utrStatus'] ?? '').toString(),
-        claimedAmount: (data['claimedAmount'] as num?)?.toInt() ?? 0,
+      final root = firestore.collection('listings').doc(listingId);
+      final enrollmentDocs = await root.collection('enrollments').get();
+      final attendanceDocs = await root.collection('attendance').get();
+      final feeDocs = await root.collection('fees').get();
+      final enrollments = enrollmentDocs.docs.map(_enrollmentFromDoc).toList();
+      final marks = <String, Map<String, String>>{};
+      final dates = <String>[];
+      for (final doc in attendanceDocs.docs) {
+        dates.add(doc.id);
+        final raw = doc.data()['marks'];
+        marks[doc.id] = raw is Map
+            ? raw.map(
+                (key, value) => MapEntry(key.toString(), value.toString()),
+              )
+            : {};
+      }
+      dates.sort();
+      if (dates.isEmpty) dates.addAll(_recentDates());
+      final fees = feeDocs.docs.map((doc) {
+        final data = doc.data();
+        final period = (data['feePeriod'] ?? feePeriod).toString();
+        final unit = (data['unitAmount'] as num?)?.toInt() ?? feeAmount;
+        final enrolledAt = (data['enrolledAt'] ?? '').toString();
+        final months = period == 'course' ? 1 : monthsSince(enrolledAt);
+        final due = period == 'course' ? unit : unit * months;
+        final storedPaid = (data['amountPaid'] as num?)?.toInt();
+        final legacyPaid = (data['status'] ?? '') == 'paid';
+        final paid = (storedPaid ?? (legacyPaid ? due : 0)).clamp(0, due);
+        return FeeLine(
+          mcId: (data['mcId'] ?? '').toString(),
+          attendeeId: (data['attendeeId'] ?? '').toString(),
+          attendeeName: (data['attendeeName'] ?? '').toString(),
+          amountDue: due,
+          amountPaid: paid,
+          unitAmount: unit,
+          monthsBilled: months,
+          feePeriod: period == 'course' ? 'course' : 'month',
+          paidAt: (data['paidAt'] ?? '').toString(),
+          utr: (data['utr'] ?? '').toString(),
+          utrStatus: (data['utrStatus'] ?? '').toString(),
+          claimedAmount: (data['claimedAmount'] as num?)?.toInt() ?? 0,
+        );
+      }).toList();
+      return ClassRoster(
+        enrollments: enrollments,
+        sessionDates: dates,
+        marks: marks,
+        fees: fees,
+        feeAmount: feeAmount,
+        feePeriod: feePeriod,
       );
-    }).toList();
-    return ClassRoster(
-      enrollments: enrollments,
-      sessionDates: dates,
-      marks: marks,
-      fees: fees,
-      feeAmount: feeAmount,
-      feePeriod: feePeriod,
-    );
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') rethrow;
       return ClassRoster(
@@ -282,7 +289,8 @@ class ClassRosterStore {
           if (fee.mcId != enrollment.mcId || kept.contains(fee.attendeeId)) fee,
         for (final attendee in enrollment.attendees)
           if (!current.fees.any(
-            (fee) => fee.mcId == enrollment.mcId && fee.attendeeId == attendee.id,
+            (fee) =>
+                fee.mcId == enrollment.mcId && fee.attendeeId == attendee.id,
           ))
             FeeLine(
               mcId: enrollment.mcId,
@@ -318,8 +326,11 @@ class ClassRosterStore {
       'attendees': enrollment.attendees.map((item) => item.toMap()).toList(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    await _rememberJoinedClass(listingId, enrollment.userId);
     for (final attendee in enrollment.attendees) {
-      final feeRef = root.collection('fees').doc('${enrollment.mcId}_${attendee.id}');
+      final feeRef = root
+          .collection('fees')
+          .doc('${enrollment.mcId}_${attendee.id}');
       final existing = await feeRef.get();
       if (!existing.exists) {
         await feeRef.set({
@@ -363,7 +374,8 @@ class ClassRosterStore {
       );
       final dates = {...current.sessionDates, date}.toList()..sort();
       final marks = {
-        for (final entry in current.marks.entries) entry.key: Map<String, String>.from(entry.value),
+        for (final entry in current.marks.entries)
+          entry.key: Map<String, String>.from(entry.value),
       };
       marks.putIfAbsent(date, () => {});
       marks[date]![attendeeKey] = status;
@@ -408,7 +420,9 @@ class ClassRosterStore {
     required int amountPaid,
   }) async {
     final paid = amountPaid.clamp(0, fee.amountDue);
-    final paidAt = paid > 0 ? DateTime.now().toIso8601String().substring(0, 10) : '';
+    final paidAt = paid > 0
+        ? DateTime.now().toIso8601String().substring(0, 10)
+        : '';
     if (isDemo(listingId)) {
       _ensureDemo();
       final current = _demo[listingId];
@@ -419,7 +433,9 @@ class ClassRosterStore {
         marks: current.marks,
         fees: [
           for (final item in current.fees)
-            item.key == fee.key ? item.copyWith(amountPaid: paid, paidAt: paidAt) : item,
+            item.key == fee.key
+                ? item.copyWith(amountPaid: paid, paidAt: paidAt)
+                : item,
         ],
         feeAmount: current.feeAmount,
         feePeriod: current.feePeriod,
@@ -464,7 +480,11 @@ class ClassRosterStore {
         fees: [
           for (final item in current.fees)
             item.key == fee.key
-                ? item.copyWith(utr: utr, utrStatus: 'submitted', claimedAmount: amount)
+                ? item.copyWith(
+                    utr: utr,
+                    utrStatus: 'submitted',
+                    claimedAmount: amount,
+                  )
                 : item,
         ],
         feeAmount: current.feeAmount,
@@ -505,7 +525,9 @@ class ClassRosterStore {
                     userName: family.userName,
                     attendees: [
                       for (final person in family.attendees)
-                        person.id == attendeeId ? person.copyWith(batchId: batchId) : person,
+                        person.id == attendeeId
+                            ? person.copyWith(batchId: batchId)
+                            : person,
                     ],
                   ),
         ],
@@ -517,7 +539,11 @@ class ClassRosterStore {
       );
       return;
     }
-    final ref = firestore.collection('listings').doc(listingId).collection('enrollments').doc(mcId);
+    final ref = firestore
+        .collection('listings')
+        .doc(listingId)
+        .collection('enrollments')
+        .doc(mcId);
     final snap = await ref.get();
     final attendees = (snap.data()?['attendees'] as List? ?? const [])
         .whereType<Map>()
@@ -567,11 +593,7 @@ class ClassRosterStore {
             ('arun', 'Arun Krishnan', '11', '9886010101'),
           ],
         ),
-        (
-          'MC100511',
-          'Farhan Ali',
-          [('farhan', 'Farhan Ali', '16', '')],
-        ),
+        ('MC100511', 'Farhan Ali', [('farhan', 'Farhan Ali', '16', '')]),
       ],
       presentPattern: const ['present', 'absent', 'present', 'present'],
     );
@@ -601,7 +623,8 @@ class ClassRosterStore {
     required int feeAmount,
     required String feePeriod,
     required List<String> dates,
-    required List<(String, String, List<(String, String, String, String)>)> families,
+    required List<(String, String, List<(String, String, String, String)>)>
+    families,
     required List<String> presentPattern,
   }) {
     final enrollments = <ClassEnrollment>[];
@@ -637,7 +660,9 @@ class ClassRosterStore {
       for (var index = 0; index < attendees.length; index++) {
         final attendee = attendees[index];
         final key = '${family.$1}:${attendee.id}';
-        final months = feePeriod == 'course' ? 1 : (attendees.length > 1 ? 2 : 1);
+        final months = feePeriod == 'course'
+            ? 1
+            : (attendees.length > 1 ? 2 : 1);
         final due = feeAmount * months;
         final paidAmount = feePeriod == 'course'
             ? (familyIndex == 0 ? due : due ~/ 3)
@@ -677,7 +702,9 @@ class ClassRosterStore {
     );
   }
 
-  ClassEnrollment _enrollmentFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  ClassEnrollment _enrollmentFromDoc(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     final data = doc.data();
     final attendees = (data['attendees'] as List? ?? const [])
         .whereType<Map>()
@@ -705,3 +732,30 @@ String _formatDay(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
 String newAttendeeId() => 'a${DateTime.now().microsecondsSinceEpoch}';
+
+Future<void> _rememberJoinedClass(String listingId, String userId) async {
+  if (userId.isEmpty || listingId.startsWith('demo_')) return;
+  try {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.uid != userId) return;
+    final listing = await firestore.collection('listings').doc(listingId).get();
+    final data = listing.data() ?? {};
+    final clock = (data['start_time'] ?? data['class_time'] ?? '').toString();
+    final date = (data['start_date'] ?? '').toString();
+    await firestore
+        .collection('profiles')
+        .doc(userId)
+        .collection('joined')
+        .doc(listingId)
+        .set({
+          'listingId': listingId,
+          'title': (data['title'] ?? 'Class').toString(),
+          'masterName': (data['creatorName'] ?? 'Master').toString(),
+          'schedule': [
+            date,
+            clock,
+          ].where((part) => part.isNotEmpty).join(' · '),
+          'city': (data['city'] ?? '').toString(),
+        });
+  } catch (_) {}
+}

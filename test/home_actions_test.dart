@@ -1,10 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/app_theme.dart';
+import 'package:master_class_mc/class_groups.dart';
 import 'package:master_class_mc/home_actions.dart';
 import 'package:master_class_mc/request_board.dart';
 
 void main() {
+  test('group learners are deduplicated across classes', () {
+    const anita = RosterPerson(
+      userId: 'learner',
+      name: 'Anita',
+      contact: '9845011122',
+      joined: '1 Dec',
+      attendance: '3 of 4',
+      classes: [],
+    );
+    final people = aggregateLearners({
+      'Hindustani vocals': [anita],
+      'Guitar basics': [anita],
+    });
+    expect(people, hasLength(1));
+    expect(people.single.classes, ['Hindustani vocals', 'Guitar basics']);
+  });
+
   test('triangle hits the centre and misses the corner', () {
     final up = trianglePath(const Size(100, 100), true);
     expect(up.contains(const Offset(50, 30)), isTrue);
