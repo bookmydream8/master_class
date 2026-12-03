@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'app_theme.dart';
 import 'category_style.dart';
@@ -436,21 +437,19 @@ class _Banner {
 class ExploreCategory {
   const ExploreCategory({
     required this.label,
-    required this.styleId,
+    required this.pictogram,
     this.category,
     this.focus,
     this.format,
-    this.art,
-    this.icon,
   });
 
   final String label;
-  final String styleId;
+
+  /// Twemoji file name under assets/category_emoji, without the extension.
+  final String pictogram;
   final String? category;
   final String? focus;
   final String? format;
-  final String? art;
-  final IconData? icon;
 
   bool isSelected({
     required String? selectedCategory,
@@ -468,117 +467,60 @@ class ExploreCategory {
 }
 
 /// Home category tiles. The first 16 fill four rows; the rest stay behind More filters.
+/// Pictograms are Twemoji (CC-BY 4.0) so Android and iOS show the same colour artwork.
 const exploreCategories = <ExploreCategory>[
-  ExploreCategory(label: 'Art', styleId: 'arts', category: 'Arts', art: 'arts'),
-  ExploreCategory(
-    label: 'Music',
-    styleId: 'music',
-    category: 'Music',
-    art: 'music',
-  ),
+  ExploreCategory(label: 'Art', pictogram: 'art', category: 'Arts'),
+  ExploreCategory(label: 'Music', pictogram: 'music', category: 'Music'),
   ExploreCategory(
     label: 'Dance',
-    styleId: 'arts',
+    pictogram: 'dance',
     category: 'Music',
     focus: 'Dance',
-    icon: Icons.directions_run,
   ),
   ExploreCategory(
     label: 'Tuition',
-    styleId: 'curriculum',
+    pictogram: 'tuition',
     category: 'Curriculum',
-    art: 'curriculum',
   ),
-  ExploreCategory(
-    label: 'Chess',
-    styleId: 'trading',
-    focus: 'Chess',
-    icon: Icons.grid_on,
-  ),
-  ExploreCategory(
-    label: 'Yoga',
-    styleId: 'yoga',
-    category: 'Yoga',
-    art: 'yoga',
-  ),
-  ExploreCategory(
-    label: 'Coding',
-    styleId: 'ai_tools',
-    category: 'AI Tools',
-    art: 'ai_tools',
-  ),
-  ExploreCategory(
-    label: 'Sports',
-    styleId: 'sports',
-    category: 'Sports',
-    art: 'sports',
-  ),
-  ExploreCategory(
-    label: 'Drama',
-    styleId: 'workshop',
-    focus: 'Drama',
-    icon: Icons.theater_comedy_outlined,
-  ),
-  ExploreCategory(
-    label: 'Cooking',
-    styleId: 'bhagavat_geeta',
-    focus: 'Cooking',
-    icon: Icons.restaurant_outlined,
-  ),
-  ExploreCategory(
-    label: 'Events',
-    styleId: 'workshop',
-    format: 'event',
-    art: 'event',
-  ),
+  ExploreCategory(label: 'Chess', pictogram: 'chess', focus: 'Chess'),
+  ExploreCategory(label: 'Yoga', pictogram: 'yoga', category: 'Yoga'),
+  ExploreCategory(label: 'Coding', pictogram: 'coding', category: 'AI Tools'),
+  ExploreCategory(label: 'Sports', pictogram: 'sports', category: 'Sports'),
+  ExploreCategory(label: 'Drama', pictogram: 'drama', focus: 'Drama'),
+  ExploreCategory(label: 'Cooking', pictogram: 'cooking', focus: 'Cooking'),
+  ExploreCategory(label: 'Events', pictogram: 'events', format: 'event'),
   ExploreCategory(
     label: 'Language',
-    styleId: 'language',
+    pictogram: 'language',
     category: 'Language',
-    art: 'language',
   ),
   ExploreCategory(
     label: 'Foreign Languages',
-    styleId: 'foreign_languages',
+    pictogram: 'foreign',
     category: 'Foreign Languages',
-    art: 'foreign_languages',
   ),
   ExploreCategory(
     label: 'Meditation',
-    styleId: 'meditation',
+    pictogram: 'meditation',
     category: 'Meditation',
-    art: 'meditation',
   ),
   ExploreCategory(
     label: 'Bhagavat Geeta',
-    styleId: 'bhagavat_geeta',
+    pictogram: 'geeta',
     category: 'Bhagavat Geeta',
-    art: 'bhagavat_geeta',
   ),
   ExploreCategory(
     label: 'Workshop',
-    styleId: 'workshop',
+    pictogram: 'workshop',
     category: 'Workshop',
-    art: 'workshop',
   ),
-  ExploreCategory(
-    label: 'Adult',
-    styleId: 'adult',
-    category: 'Adult',
-    art: 'adult',
-  ),
+  ExploreCategory(label: 'Adult', pictogram: 'adult', category: 'Adult'),
   ExploreCategory(
     label: 'Trading',
-    styleId: 'trading',
+    pictogram: 'trading',
     category: 'Trading / Stock',
-    art: 'trading',
   ),
-  ExploreCategory(
-    label: 'Custom',
-    styleId: 'custom',
-    category: 'Custom',
-    art: 'custom',
-  ),
+  ExploreCategory(label: 'Custom', pictogram: 'custom', category: 'Custom'),
 ];
 
 const exploreCategoryCollapsedCount = 16;
@@ -619,9 +561,9 @@ class ExploreCategories extends StatelessWidget {
           itemCount: visible.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 4,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 10,
-            childAspectRatio: 0.64,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 96,
           ),
           itemBuilder: (context, index) {
             final tile = visible[index];
@@ -662,44 +604,46 @@ class _ExploreTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  static const _tileGrey = Color(0xFFF1F2F4);
+  static const _tileGreySelected = Color(0xFFE4E6EA);
+
   @override
   Widget build(BuildContext context) {
-    final style = categoryStyleForId(tile.styleId);
+    final colors = AppPalette.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Column(
         children: [
-          Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: style.tint,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: selected ? style.ink : Colors.transparent,
-                  width: 2,
-                ),
-              ),
-              child: Center(
-                child: tile.art != null
-                    ? HomeIllustration(tile.art!, size: 32)
-                    : Icon(tile.icon, color: style.ink, size: 28),
+          Container(
+            width: 60,
+            height: 60,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? _tileGreySelected : _tileGrey,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected ? colors.accent : Colors.transparent,
+                width: 1.5,
               ),
             ),
+            child: SvgPicture.asset(
+              'assets/category_emoji/${tile.pictogram}.svg',
+              width: 30,
+              height: 30,
+            ),
           ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 28,
-            child: Text(
-              tile.label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: style.ink,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                height: 1.1,
-              ),
+          const SizedBox(height: 6),
+          Text(
+            tile.label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: colors.ink,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              height: 1.15,
+              fontSize: 11,
             ),
           ),
         ],
