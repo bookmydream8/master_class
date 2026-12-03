@@ -534,6 +534,7 @@ class ExploreCategories extends StatelessWidget {
     required this.expanded,
     required this.onToggleExpanded,
     required this.onSelect,
+    this.onAllClasses,
   });
 
   final String? selectedCategory;
@@ -542,10 +543,10 @@ class ExploreCategories extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggleExpanded;
   final ValueChanged<ExploreCategory> onSelect;
+  final VoidCallback? onAllClasses;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
     final visible = expanded
         ? exploreCategories
@@ -553,7 +554,11 @@ class ExploreCategories extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Explore Categories', style: text.titleLarge),
+        AppSectionHeader(
+          title: 'Explore Categories',
+          action: onAllClasses == null ? null : 'All classes',
+          onAction: onAllClasses,
+        ),
         const SizedBox(height: 12),
         GridView.builder(
           shrinkWrap: true,
@@ -678,17 +683,15 @@ class HomeFormatCityBar extends StatelessWidget {
       children: [
         Expanded(
           child: InkWell(
-            onTap: onCity,
+            onTap: onFormat,
             borderRadius: BorderRadius.circular(8),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
-                  Icon(Icons.location_on, size: 18, color: colors.accent),
-                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      cityLabel,
+                      formatLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: style,
@@ -703,16 +706,18 @@ class HomeFormatCityBar extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: InkWell(
-            onTap: onFormat,
+            onTap: onCity,
             borderRadius: BorderRadius.circular(8),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  Icon(Icons.location_on, size: 18, color: colors.accent),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      formatLabel,
+                      cityLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
@@ -755,11 +760,13 @@ class HomeDiscoveries extends StatefulWidget {
     required this.listings,
     required this.onOpen,
     required this.onOpenEvents,
+    required this.onOpenCompetitions,
   });
 
   final List<Map<String, dynamic>> listings;
   final ValueChanged<Map<String, dynamic>> onOpen;
   final VoidCallback onOpenEvents;
+  final VoidCallback onOpenCompetitions;
 
   @override
   State<HomeDiscoveries> createState() => _HomeDiscoveriesState();
@@ -787,6 +794,7 @@ class _HomeDiscoveriesState extends State<HomeDiscoveries> {
             onToggle: () =>
                 setState(() => competitionsOpen = !competitionsOpen),
             onOpen: widget.onOpen,
+            onOpenAll: widget.onOpenCompetitions,
           ),
           const SizedBox(height: 22),
         ],
@@ -988,12 +996,14 @@ class _CompetitionMonth extends StatelessWidget {
     required this.expanded,
     required this.onToggle,
     required this.onOpen,
+    required this.onOpenAll,
   });
 
   final List<Map<String, dynamic>> items;
   final bool expanded;
   final VoidCallback onToggle;
   final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onOpenAll;
 
   @override
   Widget build(BuildContext context) {
@@ -1022,6 +1032,15 @@ class _CompetitionMonth extends StatelessWidget {
                     ],
                   ),
                 ),
+                TextButton(
+                  onPressed: onOpenAll,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('See all'),
+                ),
                 Icon(
                   expanded ? Icons.expand_less : Icons.expand_more,
                   color: colors.ink,
@@ -1034,27 +1053,6 @@ class _CompetitionMonth extends StatelessWidget {
           const SizedBox(height: 8),
           for (final data in preview)
             _CompetitionRow(data: data, onOpen: () => onOpen(data)),
-          if (items.length > 3)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SpotlightListPage(
-                        title: 'Competitions this month',
-                        items: items,
-                        itemBuilder: (data) => _CompetitionRow(
-                          data: data,
-                          onOpen: () => onOpen(data),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                child: Text('See all ${items.length}'),
-              ),
-            ),
         ],
       ],
     );

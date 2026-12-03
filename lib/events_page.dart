@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'catalogue_pages.dart';
 import 'home_illustrations.dart';
 import 'madhura_board.dart' as board;
 import 'madhura_detail.dart';
+import 'pinned_logo_header.dart';
 import 'seed/bangalore_demo.dart';
 
 DateTime? eventStart(Map<String, dynamic> data) {
@@ -61,66 +63,60 @@ List<Map<String, dynamic>> recentlyCompletedEvents(
 
 DateTime _day(DateTime value) => DateTime(value.year, value.month, value.day);
 
-class EventsPage extends StatelessWidget {
-  const EventsPage({super.key, required this.listings});
+/// All events, upcoming first. The only filter is city.
+class EventsPage extends StatefulWidget {
+  const EventsPage({super.key, required this.listings, this.city = ''});
 
   final List<Map<String, dynamic>> listings;
+  final String city;
+
+  @override
+  State<EventsPage> createState() => _EventsPageState();
+}
+
+class _EventsPageState extends State<EventsPage> {
+  late String city = widget.city;
+  int shown = cataloguePageSize;
 
   @override
   Widget build(BuildContext context) {
-    final events = eventCatalogue(listings);
-    final upcoming = upcomingEvents(events);
-    final completed = recentlyCompletedEvents(events);
-    final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Events')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        children: [
-          Row(
-            children: [
-              const HomeIllustration('upcoming_events', size: 52),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'What is on in the next 10 days, and what just finished.',
-                  style: text.bodyMedium?.copyWith(color: colors.muted),
-                ),
-              ),
-            ],
+    final text = Theme.of(context).textTheme;
+    final items = eventCatalogue(widget.listings).where((item) {
+      return listingInCity(item, city);
+    }).toList()..sort(compareUpcoming);
+    final visible = items.take(shown).toList();
+    return PinnedLogoPage(
+      children: [
+        Text('Events', style: text.headlineSmall),
+        const SizedBox(height: 4),
+        Text(
+          'Upcoming first, soonest first',
+          style: text.bodySmall?.copyWith(color: colors.muted),
+        ),
+        const SizedBox(height: 12),
+        CityMenu(
+          city: city,
+          onChanged: (value) => setState(() {
+            city = value;
+            shown = cataloguePageSize;
+          }),
+        ),
+        const SizedBox(height: 12),
+        if (visible.isEmpty)
+          Text(
+            'No events for this city.',
+            style: text.bodyMedium?.copyWith(color: colors.muted),
+          )
+        else
+          for (final item in visible)
+            _EventRow(data: item, whenLabel: listingWhenLabel(item)),
+        if (visible.length < items.length)
+          ShowMoreButton(
+            onPressed: () => setState(() => shown += cataloguePageSize),
           ),
-          const SizedBox(height: 18),
-          Text('Upcoming', style: text.titleLarge),
-          const SizedBox(height: 8),
-          if (upcoming.isEmpty)
-            Text(
-              'No events in the next 10 days.',
-              style: text.bodyMedium?.copyWith(color: colors.muted),
-            )
-          else
-            for (final item in upcoming)
-              _EventRow(data: item, whenLabel: _whenLabel(item)),
-          const SizedBox(height: 18),
-          Text('Recently completed', style: text.titleLarge),
-          const SizedBox(height: 8),
-          if (completed.isEmpty)
-            Text(
-              'No completed events yet.',
-              style: text.bodyMedium?.copyWith(color: colors.muted),
-            )
-          else
-            for (final item in completed)
-              _EventRow(data: item, whenLabel: 'Completed'),
-        ],
-      ),
+      ],
     );
-  }
-
-  String _whenLabel(Map<String, dynamic> data) {
-    final start = eventStart(data);
-    if (start == null) return '';
-    return '${start.day}/${start.month}/${start.year}';
   }
 }
 
@@ -164,6 +160,8 @@ class _EventRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         '$whenLabel · $place',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: text.bodySmall?.copyWith(color: colors.muted),
                       ),
                     ],
