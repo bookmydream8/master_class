@@ -1070,19 +1070,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
               .push(MaterialPageRoute(builder: (_) => const ManagePostsPage())),
         ),
         const SizedBox(height: 18),
-        RequestedClassesRail(
-          listings: _homeCatalogue(),
-          city: city,
-          onViewAll: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => RequestedClassesPage(
-                listings: _homeCatalogue(),
-                initialCity: city,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
         ExploreCategories(
           selectedCategory: null,
           selectedFocus: null,
@@ -1099,6 +1086,19 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           onOpen: (data) => showMasterClassDetails(context, data),
           onOpenEvents: _openEvents,
           onOpenCompetitions: _openCompetitions,
+        ),
+        const SizedBox(height: 22),
+        RequestedClassesRail(
+          listings: _homeCatalogue(),
+          city: city,
+          onViewAll: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => RequestedClassesPage(
+                listings: _homeCatalogue(),
+                initialCity: city,
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 24),
         _homeDivider(context),
