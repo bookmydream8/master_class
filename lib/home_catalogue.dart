@@ -433,56 +433,355 @@ class _Banner {
   final VoidCallback onTap;
 }
 
-class HomeCategoryRail extends StatelessWidget {
-  const HomeCategoryRail({super.key, required this.onOpen});
+class ExploreCategory {
+  const ExploreCategory({
+    required this.label,
+    required this.styleId,
+    this.category,
+    this.focus,
+    this.format,
+    this.art,
+    this.icon,
+  });
 
-  final ValueChanged<String> onOpen;
+  final String label;
+  final String styleId;
+  final String? category;
+  final String? focus;
+  final String? format;
+  final String? art;
+  final IconData? icon;
+
+  bool isSelected({
+    required String? selectedCategory,
+    required String? selectedFocus,
+    required Set<String> selectedFormats,
+  }) {
+    if (format != null) {
+      return selectedFormats.length == 1 &&
+          selectedFormats.contains(format) &&
+          selectedCategory == null &&
+          selectedFocus == null;
+    }
+    return selectedCategory == category && selectedFocus == focus;
+  }
+}
+
+/// Home category tiles. The first 16 fill four rows; the rest stay behind More filters.
+const exploreCategories = <ExploreCategory>[
+  ExploreCategory(label: 'Art', styleId: 'arts', category: 'Arts', art: 'arts'),
+  ExploreCategory(
+    label: 'Music',
+    styleId: 'music',
+    category: 'Music',
+    art: 'music',
+  ),
+  ExploreCategory(
+    label: 'Dance',
+    styleId: 'arts',
+    category: 'Music',
+    focus: 'Dance',
+    icon: Icons.directions_run,
+  ),
+  ExploreCategory(
+    label: 'Tuition',
+    styleId: 'curriculum',
+    category: 'Curriculum',
+    art: 'curriculum',
+  ),
+  ExploreCategory(
+    label: 'Chess',
+    styleId: 'trading',
+    focus: 'Chess',
+    icon: Icons.grid_on,
+  ),
+  ExploreCategory(
+    label: 'Yoga',
+    styleId: 'yoga',
+    category: 'Yoga',
+    art: 'yoga',
+  ),
+  ExploreCategory(
+    label: 'Coding',
+    styleId: 'ai_tools',
+    category: 'AI Tools',
+    art: 'ai_tools',
+  ),
+  ExploreCategory(
+    label: 'Sports',
+    styleId: 'sports',
+    category: 'Sports',
+    art: 'sports',
+  ),
+  ExploreCategory(
+    label: 'Drama',
+    styleId: 'workshop',
+    focus: 'Drama',
+    icon: Icons.theater_comedy_outlined,
+  ),
+  ExploreCategory(
+    label: 'Cooking',
+    styleId: 'bhagavat_geeta',
+    focus: 'Cooking',
+    icon: Icons.restaurant_outlined,
+  ),
+  ExploreCategory(
+    label: 'Events',
+    styleId: 'workshop',
+    format: 'event',
+    art: 'event',
+  ),
+  ExploreCategory(
+    label: 'Language',
+    styleId: 'language',
+    category: 'Language',
+    art: 'language',
+  ),
+  ExploreCategory(
+    label: 'Foreign Languages',
+    styleId: 'foreign_languages',
+    category: 'Foreign Languages',
+    art: 'foreign_languages',
+  ),
+  ExploreCategory(
+    label: 'Meditation',
+    styleId: 'meditation',
+    category: 'Meditation',
+    art: 'meditation',
+  ),
+  ExploreCategory(
+    label: 'Bhagavat Geeta',
+    styleId: 'bhagavat_geeta',
+    category: 'Bhagavat Geeta',
+    art: 'bhagavat_geeta',
+  ),
+  ExploreCategory(
+    label: 'Workshop',
+    styleId: 'workshop',
+    category: 'Workshop',
+    art: 'workshop',
+  ),
+  ExploreCategory(
+    label: 'Adult',
+    styleId: 'adult',
+    category: 'Adult',
+    art: 'adult',
+  ),
+  ExploreCategory(
+    label: 'Trading',
+    styleId: 'trading',
+    category: 'Trading / Stock',
+    art: 'trading',
+  ),
+  ExploreCategory(
+    label: 'Custom',
+    styleId: 'custom',
+    category: 'Custom',
+    art: 'custom',
+  ),
+];
+
+const exploreCategoryCollapsedCount = 16;
+
+class ExploreCategories extends StatelessWidget {
+  const ExploreCategories({
+    super.key,
+    required this.selectedCategory,
+    required this.selectedFocus,
+    required this.selectedFormats,
+    required this.expanded,
+    required this.onToggleExpanded,
+    required this.onSelect,
+  });
+
+  final String? selectedCategory;
+  final String? selectedFocus;
+  final Set<String> selectedFormats;
+  final bool expanded;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<ExploreCategory> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final names = board.categories.keys.toList();
-    return SizedBox(
-      height: 96,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: names.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final name = names[index];
-          final id = board.categoryIds[name] ?? '';
-          final style = categoryStyleForId(id);
-          final ink = style.ink;
-          return Material(
-            color: style.tint,
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              onTap: () => onOpen(name),
-              borderRadius: BorderRadius.circular(18),
-              child: SizedBox(
-                width: 92,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    HomeIllustration(id.isEmpty ? 'custom' : id, size: 36),
-                    const SizedBox(height: 6),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: ink, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
+    final visible = expanded
+        ? exploreCategories
+        : exploreCategories.take(exploreCategoryCollapsedCount).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Explore Categories', style: text.titleLarge),
+        const SizedBox(height: 12),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: visible.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 10,
+            childAspectRatio: 0.64,
+          ),
+          itemBuilder: (context, index) {
+            final tile = visible[index];
+            final selected = tile.isSelected(
+              selectedCategory: selectedCategory,
+              selectedFocus: selectedFocus,
+              selectedFormats: selectedFormats,
+            );
+            return _ExploreTile(
+              tile: tile,
+              selected: selected,
+              onTap: () => onSelect(tile),
+            );
+          },
+        ),
+        Align(
+          alignment: Alignment.center,
+          child: TextButton.icon(
+            onPressed: onToggleExpanded,
+            icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+            label: Text(expanded ? 'Fewer filters' : 'More filters'),
+            style: TextButton.styleFrom(foregroundColor: colors.ink),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExploreTile extends StatelessWidget {
+  const _ExploreTile({
+    required this.tile,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ExploreCategory tile;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = categoryStyleForId(tile.styleId);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Column(
+        children: [
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: style.tint,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selected ? style.ink : Colors.transparent,
+                  width: 2,
                 ),
               ),
+              child: Center(
+                child: tile.art != null
+                    ? HomeIllustration(tile.art!, size: 32)
+                    : Icon(tile.icon, color: style.ink, size: 28),
+              ),
             ),
-          );
-        },
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 28,
+            child: Text(
+              tile.label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: style.ink,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class HomeFormatCityBar extends StatelessWidget {
+  const HomeFormatCityBar({
+    super.key,
+    required this.cityLabel,
+    required this.formatLabel,
+    required this.onCity,
+    required this.onFormat,
+  });
+
+  final String cityLabel;
+  final String formatLabel;
+  final VoidCallback onCity;
+  final VoidCallback onFormat;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final style = text.bodyMedium?.copyWith(
+      color: colors.ink,
+      fontWeight: FontWeight.w600,
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            onTap: onCity,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.location_on, size: 18, color: colors.accent),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      cityLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                  ),
+                  Icon(Icons.expand_more, size: 18, color: colors.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: InkWell(
+            onTap: onFormat,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: Text(
+                      formatLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: style,
+                    ),
+                  ),
+                  Icon(Icons.expand_more, size: 18, color: colors.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -492,15 +791,18 @@ class HomeCatalogue extends StatelessWidget {
     super.key,
     required this.onOpen,
     required this.onSeeAll,
+    this.listings,
     this.showStats = true,
   });
 
   final ValueChanged<Map<String, dynamic>> onOpen;
   final VoidCallback onSeeAll;
+  final List<Map<String, dynamic>>? listings;
   final bool showStats;
 
   @override
   Widget build(BuildContext context) {
+    if (listings != null) return _body(listings!);
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: firestore
           .collection('listings')
@@ -511,46 +813,49 @@ class HomeCatalogue extends StatelessWidget {
         final live = (snapshot.data?.docs ?? [])
             .map((doc) => {...doc.data(), 'id': doc.id})
             .toList();
-        final source = catalogueOrDemo(live);
-        final fresh = source.where(postedThisMonth).toList()
-          ..sort((a, b) {
-            final ad = postedAt(a) ?? DateTime(2000);
-            final bd = postedAt(b) ?? DateTime(2000);
-            return bd.compareTo(ad);
-          });
-        final top = [...source]
-          ..sort((a, b) => enrolledCount(b).compareTo(enrolledCount(a)));
-        final leaders = top.take(10).toList();
-        final learners = learnerCount(source);
-        final masters = masterCount(source);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (showStats) ...[
-              _StatStrip(learners: learners, masters: masters),
-              const SizedBox(height: 22),
-            ],
-            AppSectionHeader(
-              title: 'New This Month',
-              subtitle:
-                  'Posted in ${DateTime.now().month == 11 ? 'November' : 'the last few weeks'}',
-              action: 'See all',
-              onAction: onSeeAll,
-            ),
-            const SizedBox(height: 12),
-            _Rail(items: fresh.take(12).toList(), onOpen: onOpen),
-            const SizedBox(height: 22),
-            AppSectionHeader(
-              title: 'Top 10 Most Joined Classes',
-              subtitle: 'Ranked by learners who joined',
-              action: 'See all',
-              onAction: onSeeAll,
-            ),
-            const SizedBox(height: 12),
-            _Rail(items: leaders, onOpen: onOpen, ranked: true),
-          ],
-        );
+        return _body(catalogueOrDemo(live));
       },
+    );
+  }
+
+  Widget _body(List<Map<String, dynamic>> source) {
+    final fresh = source.where(postedThisMonth).toList()
+      ..sort((a, b) {
+        final ad = postedAt(a) ?? DateTime(2000);
+        final bd = postedAt(b) ?? DateTime(2000);
+        return bd.compareTo(ad);
+      });
+    final top = [...source]
+      ..sort((a, b) => enrolledCount(b).compareTo(enrolledCount(a)));
+    final leaders = top.take(10).toList();
+    final learners = learnerCount(source);
+    final masters = masterCount(source);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showStats) ...[
+          _StatStrip(learners: learners, masters: masters),
+          const SizedBox(height: 22),
+        ],
+        AppSectionHeader(
+          title: 'New This Month',
+          subtitle:
+              'Posted in ${DateTime.now().month == 11 ? 'November' : 'the last few weeks'}',
+          action: 'See all',
+          onAction: onSeeAll,
+        ),
+        const SizedBox(height: 12),
+        _Rail(items: fresh.take(12).toList(), onOpen: onOpen),
+        const SizedBox(height: 22),
+        AppSectionHeader(
+          title: 'Top 10 Most Joined Classes',
+          subtitle: 'Ranked by learners who joined',
+          action: 'See all',
+          onAction: onSeeAll,
+        ),
+        const SizedBox(height: 12),
+        _Rail(items: leaders, onOpen: onOpen, ranked: true),
+      ],
     );
   }
 }
@@ -635,7 +940,7 @@ class StartingThisWeek extends StatelessWidget {
               _FormatTile(
                 title: 'Classes',
                 countLabel: 'Browse classes',
-                icon: Icons.school_outlined,
+                art: 'online',
                 style: style,
                 onTap: () => onOpen('online'),
               ),
@@ -643,7 +948,7 @@ class StartingThisWeek extends StatelessWidget {
               _FormatTile(
                 title: 'Competitions',
                 countLabel: 'See what is next',
-                icon: Icons.emoji_events_outlined,
+                art: 'competition',
                 style: style,
                 onTap: () => onOpen('competition'),
               ),

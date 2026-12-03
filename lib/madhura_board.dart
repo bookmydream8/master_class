@@ -17,7 +17,6 @@ import 'home_illustrations.dart';
 import 'profile_photo.dart';
 import 'spark_pages.dart';
 import 'language_section.dart';
-import 'nearby_map.dart';
 import 'notification_inbox.dart';
 import 'wishlist.dart';
 import 'masters_page.dart';
@@ -256,6 +255,7 @@ class MasterClassBoard extends StatefulWidget {
 class _MasterClassBoardState extends State<MasterClassBoard> {
   final search = TextEditingController();
   String? category, focus, spokenLanguage;
+  bool exploreExpanded = false;
   bool freeOnly = false;
   String? _browseFormat;
   String city = '';
@@ -590,6 +590,84 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
         .toList();
   }
 
+  List<Map<String, dynamic>> _homeFeed() =>
+      _homeCatalogue().where(matches).toList();
+
+  String _cityLabel() {
+    if (city.isEmpty) return 'All cities';
+    if (city.toLowerCase() == 'bangalore') return 'Bengaluru';
+    return city;
+  }
+
+  String _formatLabel() {
+    if (selectedFormats.length != 1) return 'Classes';
+    return switch (selectedFormats.first) {
+      'physical' => 'Physical',
+      'competition' => 'Competition',
+      'event' => 'Events',
+      _ => 'Online',
+    };
+  }
+
+  void _selectExploreCategory(ExploreCategory tile) {
+    final already = tile.isSelected(
+      selectedCategory: category,
+      selectedFocus: focus,
+      selectedFormats: selectedFormats,
+    );
+    if (already) {
+      setState(() {
+        category = null;
+        focus = null;
+      });
+      return;
+    }
+    if (tile.format != null) {
+      _selectFormats({tile.format!});
+      setState(() {
+        category = null;
+        focus = null;
+      });
+      return;
+    }
+    setState(() {
+      category = tile.category;
+      focus = tile.focus;
+    });
+  }
+
+  void openFormatPicker() => showModalBottomSheet(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final entry in const [
+              ('online', 'Online'),
+              ('physical', 'Physical'),
+              ('competition', 'Competition'),
+              ('event', 'Events'),
+            ])
+              ChoiceChip(
+                label: Text(entry.$2),
+                selected:
+                    selectedFormats.length == 1 &&
+                    selectedFormats.contains(entry.$1),
+                onSelected: (_) {
+                  _selectFormats({entry.$1});
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   List<Map<String, dynamic>> _visibleListings() {
     final live = _listingDocs
         .where((doc) => !isExpired(doc.data()) && matches(doc.data()))
@@ -639,21 +717,18 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
             style: text.bodySmall?.copyWith(color: colors.muted),
           ),
           const SizedBox(height: 12),
+          HomeFormatCityBar(
+            cityLabel: _cityLabel(),
+            formatLabel: _formatLabel(),
+            onCity: openCityPicker,
+            onFormat: openFormatPicker,
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              OutlinedButton.icon(
-                onPressed:
-                    selectedFormats.length == 1 &&
-                        selectedFormats.contains('online')
-                    ? null
-                    : openCityPicker,
-                icon: const Icon(Icons.location_on_outlined, size: 18),
-                label: Text(city.isEmpty ? 'All cities' : city),
-                style: _filterStyle(context),
-              ),
               if (selectedFormats.contains('physical') ||
                   selectedFormats.contains('competition'))
                 OutlinedButton.icon(
@@ -895,11 +970,24 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
         _homeHeader(context),
         const SizedBox(height: 18),
         _homeSearch(context),
-        const SizedBox(height: 24),
-        LearnYourWay(listings: _homeCatalogue(), onOpen: _openBrowse),
-        const SizedBox(height: 24),
-        _homeDivider(context),
-        const SizedBox(height: 22),
+        const SizedBox(height: 10),
+        HomeFormatCityBar(
+          cityLabel: _cityLabel(),
+          formatLabel: _formatLabel(),
+          onCity: openCityPicker,
+          onFormat: openFormatPicker,
+        ),
+        const SizedBox(height: 18),
+        ExploreCategories(
+          selectedCategory: category,
+          selectedFocus: focus,
+          selectedFormats: selectedFormats,
+          expanded: exploreExpanded,
+          onToggleExpanded: () =>
+              setState(() => exploreExpanded = !exploreExpanded),
+          onSelect: _selectExploreCategory,
+        ),
+        const SizedBox(height: 8),
         StartingThisWeek(onOpen: _openBrowse),
         const SizedBox(height: 24),
         _homeDivider(context),
@@ -923,13 +1011,13 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
           subtitle: 'Next 10 days, plus what just finished',
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => EventsPage(listings: _homeCatalogue()),
+              builder: (_) => EventsPage(listings: _homeFeed()),
             ),
           ),
         ),
         const SizedBox(height: 12),
         NextUpCard(
-          listings: _homeCatalogue(),
+          listings: _homeFeed(),
           onOpen: (data) => showMasterClassDetails(context, data),
         ),
         const SizedBox(height: 8),
@@ -940,28 +1028,22 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
           subtitle: 'This week, with a calendar file to share',
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => MySchedulePage(listings: _homeCatalogue()),
+              builder: (_) => MySchedulePage(listings: _homeFeed()),
             ),
           ),
         ),
         const SizedBox(height: 12),
         FollowingRail(
-          listings: _homeCatalogue(),
+          listings: _homeFeed(),
           onOpen: (data) => showMasterClassDetails(context, data),
         ),
         const SizedBox(height: 22),
         DemoClassesSoon(
-          listings: _homeCatalogue(),
+          listings: _homeFeed(),
           onOpen: (data) => showMasterClassDetails(context, data),
         ),
         const SizedBox(height: 22),
-        LanguageSection(listings: _homeCatalogue(), onOpen: _openLanguage),
-        const SizedBox(height: 18),
-        AppSectionHeader(title: 'Browse by subject'),
-        const SizedBox(height: 12),
-        HomeCategoryRail(
-          onOpen: (name) => _openBrowse('online', focusCategory: name),
-        ),
+        LanguageSection(listings: _homeFeed(), onOpen: _openLanguage),
         const SizedBox(height: 22),
         _communityEntry(
           context,
@@ -973,8 +1055,9 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
         ),
         const SizedBox(height: 22),
         HomeCatalogue(
+          listings: _homeFeed(),
           onOpen: (data) => showMasterClassDetails(context, data),
-          onSeeAll: () => _openBrowse('online'),
+          onSeeAll: () => setState(() => _tab = 1),
           showStats: false,
         ),
       ],
@@ -1198,18 +1281,6 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
       spokenLanguage = language;
     });
     _loadListings(reset: true);
-  }
-
-  void _openMap() {
-    final listings = _homeCatalogue();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => NearbyClassesPage(
-          listings: listings,
-          onOpen: (data) => showMasterClassDetails(context, data),
-        ),
-      ),
-    );
   }
 
   void _selectTab(int index) {
@@ -2027,28 +2098,6 @@ class _CountBadge extends StatelessWidget {
           fontWeight: FontWeight.w700,
         ),
       ),
-    );
-  }
-}
-
-class _HomeAvatar extends StatelessWidget {
-  const _HomeAvatar({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null || user.isAnonymous) {
-      return ProfileAvatar(url: '', name: name);
-    }
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: firestore.collection('profiles').doc(user.uid).snapshots(),
-      builder: (context, snapshot) {
-        final stored = (snapshot.data?.data()?['pictureUrl'] ?? '').toString();
-        final url = stored.trim().isNotEmpty ? stored : (user.photoURL ?? '');
-        return ProfileAvatar(url: url, name: name);
-      },
     );
   }
 }
