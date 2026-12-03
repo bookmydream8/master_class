@@ -14,6 +14,11 @@ void main() {
       joined: '1 Dec',
       attendance: '3 of 4',
       classes: [],
+      paid: 1000,
+      due: 1500,
+      attended: 3,
+      sessions: 4,
+      nextDue: '1 Jan',
     );
     final people = aggregateLearners({
       'Hindustani vocals': [anita],
@@ -21,6 +26,39 @@ void main() {
     });
     expect(people, hasLength(1));
     expect(people.single.classes, ['Hindustani vocals', 'Guitar basics']);
+    expect(people.single.paid, 2000);
+    expect(people.single.pending, 1000);
+    expect(people.single.attended, 6);
+    expect(people.single.sessions, 8);
+  });
+
+  test('monthly earnings add class fees and keep group lines', () {
+    const anita = RosterPerson(
+      userId: 'learner',
+      name: 'Anita',
+      contact: '',
+      joined: '',
+      attendance: '',
+      classes: [],
+      paid: 1200,
+      due: 1500,
+      attended: 3,
+      sessions: 4,
+    );
+    final summary = summarizeEarnings(
+      classes: {
+        'Vocals': [anita],
+      },
+      groups: {
+        'Morning music': [anita],
+      },
+      salaryPaid: 15000,
+    );
+    expect(summary.collected, 1200);
+    expect(summary.pending, 300);
+    expect(summary.salaryPaid, 15000);
+    expect(summary.classes.single.label, 'Vocals');
+    expect(summary.groups.single.pending, 300);
   });
 
   test('triangle hits the centre and misses the corner', () {
