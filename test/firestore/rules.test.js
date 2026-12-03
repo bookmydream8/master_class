@@ -712,3 +712,61 @@ test('a learner can cast and retract one request vote', async () => {
   jump.update(doc(learner2, 'listings/ask1'), { vote_count: 3 });
   await assertFails(jump.commit());
 });
+
+test('only the owning master can write a class group', async () => {
+  await seed(async (adminDb) => {
+    await setDoc(doc(adminDb, 'listings/class1'), {
+      creatorId: 'master',
+      title: 'Hindustani vocals',
+      groupId: 'group1',
+    });
+    await setDoc(doc(adminDb, 'listings/otherClass'), {
+      creatorId: 'other',
+      title: 'Not mine',
+    });
+    await setDoc(doc(adminDb, 'profiles/learner'), { mcId: 'MC100245' });
+    await setDoc(doc(adminDb, 'listings/class1/enrollments/MC100245'), {
+      mcId: 'MC100245',
+      userId: 'learner',
+      userName: 'Anita',
+      attendees: [{ id: 'asha', name: 'Asha' }],
+    });
+  });
+  const master = db('master');
+  const group = {
+    ownerId: 'master',
+    name: 'Morning music',
+    description: 'Vocal classes',
+    color: 'lilac',
+    classIds: [],
+    createdAt: now(),
+    updatedAt: now(),
+  };
+  await assertSucceeds(setDoc(doc(master, 'groups/group1'), group));
+  await assertSucceeds(getDoc(doc(master, 'groups/group1')));
+  await assertFails(getDoc(doc(db('stranger'), 'groups/group1')));
+  await assertFails(getDoc(doc(db('learner'), 'groups/group1')));
+  await assertFails(setDoc(doc(db('stranger'), 'groups/stolen'), {
+    ...group,
+    ownerId: 'master',
+  }));
+  await assertFails(updateDoc(doc(master, 'groups/group1'), { ownerId: 'stranger' }));
+
+  const batch = writeBatch(master);
+  batch.update(doc(master, 'listings/class1'), { groupId: 'group1' });
+  batch.update(doc(master, 'groups/group1'), {
+    ...group,
+    classIds: ['class1'],
+    updatedAt: now(),
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(doc(db('learner'), 'groups/group1')));
+
+  await assertFails(updateDoc(doc(master, 'groups/group1'), {
+    ...group,
+    classIds: ['otherClass'],
+    updatedAt: now(),
+  }));
+  await assertSucceeds(deleteDoc(doc(master, 'groups/group1')));
+  await assertFails(deleteDoc(doc(db('stranger'), 'groups/group1')));
+});

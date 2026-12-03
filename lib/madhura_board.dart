@@ -1070,6 +1070,17 @@ class _MasterClassBoardState extends State<MasterClassBoard>
               .push(MaterialPageRoute(builder: (_) => const ManagePostsPage())),
         ),
         const SizedBox(height: 18),
+        AppSectionHeader(
+          title: 'Masters',
+          subtitle: 'Find a teacher by skill or city',
+          action: 'View all',
+          onAction: () {
+            openMasterListing = showMasterClassDetails;
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const MastersPage()));
+          },
+        ),
+        const SizedBox(height: 18),
         ExploreCategories(
           selectedCategory: null,
           selectedFocus: null,
