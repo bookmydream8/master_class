@@ -60,9 +60,15 @@ const ageGroupOptions = <String>[
 ];
 
 class MasterClassPostForm extends StatefulWidget {
-  const MasterClassPostForm({super.key, this.existing, this.listingId});
+  const MasterClassPostForm({
+    super.key,
+    this.existing,
+    this.listingId,
+    this.initialFormat,
+  });
   final Map<String, dynamic>? existing;
   final String? listingId;
+  final String? initialFormat;
   @override
   State<MasterClassPostForm> createState() => _MasterClassPostFormState();
 }
@@ -110,6 +116,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     super.initState();
     final data = widget.existing;
     if (data == null) {
+      if (widget.initialFormat != null) format = widget.initialFormat!;
       _loadProfileDefaults();
       return;
     }

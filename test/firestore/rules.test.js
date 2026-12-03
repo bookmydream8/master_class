@@ -667,3 +667,48 @@ test('a master offer stores only that master fee and a public profile stays publ
   await assertSucceeds(getDoc(doc(learnerDb, 'master_profiles/master')));
   await assertSucceeds(getDoc(doc(db(null), 'master_profiles/master')));
 });
+
+test('a learner can cast and retract one request vote', async () => {
+  await seed(async (adminDb) => {
+    await setDoc(doc(adminDb, 'listings/ask1'), {
+      creatorId: 'asha',
+      title: 'Hindustani evening batch',
+      listing_kind: 'class_request',
+      vote_count: 0,
+    });
+  });
+  const learner = db('learner');
+  const vote = doc(learner, 'class_requests_votes/ask1/votes/learner');
+  const listing = doc(learner, 'listings/ask1');
+  const increase = writeBatch(learner);
+  increase.set(vote, { uid: 'learner', createdAt: now() });
+  increase.update(listing, { vote_count: 1 });
+  await assertSucceeds(increase.commit());
+
+  const again = writeBatch(learner);
+  again.update(listing, { vote_count: 2 });
+  await assertFails(again.commit());
+
+  const other = db('other');
+  await assertFails(setDoc(doc(other, 'class_requests_votes/ask1/votes/learner'), {
+    uid: 'learner',
+    createdAt: now(),
+  }));
+
+  const down = writeBatch(learner);
+  down.delete(vote);
+  down.update(listing, { vote_count: 0 });
+  await assertSucceeds(down.commit());
+
+  await seed(async (adminDb) => {
+    await setDoc(doc(adminDb, 'listings/ask1'), { vote_count: 1 }, { merge: true });
+  });
+  const learner2 = db('learner2');
+  const jump = writeBatch(learner2);
+  jump.set(doc(learner2, 'class_requests_votes/ask1/votes/learner2'), {
+    uid: 'learner2',
+    createdAt: now(),
+  });
+  jump.update(doc(learner2, 'listings/ask1'), { vote_count: 3 });
+  await assertFails(jump.commit());
+});

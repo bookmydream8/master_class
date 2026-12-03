@@ -2,9 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'auth_profile.dart' show requireLogin;
 import 'category_style.dart';
 import 'firestore_database.dart';
-import 'home_illustrations.dart';
 import 'profile_photo.dart';
 import 'spark_logic.dart';
 import 'spark_pages.dart';
@@ -25,7 +25,8 @@ const masterCategoryNames = <String, String>{
   'ai_tools': 'AI Tools',
 };
 
-void Function(BuildContext context, Map<String, dynamic> data)? openMasterListing;
+void Function(BuildContext context, Map<String, dynamic> data)?
+openMasterListing;
 
 class PublicMaster {
   const PublicMaster({
@@ -66,7 +67,9 @@ PublicMaster publicMasterFromMap(String id, Map<String, dynamic> data) {
     id: id,
     name: (data['name'] ?? 'Master').toString(),
     categoryId: (data['categoryId'] ?? '').toString(),
-    skills: skills is List ? skills.map((item) => item.toString()).toList() : const [],
+    skills: skills is List
+        ? skills.map((item) => item.toString()).toList()
+        : const [],
     city: (data['city'] ?? '').toString(),
     area: (data['area'] ?? '').toString(),
     pictureUrl: (data['pictureUrl'] ?? '').toString(),
@@ -75,7 +78,10 @@ PublicMaster publicMasterFromMap(String id, Map<String, dynamic> data) {
     verified: data['verified'] == true,
     classCount: (data['classCount'] as num?)?.toInt() ?? 0,
     classes: classes is List
-        ? classes.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        ? classes
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList()
         : const [],
   );
 }
@@ -86,7 +92,10 @@ int compareMasters(PublicMaster a, PublicMaster b) {
 }
 
 /// One or two masters from each category, verified and higher rated first.
-List<PublicMaster> pickDefaultMasters(List<PublicMaster> all, {int limit = 10}) {
+List<PublicMaster> pickDefaultMasters(
+  List<PublicMaster> all, {
+  int limit = 10,
+}) {
   final groups = <String, List<PublicMaster>>{};
   for (final master in all) {
     groups.putIfAbsent(master.categoryId, () => []).add(master);
@@ -117,7 +126,9 @@ List<PublicMaster> filterMasters(
   final words = query.trim().toLowerCase();
   final place = city.trim().toLowerCase();
   return all.where((master) {
-    if (categoryId != null && categoryId.isNotEmpty && master.categoryId != categoryId) {
+    if (categoryId != null &&
+        categoryId.isNotEmpty &&
+        master.categoryId != categoryId) {
       return false;
     }
     if (place.isNotEmpty &&
@@ -134,32 +145,166 @@ List<PublicMaster> filterMasters(
       ...master.skills,
     ].join(' ').toLowerCase();
     return haystack.contains(words);
-  }).toList()
-    ..sort(compareMasters);
+  }).toList()..sort(compareMasters);
 }
 
 const seedMasters = <PublicMaster>[
-  PublicMaster(id: 'demo_master_music', name: 'Meera Rao', categoryId: 'music', skills: ['Hindustani', 'Vocal'], city: 'Bangalore', area: 'Indiranagar', experience: '12 years', rating: 4.9, verified: true, classCount: 3),
-  PublicMaster(id: 'demo_master_language', name: 'Divya Rao', categoryId: 'language', skills: ['Kannada', 'Hindi'], city: 'Bangalore', area: 'Malleswaram', experience: '8 years', rating: 4.8, verified: true, classCount: 2),
-  PublicMaster(id: 'demo_master_yoga', name: 'Ananya Shetty', categoryId: 'yoga', skills: ['Hatha', 'Beginners'], city: 'Bangalore', area: 'Jayanagar', experience: '10 years', rating: 4.9, verified: false, classCount: 2),
-  PublicMaster(id: 'demo_master_arts', name: 'Ritu Malhotra', categoryId: 'arts', skills: ['Watercolour', 'Sketching'], city: 'Bangalore', area: 'Indiranagar', experience: '9 years', rating: 4.7, verified: false, classCount: 2),
-  PublicMaster(id: 'demo_master_sports', name: 'Sanjay Gowda', categoryId: 'sports', skills: ['Badminton'], city: 'Bangalore', area: 'HSR Layout', experience: '6 years', rating: 4.6, verified: false, classCount: 1),
-  PublicMaster(id: 'demo_master_curriculum', name: 'Sneha Iyengar', categoryId: 'curriculum', skills: ['Maths', 'CBSE'], city: 'Bangalore', area: 'Whitefield', experience: '11 years', rating: 4.8, verified: true, classCount: 2),
-  PublicMaster(id: 'demo_master_meditation', name: 'Suresh Pai', categoryId: 'meditation', skills: ['Breath', 'Sound'], city: 'Bangalore', area: 'Jayanagar', experience: '15 years', rating: 4.9, verified: false, classCount: 1),
-  PublicMaster(id: 'demo_master_workshop', name: 'Ayesha Siddiqui', categoryId: 'workshop', skills: ['Speaking'], city: 'Bangalore', area: 'Whitefield', experience: '7 years', rating: 4.5, verified: false, classCount: 1),
-  PublicMaster(id: 'demo_master_french', name: 'Julien Pereira', categoryId: 'foreign_languages', skills: ['French'], city: 'Bangalore', area: 'Koramangala', experience: '9 years', rating: 4.7, verified: false, classCount: 2),
-  PublicMaster(id: 'demo_master_trading', name: 'Nikhil Thomas', categoryId: 'trading', skills: ['Markets'], city: 'Bangalore', area: 'Bellandur', experience: '5 years', rating: 4.4, verified: false, classCount: 1),
-  PublicMaster(id: 'demo_master_ai', name: 'Rohan Deshpande', categoryId: 'ai_tools', skills: ['Prompting'], city: 'Bangalore', area: 'Koramangala', experience: '4 years', rating: 4.6, verified: false, classCount: 1),
-  PublicMaster(id: 'demo_master_geeta', name: 'Lakshmi Bhat', categoryId: 'bhagavat_geeta', skills: ['Bhagavat Geeta'], city: 'Bangalore', area: 'Basavanagudi', experience: '20 years', rating: 4.8, verified: false, classCount: 1),
+  PublicMaster(
+    id: 'demo_master_music',
+    name: 'Meera Rao',
+    categoryId: 'music',
+    skills: ['Hindustani', 'Vocal'],
+    city: 'Bangalore',
+    area: 'Indiranagar',
+    experience: '12 years',
+    rating: 4.9,
+    verified: true,
+    classCount: 3,
+  ),
+  PublicMaster(
+    id: 'demo_master_language',
+    name: 'Divya Rao',
+    categoryId: 'language',
+    skills: ['Kannada', 'Hindi'],
+    city: 'Bangalore',
+    area: 'Malleswaram',
+    experience: '8 years',
+    rating: 4.8,
+    verified: true,
+    classCount: 2,
+  ),
+  PublicMaster(
+    id: 'demo_master_yoga',
+    name: 'Ananya Shetty',
+    categoryId: 'yoga',
+    skills: ['Hatha', 'Beginners'],
+    city: 'Bangalore',
+    area: 'Jayanagar',
+    experience: '10 years',
+    rating: 4.9,
+    verified: false,
+    classCount: 2,
+  ),
+  PublicMaster(
+    id: 'demo_master_arts',
+    name: 'Ritu Malhotra',
+    categoryId: 'arts',
+    skills: ['Watercolour', 'Sketching'],
+    city: 'Bangalore',
+    area: 'Indiranagar',
+    experience: '9 years',
+    rating: 4.7,
+    verified: false,
+    classCount: 2,
+  ),
+  PublicMaster(
+    id: 'demo_master_sports',
+    name: 'Sanjay Gowda',
+    categoryId: 'sports',
+    skills: ['Badminton'],
+    city: 'Bangalore',
+    area: 'HSR Layout',
+    experience: '6 years',
+    rating: 4.6,
+    verified: false,
+    classCount: 1,
+  ),
+  PublicMaster(
+    id: 'demo_master_curriculum',
+    name: 'Sneha Iyengar',
+    categoryId: 'curriculum',
+    skills: ['Maths', 'CBSE'],
+    city: 'Bangalore',
+    area: 'Whitefield',
+    experience: '11 years',
+    rating: 4.8,
+    verified: true,
+    classCount: 2,
+  ),
+  PublicMaster(
+    id: 'demo_master_meditation',
+    name: 'Suresh Pai',
+    categoryId: 'meditation',
+    skills: ['Breath', 'Sound'],
+    city: 'Bangalore',
+    area: 'Jayanagar',
+    experience: '15 years',
+    rating: 4.9,
+    verified: false,
+    classCount: 1,
+  ),
+  PublicMaster(
+    id: 'demo_master_workshop',
+    name: 'Ayesha Siddiqui',
+    categoryId: 'workshop',
+    skills: ['Speaking'],
+    city: 'Bangalore',
+    area: 'Whitefield',
+    experience: '7 years',
+    rating: 4.5,
+    verified: false,
+    classCount: 1,
+  ),
+  PublicMaster(
+    id: 'demo_master_french',
+    name: 'Julien Pereira',
+    categoryId: 'foreign_languages',
+    skills: ['French'],
+    city: 'Bangalore',
+    area: 'Koramangala',
+    experience: '9 years',
+    rating: 4.7,
+    verified: false,
+    classCount: 2,
+  ),
+  PublicMaster(
+    id: 'demo_master_trading',
+    name: 'Nikhil Thomas',
+    categoryId: 'trading',
+    skills: ['Markets'],
+    city: 'Bangalore',
+    area: 'Bellandur',
+    experience: '5 years',
+    rating: 4.4,
+    verified: false,
+    classCount: 1,
+  ),
+  PublicMaster(
+    id: 'demo_master_ai',
+    name: 'Rohan Deshpande',
+    categoryId: 'ai_tools',
+    skills: ['Prompting'],
+    city: 'Bangalore',
+    area: 'Koramangala',
+    experience: '4 years',
+    rating: 4.6,
+    verified: false,
+    classCount: 1,
+  ),
+  PublicMaster(
+    id: 'demo_master_geeta',
+    name: 'Lakshmi Bhat',
+    categoryId: 'bhagavat_geeta',
+    skills: ['Bhagavat Geeta'],
+    city: 'Bangalore',
+    area: 'Basavanagudi',
+    experience: '20 years',
+    rating: 4.8,
+    verified: false,
+    classCount: 1,
+  ),
 ];
 
 Future<void> publishMasterProfile() async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
-  final profile = (await firestore.collection('profiles').doc(user.uid).get()).data() ?? {};
+  final profile =
+      (await firestore.collection('profiles').doc(user.uid).get()).data() ?? {};
   if ((profile['role'] ?? '') != 'Master') return;
   final interests = profile['topicInterests'];
-  final skills = interests is List ? interests.map((item) => item.toString()).take(12).toList() : <String>[];
+  final skills = interests is List
+      ? interests.map((item) => item.toString()).take(12).toList()
+      : <String>[];
   var categoryId = 'music';
   for (final entry in masterCategoryNames.entries) {
     if (skills.contains(entry.value)) {
@@ -167,8 +312,14 @@ Future<void> publishMasterProfile() async {
       break;
     }
   }
-  final listings = await firestore.collection('listings').where('creatorId', isEqualTo: user.uid).limit(40).get();
-  final classes = listings.docs.where((doc) => doc.data()['listing_kind'] == null).length;
+  final listings = await firestore
+      .collection('listings')
+      .where('creatorId', isEqualTo: user.uid)
+      .limit(40)
+      .get();
+  final classes = listings.docs
+      .where((doc) => doc.data()['listing_kind'] == null)
+      .length;
   final card = firestore.collection('master_profiles').doc(user.uid);
   final existing = await card.get();
   await card.set({
@@ -217,24 +368,41 @@ class _MastersPageState extends State<MastersPage> {
 
   Future<void> _load() async {
     try {
-      final snap = await firestore.collection('master_profiles').limit(80).get();
+      final snap = await firestore
+          .collection('master_profiles')
+          .limit(80)
+          .get();
       if (!mounted) return;
       setState(() {
-        live = snap.docs.map((doc) => publicMasterFromMap(doc.id, doc.data())).toList();
+        live = snap.docs
+            .map((doc) => publicMasterFromMap(doc.id, doc.data()))
+            .toList();
       });
     } catch (_) {}
   }
 
   List<PublicMaster> get directory {
     final ids = live.map((master) => master.id).toSet();
-    return [...live, for (final master in seedMasters) if (!ids.contains(master.id)) master];
+    return [
+      ...live,
+      for (final master in seedMasters)
+        if (!ids.contains(master.id)) master,
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final searching = search.text.trim().isNotEmpty || city.text.trim().isNotEmpty || categoryId != null;
+    final searching =
+        search.text.trim().isNotEmpty ||
+        city.text.trim().isNotEmpty ||
+        categoryId != null;
     final filtered = searching
-        ? filterMasters(directory, query: search.text, categoryId: categoryId, city: city.text)
+        ? filterMasters(
+            directory,
+            query: search.text,
+            categoryId: categoryId,
+            city: city.text,
+          )
         : pickDefaultMasters(directory);
     final visible = filtered.take(shown).toList();
     return Scaffold(
@@ -277,23 +445,26 @@ class _MastersPageState extends State<MastersPage> {
                   ),
                 ),
                 for (final entry in masterCategoryNames.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text(entry.value),
-                        selected: categoryId == entry.key,
-                        onSelected: (_) => setState(() {
-                          categoryId = categoryId == entry.key ? null : entry.key;
-                          shown = 10;
-                        }),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(entry.value),
+                      selected: categoryId == entry.key,
+                      onSelected: (_) => setState(() {
+                        categoryId = categoryId == entry.key ? null : entry.key;
+                        shown = 10;
+                      }),
                     ),
+                  ),
               ],
             ),
           ),
           const SizedBox(height: 12),
           if (!searching)
-            Text('A mix across subjects', style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              'A mix across subjects',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           for (final master in visible) _MasterCard(master: master),
           if (visible.length < filtered.length)
             TextButton(
@@ -313,22 +484,42 @@ class _MasterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: ListTile(
-        leading: ProfileAvatar(url: master.pictureUrl, name: master.name, radius: 24),
-        title: Row(
-          children: [
-            Flexible(child: Text(master.name, overflow: TextOverflow.ellipsis)),
-            if (master.verified) const Icon(Icons.verified, color: Color(0xFF1A6B73), size: 18),
-          ],
-        ),
-        subtitle: Text(
-          '${master.categoryName} · ${master.skills.join(', ')}\n${master.experience.isEmpty ? '' : '${master.experience} · '}${master.area.isEmpty ? master.city : '${master.area}, ${master.city}'} · ${master.rating.toStringAsFixed(1)} · ${master.classCount} classes',
-        ),
-        trailing: HomeIllustration(master.categoryId, size: 36),
-        isThreeLine: true,
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => MasterPublicPage(master: master)),
-        ),
+      child: Column(
+        children: [
+          ListTile(
+            leading: ProfileAvatar(
+              url: master.pictureUrl,
+              name: master.name,
+              radius: 24,
+            ),
+            title: Row(
+              children: [
+                Flexible(
+                  child: Text(master.name, overflow: TextOverflow.ellipsis),
+                ),
+                if (master.verified)
+                  const Icon(
+                    Icons.verified,
+                    color: Color(0xFF1A6B73),
+                    size: 18,
+                  ),
+              ],
+            ),
+            subtitle: Text(
+              '${master.categoryName} · ${master.skills.join(', ')}\n${master.experience.isEmpty ? '' : '${master.experience} · '}${master.area.isEmpty ? master.city : '${master.area}, ${master.city}'} · ${master.rating.toStringAsFixed(1)} · ${master.classCount} classes',
+            ),
+            isThreeLine: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => MasterPublicPage(master: master),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: MasterMessageButton(master: master),
+          ),
+        ],
       ),
     );
   }
@@ -340,7 +531,10 @@ class MasterPublicPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final live = firestore.collection('listings').where('creatorId', isEqualTo: master.id).limit(20);
+    final live = firestore
+        .collection('listings')
+        .where('creatorId', isEqualTo: master.id)
+        .limit(20);
     return Scaffold(
       appBar: AppBar(title: Text(master.name)),
       body: ListView(
@@ -348,7 +542,11 @@ class MasterPublicPage extends StatelessWidget {
         children: [
           Row(
             children: [
-              ProfileAvatar(url: master.pictureUrl, name: master.name, radius: 32),
+              ProfileAvatar(
+                url: master.pictureUrl,
+                name: master.name,
+                radius: 32,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -356,8 +554,14 @@ class MasterPublicPage extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Flexible(child: Text(master.name, style: Theme.of(context).textTheme.titleLarge)),
-                        if (master.verified) const Icon(Icons.verified, color: Color(0xFF1A6B73)),
+                        Flexible(
+                          child: Text(
+                            master.name,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        if (master.verified)
+                          const Icon(Icons.verified, color: Color(0xFF1A6B73)),
                       ],
                     ),
                     Text('${master.categoryName} · ${master.city}'),
@@ -372,6 +576,7 @@ class MasterPublicPage extends StatelessWidget {
             spacing: 8,
             children: [
               FollowButton(masterId: master.id, masterName: master.name),
+              MasterMessageButton(master: master),
               SharePosterButton(
                 title: master.name,
                 subtitle: master.categoryName,
@@ -395,14 +600,191 @@ class MasterPublicPage extends StatelessWidget {
                   children: [
                     for (final doc in docs)
                       ListTile(
-                        title: Text((doc.data()['title'] ?? 'Class').toString()),
-                        subtitle: Text((doc.data()['city'] ?? 'Online').toString()),
-                        onTap: () => openMasterListing?.call(context, {...doc.data(), 'id': doc.id}),
+                        title: Text(
+                          (doc.data()['title'] ?? 'Class').toString(),
+                        ),
+                        subtitle: Text(
+                          (doc.data()['city'] ?? 'Online').toString(),
+                        ),
+                        onTap: () => openMasterListing?.call(context, {
+                          ...doc.data(),
+                          'id': doc.id,
+                        }),
                       ),
                   ],
                 );
               },
             ),
+        ],
+      ),
+    );
+  }
+}
+
+String directChatId(String a, String b) {
+  final pair = [a, b]..sort();
+  return '${pair[0]}__${pair[1]}';
+}
+
+class MasterMessageButton extends StatelessWidget {
+  const MasterMessageButton({super.key, required this.master});
+
+  final PublicMaster master;
+
+  @override
+  Widget build(BuildContext context) {
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      user = null;
+    }
+    final chatId = user == null ? '' : directChatId(user.uid, master.id);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: chatId.isEmpty
+          ? null
+          : firestore.collection('direct_chats').doc(chatId).snapshots(),
+      builder: (context, chat) {
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: chatId.isEmpty || user == null
+              ? null
+              : firestore
+                    .collection('direct_chats')
+                    .doc(chatId)
+                    .collection('reads')
+                    .doc(user.uid)
+                    .snapshots(),
+          builder: (context, read) {
+            final updated = chat.data?.data()?['updatedAt'];
+            final seen = read.data?.data()?['at'];
+            final unread =
+                updated is Timestamp &&
+                (seen is! Timestamp || updated.compareTo(seen) > 0);
+            return TextButton.icon(
+              onPressed: () => openMasterMessage(context, master),
+              icon: Badge(
+                isLabelVisible: unread,
+                smallSize: 8,
+                child: const Icon(Icons.chat_bubble_outline),
+              ),
+              label: const Text('Message'),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+Future<void> openMasterMessage(
+  BuildContext context,
+  PublicMaster master,
+) async {
+  if (!await requireLogin(context) || !context.mounted) return;
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null || user.uid == master.id) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => DirectChatPage(master: master)));
+}
+
+class DirectChatPage extends StatefulWidget {
+  const DirectChatPage({super.key, required this.master});
+
+  final PublicMaster master;
+
+  @override
+  State<DirectChatPage> createState() => _DirectChatPageState();
+}
+
+class _DirectChatPageState extends State<DirectChatPage> {
+  final text = TextEditingController();
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  String get chatId {
+    final user = FirebaseAuth.instance.currentUser;
+    return directChatId(user?.uid ?? '', widget.master.id);
+  }
+
+  DocumentReference<Map<String, dynamic>> get chat =>
+      firestore.collection('direct_chats').doc(chatId);
+
+  Future<void> send() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final body = text.text.trim();
+    if (user == null || body.isEmpty) return;
+    await chat.set({
+      'members': [user.uid, widget.master.id],
+      'updatedAt': FieldValue.serverTimestamp(),
+      'lastText': body,
+    }, SetOptions(merge: true));
+    await chat.collection('messages').add({
+      'authorId': user.uid,
+      'text': body,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await chat.collection('reads').doc(user.uid).set({
+      'at': FieldValue.serverTimestamp(),
+    });
+    text.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.master.name)),
+      body: Column(
+        children: [
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: chat
+                  .collection('messages')
+                  .orderBy('createdAt', descending: true)
+                  .limit(30)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                final docs = snapshot.data?.docs ?? [];
+                if (docs.isEmpty) {
+                  return const Center(child: Text('Say hello.'));
+                }
+                return ListView.builder(
+                  reverse: true,
+                  itemCount: docs.length,
+                  itemBuilder: (context, index) {
+                    final data = docs[index].data();
+                    final mine = data['authorId'] == user?.uid;
+                    return ListTile(
+                      title: Text(
+                        (data['text'] ?? '').toString(),
+                        textAlign: mine ? TextAlign.end : TextAlign.start,
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: text,
+                      decoration: const InputDecoration(hintText: 'Message'),
+                    ),
+                  ),
+                  IconButton(onPressed: send, icon: const Icon(Icons.send)),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

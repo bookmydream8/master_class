@@ -235,6 +235,22 @@ exports.inboxPush = onDocumentCreated('profiles/{uid}/notifications/{noteId}', a
   });
 });
 
+// A new class request fans out by topic. Leave this undeployed on Spark.
+// The app already shows the request in the inbox from the public listing.
+exports.classRequestNotice = onDocumentCreated('listings/{listingId}', async (event) => {
+  const data = event.data ? event.data.data() : null;
+  if (!data || data.listing_kind !== 'class_request') return;
+  const city = (data.city || '').toString().trim();
+  const topic = city ? `city_${citySlug(city)}` : 'all_users';
+  await getMessaging().send({
+    topic,
+    notification: {
+      title: 'New class request',
+      body: (data.title || 'Someone asked for a class').toString(),
+    },
+  });
+});
+
 exports.announce = onDocumentCreated('listings/{listingId}/announcements/{announcementId}', async (event) => {
   const data = event.data ? event.data.data() : null;
   if (!data) return;

@@ -131,6 +131,26 @@ Future<void> scheduleClassReminders(Map<String, dynamic> listing) async {
   }
 }
 
+Future<void> showRequestAlert(String title, String body) async {
+  if (kIsWeb || !_ready) return;
+  const details = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'class_requests',
+      'Class requests',
+      channelDescription: 'When someone nearby asks for a class.',
+      importance: Importance.high,
+      priority: Priority.high,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
+  await _plugin.show(
+    id: title.hashCode & 0x7fffffff,
+    title: title,
+    body: body,
+    notificationDetails: details,
+  );
+}
+
 Future<void> cancelClassReminders(String listingId) async {
   if (!_ready) return;
   await _plugin.cancel(id: _idFor(listingId, 'day'));

@@ -131,9 +131,23 @@ service cloud.firestore {
         && data.title.size() <= 120
         && data.body is string
         && data.body.size() <= 1000
-        && data.kind in ['class_reminder', 'fee_due', 'announcement', 'listing_expiry', 'new_class', 'session_change', 'gallery']
+        && data.kind in ['class_reminder', 'fee_due', 'announcement', 'listing_expiry', 'new_class', 'session_change', 'gallery', 'class_request']
         && data.read == false
         && data.createdAt is timestamp;
+    }
+
+    function voteCountStep(listingId) {
+      let next = request.resource.data.vote_count;
+      let prev = resource.data.get('vote_count', 0);
+      let mine = /databases/$(database)/documents/class_requests_votes/$(listingId)/votes/$(request.auth.uid);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vote_count'])
+        && next is int
+        && prev is int
+        && next >= 0
+        && (
+          (next == prev + 1 && existsAfter(mine) && !exists(mine))
+          || (next == prev - 1 && exists(mine) && !existsAfter(mine))
+        );
     }
 
     match /admins/{adminUid} {
@@ -381,13 +395,16 @@ service cloud.firestore {
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 200
         && expiryWithinCap();
-      allow update: if signedIn()
-        && resource.data.creatorId == request.auth.uid
-        && request.resource.data.creatorId == resource.data.creatorId
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.title.size() <= 200
-        && expiryWithinCap();
+      allow update: if signedIn() && (
+        (
+          resource.data.creatorId == request.auth.uid
+          && request.resource.data.creatorId == resource.data.creatorId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 200
+          && expiryWithinCap()
+        ) || voteCountStep(listingId)
+      );
       allow delete: if isAdmin()
         || (signedIn() && resource.data.creatorId == request.auth.uid);
 
@@ -949,6 +966,53 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified'])
         );
       allow delete: if isOwner(uid);
+    }
+
+    match /class_requests_votes/{requestId}/votes/{uid} {
+      allow get, list: if signedIn();
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.createdAt is timestamp;
+      allow delete: if isOwner(uid);
+      allow update: if false;
+    }
+
+    match /direct_chats/{chatId} {
+      function inChat() {
+        return signedIn() && request.auth.uid in resource.data.members;
+      }
+      allow get: if inChat();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['members', 'updatedAt', 'lastText'])
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 2
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.lastText is string
+        && request.resource.data.lastText.size() <= 2000;
+      allow update: if inChat()
+        && request.resource.data.members == resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt', 'lastText']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/direct_chats/$(chatId)).data.members;
+        allow create: if signedIn()
+          && request.resource.data.authorId == request.auth.uid
+          && request.auth.uid in get(/databases/$(database)/documents/direct_chats/$(chatId)).data.members
+          && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt is timestamp;
+        allow update, delete: if false;
+      }
+
+      match /reads/{userId} {
+        allow read, write: if isOwner(userId);
+      }
     }
 
     match /reports/{reportId} {

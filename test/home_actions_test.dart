@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:master_class_mc/app_theme.dart';
+import 'package:master_class_mc/home_actions.dart';
+import 'package:master_class_mc/request_board.dart';
+
+void main() {
+  test('triangle hits the centre and misses the corner', () {
+    final up = trianglePath(const Size(100, 100), true);
+    expect(up.contains(const Offset(50, 30)), isTrue);
+    expect(up.contains(const Offset(4, 4)), isFalse);
+    final down = trianglePath(const Size(100, 100), false);
+    expect(down.contains(const Offset(50, 20)), isTrue);
+    expect(down.contains(const Offset(4, 96)), isFalse);
+  });
+
+  test('requested classes sort by votes then newest', () {
+    final items = [
+      {
+        'listing_kind': 'class_request',
+        'title': 'Older',
+        'city': 'Bangalore',
+        'vote_count': 2,
+        'createdAt': '2026-01-01',
+      },
+      {
+        'listing_kind': 'class_request',
+        'title': 'Popular',
+        'city': 'Bangalore',
+        'vote_count': 9,
+        'createdAt': '2026-01-02',
+      },
+      {
+        'listing_kind': 'class_request',
+        'title': 'Elsewhere',
+        'city': 'Mysore',
+        'vote_count': 20,
+        'createdAt': '2026-01-03',
+      },
+    ];
+    final ranked = requestListings(items, city: 'Bangalore');
+    expect(ranked.map((item) => item['title']), ['Popular', 'Older']);
+    final newest = requestListings(items, city: 'Bangalore', sort: 'newest');
+    expect(newest.first['title'], 'Popular');
+  });
+
+  testWidgets('action triangles fit a 360px phone', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(20),
+            child: HomeActionTriangle(
+              onPost: () => taps++,
+              onRequest: () {},
+              onManage: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Post'));
+    await tester.pump();
+    expect(taps, 1);
+  });
+}
