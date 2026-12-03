@@ -522,7 +522,7 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
     ).isAfter(DateTime.now());
   }
 
-  bool matches(Map<String, dynamic> d) {
+  bool matches(Map<String, dynamic> d, {bool ignoreFormat = false}) {
     final listedCategory = (d['category'] ?? '').toString();
     final listedFocus = (d['subcategory'] ?? '').toString();
     final words =
@@ -553,7 +553,7 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
     }
     final format = listingFormat(d);
     if (format == 'class_request') return false;
-    if (!selectedFormats.contains(format)) return false;
+    if (!ignoreFormat && !selectedFormats.contains(format)) return false;
     if (freeOnly &&
         d['is_free'] != true &&
         d['priceType'] != 'free' &&
@@ -592,6 +592,12 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
 
   List<Map<String, dynamic>> _homeFeed() =>
       _homeCatalogue().where(matches).toList();
+
+  /// Category and city still apply. Class type does not, because each
+  /// spotlight section is already one kind of listing.
+  List<Map<String, dynamic>> _spotlightListings() => _homeCatalogue()
+      .where((item) => matches(item, ignoreFormat: true))
+      .toList();
 
   String _cityLabel() {
     if (city.isEmpty) return 'All cities';
@@ -988,7 +994,15 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
           onSelect: _selectExploreCategory,
         ),
         const SizedBox(height: 8),
-        StartingThisWeek(onOpen: _openBrowse),
+        HomeDiscoveries(
+          listings: _spotlightListings(),
+          onOpen: (data) => showMasterClassDetails(context, data),
+          onOpenEvents: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => EventsPage(listings: _homeCatalogue()),
+            ),
+          ),
+        ),
         const SizedBox(height: 24),
         _homeDivider(context),
         const SizedBox(height: 22),
@@ -1002,18 +1016,6 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
             Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const MastersPage()));
           },
-        ),
-        const SizedBox(height: 12),
-        _quickLink(
-          context,
-          art: 'upcoming_events',
-          title: 'Upcoming events',
-          subtitle: 'Next 10 days, plus what just finished',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => EventsPage(listings: _homeFeed()),
-            ),
-          ),
         ),
         const SizedBox(height: 12),
         NextUpCard(
@@ -1034,11 +1036,6 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
         ),
         const SizedBox(height: 12),
         FollowingRail(
-          listings: _homeFeed(),
-          onOpen: (data) => showMasterClassDetails(context, data),
-        ),
-        const SizedBox(height: 22),
-        DemoClassesSoon(
           listings: _homeFeed(),
           onOpen: (data) => showMasterClassDetails(context, data),
         ),

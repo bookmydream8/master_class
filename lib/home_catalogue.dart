@@ -786,6 +786,574 @@ class HomeFormatCityBar extends StatelessWidget {
   }
 }
 
+String homeCategoryLabel(Map<String, dynamic> data) {
+  final id = (data['category'] ?? '').toString();
+  return board.categoryIds.entries
+          .where((entry) => entry.value == id)
+          .map((entry) => entry.key)
+          .firstOrNull ??
+      (id.isEmpty ? 'Class' : id);
+}
+
+String homePlaceLabel(Map<String, dynamic> data) {
+  if (board.listingFormat(data) == 'online') return 'Online';
+  final area = (data['area'] ?? '').toString().trim();
+  final city = (data['city'] ?? '').toString().trim();
+  final cityLabel = city.toLowerCase() == 'bangalore' ? 'Bengaluru' : city;
+  if (area.isEmpty) return cityLabel.isEmpty ? 'In person' : cityLabel;
+  return cityLabel.isEmpty ? area : '$area · $cityLabel';
+}
+
+/// Demo rail, competitions dropdown, and this week's events.
+class HomeDiscoveries extends StatefulWidget {
+  const HomeDiscoveries({
+    super.key,
+    required this.listings,
+    required this.onOpen,
+    required this.onOpenEvents,
+  });
+
+  final List<Map<String, dynamic>> listings;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onOpenEvents;
+
+  @override
+  State<HomeDiscoveries> createState() => _HomeDiscoveriesState();
+}
+
+class _HomeDiscoveriesState extends State<HomeDiscoveries> {
+  bool competitionsOpen = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final demos = demosThisWeek(widget.listings);
+    final competitions = competitionsThisMonth(widget.listings);
+    final events = eventsThisWeek(widget.listings);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (demos.isNotEmpty) ...[
+          _DemoWeekRail(demos: demos, onOpen: widget.onOpen),
+          const SizedBox(height: 22),
+        ],
+        if (competitions.isNotEmpty) ...[
+          _CompetitionMonth(
+            items: competitions,
+            expanded: competitionsOpen,
+            onToggle: () =>
+                setState(() => competitionsOpen = !competitionsOpen),
+            onOpen: widget.onOpen,
+          ),
+          const SizedBox(height: 22),
+        ],
+        if (events.isNotEmpty)
+          _EventWeekAgenda(
+            items: events,
+            onOpen: widget.onOpen,
+            onOpenAll: widget.onOpenEvents,
+          ),
+      ],
+    );
+  }
+}
+
+class _DemoWeekRail extends StatelessWidget {
+  const _DemoWeekRail({required this.demos, required this.onOpen});
+
+  final List<Map<String, dynamic>> demos;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: 'Demo classes starting within a week',
+          subtitle: 'Soonest first',
+          action: 'View all',
+          onAction: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SpotlightListPage(
+                  title: 'Demo classes this week',
+                  items: demos,
+                  itemBuilder: (data) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _DemoWeekCard(
+                      data: data,
+                      onOpen: () => onOpen(data),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 232,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: demos.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final data = demos[index];
+              return _DemoWeekCard(
+                data: data,
+                width: 176,
+                onOpen: () => onOpen(data),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          demos.length == 1
+              ? '1 demo this week'
+              : '${demos.length} demos this week',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: colors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _DemoWeekCard extends StatelessWidget {
+  const _DemoWeekCard({required this.data, required this.onOpen, this.width});
+
+  final Map<String, dynamic> data;
+  final VoidCallback onOpen;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
+    final style = categoryStyleFor(data);
+    final title = (data['title'] ?? 'Demo class').toString();
+    final imageUrl = (data['image_url'] ?? '').toString();
+    final category = homeCategoryLabel(data);
+    final card = Material(
+      color: colors.card,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          decoration: appCardDecoration(context, radius: 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(18),
+                ),
+                child: SizedBox(
+                  height: 84,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _Cover(
+                        url: imageUrl,
+                        tint: style.tint,
+                        icon: style.icon,
+                        ink: style.ink,
+                      ),
+                      Positioned(
+                        left: 8,
+                        top: 8,
+                        right: 8,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: style.tint,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.labelSmall?.copyWith(
+                                color: style.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(height: 1.15),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      listingWhenLabel(data),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(color: colors.muted),
+                    ),
+                    Text(
+                      homePlaceLabel(data),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(color: colors.muted),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      board.listingPrice(data),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelLarge?.copyWith(color: style.ink),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (width == null) return card;
+    return SizedBox(width: width, height: 232, child: card);
+  }
+}
+
+class _CompetitionMonth extends StatelessWidget {
+  const _CompetitionMonth({
+    required this.items,
+    required this.expanded,
+    required this.onToggle,
+    required this.onOpen,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final preview = items.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: onToggle,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Upcoming competitions', style: text.titleLarge),
+                      Text(
+                        'Next 30 days',
+                        style: text.bodySmall?.copyWith(color: colors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  expanded ? Icons.expand_less : Icons.expand_more,
+                  color: colors.ink,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (expanded) ...[
+          const SizedBox(height: 8),
+          for (final data in preview)
+            _CompetitionRow(data: data, onOpen: () => onOpen(data)),
+          if (items.length > 3)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SpotlightListPage(
+                        title: 'Competitions this month',
+                        items: items,
+                        itemBuilder: (data) => _CompetitionRow(
+                          data: data,
+                          onOpen: () => onOpen(data),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: Text('See all ${items.length}'),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CompetitionRow extends StatelessWidget {
+  const _CompetitionRow({required this.data, required this.onOpen});
+
+  final Map<String, dynamic> data;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
+    final style = categoryStyleFor(data);
+    final title = (data['title'] ?? 'Competition').toString();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(16),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: colors.line),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${listingWhenLabel(data)} · ${homePlaceLabel(data)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(color: colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: style.tint,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        homeCategoryLabel(data),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(color: style.ink),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EventWeekAgenda extends StatelessWidget {
+  const _EventWeekAgenda({
+    required this.items,
+    required this.onOpen,
+    required this.onOpenAll,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onOpenAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: 'Upcoming events this week',
+          subtitle: 'The next 7 days',
+          action: 'All events',
+          onAction: onOpenAll,
+        ),
+        const SizedBox(height: 12),
+        for (final data in items)
+          _EventAgendaRow(data: data, onOpen: () => onOpen(data)),
+      ],
+    );
+  }
+}
+
+class _EventAgendaRow extends StatelessWidget {
+  const _EventAgendaRow({required this.data, required this.onOpen});
+
+  final Map<String, dynamic> data;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final style = categoryStyleFor(data);
+    final start = classStartDate(data);
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final day = start == null ? '—' : '${start.day}';
+    final month = start == null ? '' : months[start.month - 1];
+    final title = (data['title'] ?? 'Event').toString();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: style.tint,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        day,
+                        style: text.titleLarge?.copyWith(
+                          color: style.ink,
+                          height: 1,
+                        ),
+                      ),
+                      Text(
+                        month,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(color: style.ink),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleSmall?.copyWith(color: style.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${listingClockLabel(data)} · ${homePlaceLabel(data)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: style.ink),
+                      ),
+                      Text(
+                        homeCategoryLabel(data),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(
+                          color: style.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SpotlightListPage extends StatelessWidget {
+  const SpotlightListPage({
+    super.key,
+    required this.title,
+    required this.items,
+    required this.itemBuilder,
+  });
+
+  final String title;
+  final List<Map<String, dynamic>> items;
+  final Widget Function(Map<String, dynamic> data) itemBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [for (final data in items) itemBuilder(data)],
+      ),
+    );
+  }
+}
+
 class HomeCatalogue extends StatelessWidget {
   const HomeCatalogue({
     super.key,
