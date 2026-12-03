@@ -130,6 +130,7 @@ List<Map<String, dynamic>> bangaloreDemoListings() {
           'https://images.unsplash.com/$photo?auto=format&fit=crop&w=900&q=70',
     });
   }
+  listings.addAll(_classRequests(today));
   return listings;
 }
 
@@ -193,6 +194,42 @@ Map<String, double> _placePoint(_Spec spec) {
 
 String _date(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
+List<Map<String, dynamic>> _classRequests(DateTime today) {
+  const rows = <(String, String, String, int, String, int)>[
+    ('Hindustani evening batch', 'music', 'Vocal — Hindustani', 1500, 'Tue, Thu · 7 pm', 18),
+    ('Beginner yoga near Koramangala', 'yoga', 'Yoga for beginners', 800, 'Mon, Wed · 6:30 am', 12),
+    ('French conversation, weekends', 'foreign_languages', 'French', 1200, 'Sat · 11 am', 9),
+    ('Guitar for working adults', 'music', 'Guitar', 1000, 'Sun · 5 pm', 4),
+  ];
+  return [
+    for (var index = 0; index < rows.length; index++)
+      {
+        'id': 'demo_request_$index',
+        'type': 'online_class',
+        'listing_type': 'class_request',
+        'listing_kind': 'class_request',
+        'request_mode': 'online',
+        'category': rows[index].$2,
+        'subcategory': rows[index].$3,
+        'title': rows[index].$1,
+        'description': 'Looking for a master in Bengaluru.',
+        'creatorName': 'Asha',
+        'creatorId': 'demo_asha',
+        'city': 'Bangalore',
+        'price': 0,
+        'is_free': true,
+        'priceType': 'free',
+        'preferredBudget': rows[index].$4,
+        'preferredFeePeriod': 'month',
+        'preferredTiming': rows[index].$5,
+        'vote_count': rows[index].$6,
+        'start_date': _date(today.add(const Duration(days: 3))),
+        'createdAt': today.subtract(Duration(days: index)).toIso8601String(),
+        'updatedAt': today.toIso8601String(),
+      },
+  ];
+}
 
 class _Spec {
   const _Spec({

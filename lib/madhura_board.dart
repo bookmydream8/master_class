@@ -13,6 +13,7 @@ import 'app_theme.dart';
 import 'class_reminders.dart';
 import 'catalogue_pages.dart';
 import 'events_page.dart';
+import 'home_actions.dart';
 import 'home_catalogue.dart';
 import 'home_illustrations.dart';
 import 'profile_photo.dart';
@@ -20,9 +21,11 @@ import 'spark_pages.dart';
 import 'language_section.dart';
 import 'notification_inbox.dart';
 import 'wishlist.dart';
+import 'manage_posts.dart';
 import 'masters_page.dart';
 import 'member_id.dart';
 import 'master_class_app.dart' show showPostSheet;
+import 'request_board.dart';
 import 'seed/bangalore_demo.dart';
 import 'madhura_detail.dart' show MasterClassDetailPage, showMasterClassDetails;
 import 'auth_profile.dart' show ProfilePage, requireLogin;
@@ -253,7 +256,8 @@ class MasterClassBoard extends StatefulWidget {
   State<MasterClassBoard> createState() => _MasterClassBoardState();
 }
 
-class _MasterClassBoardState extends State<MasterClassBoard> {
+class _MasterClassBoardState extends State<MasterClassBoard>
+    with WidgetsBindingObserver {
   final search = TextEditingController();
   String? category, focus, spokenLanguage;
   bool exploreExpanded = false;
@@ -282,6 +286,7 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final requestedTab = widget.initialTab;
     _tab = requestedTab < 0 ? 0 : (requestedTab > 3 ? 3 : requestedTab);
     final format = widget.initialFormat;
@@ -303,6 +308,7 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
     _refreshMemberId();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) offerMissingProfilePhoto(context);
+      watchNewClassRequests(city: city);
     });
     WishlistStore.instance.load();
     _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
@@ -500,9 +506,17 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _authSub.cancel();
     search.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      watchNewClassRequests(city: city);
+    }
   }
 
   bool isExpired(Map<String, dynamic> data) {
@@ -1045,6 +1059,16 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
           onCity: openCityPicker,
           onFormat: openHomeClassPicker,
         ),
+        const SizedBox(height: 16),
+        HomeActionTriangle(
+          onPost: () => openPostChooser(
+            context,
+            onFormat: (format) => showPostSheet(context, initialFormat: format),
+          ),
+          onRequest: () => openCommunityPost(context, 'class_request'),
+          onManage: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const ManagePostsPage())),
+        ),
         const SizedBox(height: 18),
         ExploreCategories(
           selectedCategory: null,
@@ -1062,6 +1086,19 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
           onOpen: (data) => showMasterClassDetails(context, data),
           onOpenEvents: _openEvents,
           onOpenCompetitions: _openCompetitions,
+        ),
+        const SizedBox(height: 22),
+        RequestedClassesRail(
+          listings: _homeCatalogue(),
+          city: city,
+          onViewAll: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => RequestedClassesPage(
+                listings: _homeCatalogue(),
+                initialCity: city,
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 24),
         _homeDivider(context),

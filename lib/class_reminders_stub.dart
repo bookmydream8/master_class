@@ -7,6 +7,8 @@ Future<void> cancelClassReminders(String listingId) async {}
 
 Future<void> syncCityTopics({String? city, String? eventCity}) async {}
 
+Future<void> showRequestAlert(String title, String body) async {}
+
 Future<void> scheduleListingExpiryReminder({
   required String listingId,
   required String title,
