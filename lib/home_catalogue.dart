@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'app_theme.dart';
 import 'category_style.dart';
@@ -433,55 +434,865 @@ class _Banner {
   final VoidCallback onTap;
 }
 
-class HomeCategoryRail extends StatelessWidget {
-  const HomeCategoryRail({super.key, required this.onOpen});
+class ExploreCategory {
+  const ExploreCategory({
+    required this.label,
+    required this.pictogram,
+    this.category,
+    this.focus,
+    this.format,
+  });
 
-  final ValueChanged<String> onOpen;
+  final String label;
+
+  /// Twemoji file name under assets/category_emoji, without the extension.
+  final String pictogram;
+  final String? category;
+  final String? focus;
+  final String? format;
+
+  bool isSelected({
+    required String? selectedCategory,
+    required String? selectedFocus,
+    required Set<String> selectedFormats,
+  }) {
+    if (format != null) {
+      return selectedFormats.length == 1 &&
+          selectedFormats.contains(format) &&
+          selectedCategory == null &&
+          selectedFocus == null;
+    }
+    return selectedCategory == category && selectedFocus == focus;
+  }
+}
+
+/// Home category tiles. The first 16 fill four rows; the rest stay behind More filters.
+/// Pictograms are Twemoji (CC-BY 4.0) so Android and iOS show the same colour artwork.
+const exploreCategories = <ExploreCategory>[
+  ExploreCategory(label: 'Art', pictogram: 'art', category: 'Arts'),
+  ExploreCategory(label: 'Music', pictogram: 'music', category: 'Music'),
+  ExploreCategory(
+    label: 'Dance',
+    pictogram: 'dance',
+    category: 'Music',
+    focus: 'Dance',
+  ),
+  ExploreCategory(
+    label: 'Tuition',
+    pictogram: 'tuition',
+    category: 'Curriculum',
+  ),
+  ExploreCategory(label: 'Chess', pictogram: 'chess', focus: 'Chess'),
+  ExploreCategory(label: 'Yoga', pictogram: 'yoga', category: 'Yoga'),
+  ExploreCategory(label: 'Coding', pictogram: 'coding', category: 'AI Tools'),
+  ExploreCategory(label: 'Sports', pictogram: 'sports', category: 'Sports'),
+  ExploreCategory(label: 'Drama', pictogram: 'drama', focus: 'Drama'),
+  ExploreCategory(label: 'Cooking', pictogram: 'cooking', focus: 'Cooking'),
+  ExploreCategory(label: 'Events', pictogram: 'events', format: 'event'),
+  ExploreCategory(
+    label: 'Language',
+    pictogram: 'language',
+    category: 'Language',
+  ),
+  ExploreCategory(
+    label: 'Foreign Languages',
+    pictogram: 'foreign',
+    category: 'Foreign Languages',
+  ),
+  ExploreCategory(
+    label: 'Meditation',
+    pictogram: 'meditation',
+    category: 'Meditation',
+  ),
+  ExploreCategory(
+    label: 'Bhagavat Geeta',
+    pictogram: 'geeta',
+    category: 'Bhagavat Geeta',
+  ),
+  ExploreCategory(
+    label: 'Workshop',
+    pictogram: 'workshop',
+    category: 'Workshop',
+  ),
+  ExploreCategory(label: 'Adult', pictogram: 'adult', category: 'Adult'),
+  ExploreCategory(
+    label: 'Trading',
+    pictogram: 'trading',
+    category: 'Trading / Stock',
+  ),
+  ExploreCategory(label: 'Custom', pictogram: 'custom', category: 'Custom'),
+];
+
+const exploreCategoryCollapsedCount = 16;
+
+class ExploreCategories extends StatelessWidget {
+  const ExploreCategories({
+    super.key,
+    required this.selectedCategory,
+    required this.selectedFocus,
+    required this.selectedFormats,
+    required this.expanded,
+    required this.onToggleExpanded,
+    required this.onSelect,
+  });
+
+  final String? selectedCategory;
+  final String? selectedFocus;
+  final Set<String> selectedFormats;
+  final bool expanded;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<ExploreCategory> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final names = board.categories.keys.toList();
-    return SizedBox(
-      height: 96,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: names.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final name = names[index];
-          final id = board.categoryIds[name] ?? '';
-          final style = categoryStyleForId(id);
-          final ink = style.ink;
-          return Material(
-            color: style.tint,
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              onTap: () => onOpen(name),
-              borderRadius: BorderRadius.circular(18),
-              child: SizedBox(
-                width: 92,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    HomeIllustration(id.isEmpty ? 'custom' : id, size: 36),
-                    const SizedBox(height: 6),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: ink, fontWeight: FontWeight.w700),
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
+    final visible = expanded
+        ? exploreCategories
+        : exploreCategories.take(exploreCategoryCollapsedCount).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Explore Categories', style: text.titleLarge),
+        const SizedBox(height: 12),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: visible.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 96,
+          ),
+          itemBuilder: (context, index) {
+            final tile = visible[index];
+            final selected = tile.isSelected(
+              selectedCategory: selectedCategory,
+              selectedFocus: selectedFocus,
+              selectedFormats: selectedFormats,
+            );
+            return _ExploreTile(
+              tile: tile,
+              selected: selected,
+              onTap: () => onSelect(tile),
+            );
+          },
+        ),
+        Align(
+          alignment: Alignment.center,
+          child: TextButton.icon(
+            onPressed: onToggleExpanded,
+            icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+            label: Text(expanded ? 'Fewer filters' : 'More filters'),
+            style: TextButton.styleFrom(foregroundColor: colors.ink),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExploreTile extends StatelessWidget {
+  const _ExploreTile({
+    required this.tile,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ExploreCategory tile;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static const _tileGrey = Color(0xFFF1F2F4);
+  static const _tileGreySelected = Color(0xFFE4E6EA);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? _tileGreySelected : _tileGrey,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected ? colors.accent : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+            child: SvgPicture.asset(
+              'assets/category_emoji/${tile.pictogram}.svg',
+              width: 30,
+              height: 30,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tile.label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: colors.ink,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              height: 1.15,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class HomeFormatCityBar extends StatelessWidget {
+  const HomeFormatCityBar({
+    super.key,
+    required this.cityLabel,
+    required this.formatLabel,
+    required this.onCity,
+    required this.onFormat,
+  });
+
+  final String cityLabel;
+  final String formatLabel;
+  final VoidCallback onCity;
+  final VoidCallback onFormat;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final style = text.bodyMedium?.copyWith(
+      color: colors.ink,
+      fontWeight: FontWeight.w600,
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            onTap: onCity,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.location_on, size: 18, color: colors.accent),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      cityLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                  ),
+                  Icon(Icons.expand_more, size: 18, color: colors.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: InkWell(
+            onTap: onFormat,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: Text(
+                      formatLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: style,
+                    ),
+                  ),
+                  Icon(Icons.expand_more, size: 18, color: colors.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String homeCategoryLabel(Map<String, dynamic> data) {
+  final id = (data['category'] ?? '').toString();
+  return board.categoryIds.entries
+          .where((entry) => entry.value == id)
+          .map((entry) => entry.key)
+          .firstOrNull ??
+      (id.isEmpty ? 'Class' : id);
+}
+
+String homePlaceLabel(Map<String, dynamic> data) {
+  if (board.listingFormat(data) == 'online') return 'Online';
+  final area = (data['area'] ?? '').toString().trim();
+  final city = (data['city'] ?? '').toString().trim();
+  final cityLabel = city.toLowerCase() == 'bangalore' ? 'Bengaluru' : city;
+  if (area.isEmpty) return cityLabel.isEmpty ? 'In person' : cityLabel;
+  return cityLabel.isEmpty ? area : '$area · $cityLabel';
+}
+
+/// Demo rail, competitions dropdown, and this week's events.
+class HomeDiscoveries extends StatefulWidget {
+  const HomeDiscoveries({
+    super.key,
+    required this.listings,
+    required this.onOpen,
+    required this.onOpenEvents,
+  });
+
+  final List<Map<String, dynamic>> listings;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onOpenEvents;
+
+  @override
+  State<HomeDiscoveries> createState() => _HomeDiscoveriesState();
+}
+
+class _HomeDiscoveriesState extends State<HomeDiscoveries> {
+  bool competitionsOpen = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final demos = demosThisWeek(widget.listings);
+    final competitions = competitionsThisMonth(widget.listings);
+    final events = eventsThisWeek(widget.listings);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (demos.isNotEmpty) ...[
+          _DemoWeekRail(demos: demos, onOpen: widget.onOpen),
+          const SizedBox(height: 22),
+        ],
+        if (competitions.isNotEmpty) ...[
+          _CompetitionMonth(
+            items: competitions,
+            expanded: competitionsOpen,
+            onToggle: () =>
+                setState(() => competitionsOpen = !competitionsOpen),
+            onOpen: widget.onOpen,
+          ),
+          const SizedBox(height: 22),
+        ],
+        if (events.isNotEmpty)
+          _EventWeekAgenda(
+            items: events,
+            onOpen: widget.onOpen,
+            onOpenAll: widget.onOpenEvents,
+          ),
+      ],
+    );
+  }
+}
+
+class _DemoWeekRail extends StatelessWidget {
+  const _DemoWeekRail({required this.demos, required this.onOpen});
+
+  final List<Map<String, dynamic>> demos;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: 'Demo classes starting within a week',
+          subtitle: 'Soonest first',
+          action: 'View all',
+          onAction: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SpotlightListPage(
+                  title: 'Demo classes this week',
+                  items: demos,
+                  itemBuilder: (data) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _DemoWeekCard(
+                      data: data,
+                      onOpen: () => onOpen(data),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 232,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: demos.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final data = demos[index];
+              return _DemoWeekCard(
+                data: data,
+                width: 176,
+                onOpen: () => onOpen(data),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          demos.length == 1
+              ? '1 demo this week'
+              : '${demos.length} demos this week',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: colors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _DemoWeekCard extends StatelessWidget {
+  const _DemoWeekCard({required this.data, required this.onOpen, this.width});
+
+  final Map<String, dynamic> data;
+  final VoidCallback onOpen;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
+    final style = categoryStyleFor(data);
+    final title = (data['title'] ?? 'Demo class').toString();
+    final imageUrl = (data['image_url'] ?? '').toString();
+    final category = homeCategoryLabel(data);
+    final card = Material(
+      color: colors.card,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          decoration: appCardDecoration(context, radius: 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(18),
+                ),
+                child: SizedBox(
+                  height: 84,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _Cover(
+                        url: imageUrl,
+                        tint: style.tint,
+                        icon: style.icon,
+                        ink: style.ink,
                       ),
+                      Positioned(
+                        left: 8,
+                        top: 8,
+                        right: 8,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: style.tint,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.labelSmall?.copyWith(
+                                color: style.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(height: 1.15),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      listingWhenLabel(data),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(color: colors.muted),
+                    ),
+                    Text(
+                      homePlaceLabel(data),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(color: colors.muted),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      board.listingPrice(data),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelLarge?.copyWith(color: style.ink),
                     ),
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (width == null) return card;
+    return SizedBox(width: width, height: 232, child: card);
+  }
+}
+
+class _CompetitionMonth extends StatelessWidget {
+  const _CompetitionMonth({
+    required this.items,
+    required this.expanded,
+    required this.onToggle,
+    required this.onOpen,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final preview = items.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: onToggle,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Upcoming competitions', style: text.titleLarge),
+                      Text(
+                        'Next 30 days',
+                        style: text.bodySmall?.copyWith(color: colors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  expanded ? Icons.expand_less : Icons.expand_more,
+                  color: colors.ink,
+                ),
+              ],
             ),
-          );
-        },
+          ),
+        ),
+        if (expanded) ...[
+          const SizedBox(height: 8),
+          for (final data in preview)
+            _CompetitionRow(data: data, onOpen: () => onOpen(data)),
+          if (items.length > 3)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SpotlightListPage(
+                        title: 'Competitions this month',
+                        items: items,
+                        itemBuilder: (data) => _CompetitionRow(
+                          data: data,
+                          onOpen: () => onOpen(data),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: Text('See all ${items.length}'),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CompetitionRow extends StatelessWidget {
+  const _CompetitionRow({required this.data, required this.onOpen});
+
+  final Map<String, dynamic> data;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
+    final style = categoryStyleFor(data);
+    final title = (data['title'] ?? 'Competition').toString();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(16),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: colors.line),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${listingWhenLabel(data)} · ${homePlaceLabel(data)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(color: colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: style.tint,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        homeCategoryLabel(data),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(color: style.ink),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EventWeekAgenda extends StatelessWidget {
+  const _EventWeekAgenda({
+    required this.items,
+    required this.onOpen,
+    required this.onOpenAll,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onOpenAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(
+          title: 'Upcoming events this week',
+          subtitle: 'The next 7 days',
+          action: 'All events',
+          onAction: onOpenAll,
+        ),
+        const SizedBox(height: 12),
+        for (final data in items)
+          _EventAgendaRow(data: data, onOpen: () => onOpen(data)),
+      ],
+    );
+  }
+}
+
+class _EventAgendaRow extends StatelessWidget {
+  const _EventAgendaRow({required this.data, required this.onOpen});
+
+  final Map<String, dynamic> data;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final style = categoryStyleFor(data);
+    final start = classStartDate(data);
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final day = start == null ? '—' : '${start.day}';
+    final month = start == null ? '' : months[start.month - 1];
+    final title = (data['title'] ?? 'Event').toString();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: style.tint,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        day,
+                        style: text.titleLarge?.copyWith(
+                          color: style.ink,
+                          height: 1,
+                        ),
+                      ),
+                      Text(
+                        month,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(color: style.ink),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleSmall?.copyWith(color: style.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${listingClockLabel(data)} · ${homePlaceLabel(data)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: style.ink),
+                      ),
+                      Text(
+                        homeCategoryLabel(data),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(
+                          color: style.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SpotlightListPage extends StatelessWidget {
+  const SpotlightListPage({
+    super.key,
+    required this.title,
+    required this.items,
+    required this.itemBuilder,
+  });
+
+  final String title;
+  final List<Map<String, dynamic>> items;
+  final Widget Function(Map<String, dynamic> data) itemBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [for (final data in items) itemBuilder(data)],
       ),
     );
   }
@@ -492,15 +1303,18 @@ class HomeCatalogue extends StatelessWidget {
     super.key,
     required this.onOpen,
     required this.onSeeAll,
+    this.listings,
     this.showStats = true,
   });
 
   final ValueChanged<Map<String, dynamic>> onOpen;
   final VoidCallback onSeeAll;
+  final List<Map<String, dynamic>>? listings;
   final bool showStats;
 
   @override
   Widget build(BuildContext context) {
+    if (listings != null) return _body(listings!);
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: firestore
           .collection('listings')
@@ -511,46 +1325,49 @@ class HomeCatalogue extends StatelessWidget {
         final live = (snapshot.data?.docs ?? [])
             .map((doc) => {...doc.data(), 'id': doc.id})
             .toList();
-        final source = catalogueOrDemo(live);
-        final fresh = source.where(postedThisMonth).toList()
-          ..sort((a, b) {
-            final ad = postedAt(a) ?? DateTime(2000);
-            final bd = postedAt(b) ?? DateTime(2000);
-            return bd.compareTo(ad);
-          });
-        final top = [...source]
-          ..sort((a, b) => enrolledCount(b).compareTo(enrolledCount(a)));
-        final leaders = top.take(10).toList();
-        final learners = learnerCount(source);
-        final masters = masterCount(source);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (showStats) ...[
-              _StatStrip(learners: learners, masters: masters),
-              const SizedBox(height: 22),
-            ],
-            AppSectionHeader(
-              title: 'New This Month',
-              subtitle:
-                  'Posted in ${DateTime.now().month == 11 ? 'November' : 'the last few weeks'}',
-              action: 'See all',
-              onAction: onSeeAll,
-            ),
-            const SizedBox(height: 12),
-            _Rail(items: fresh.take(12).toList(), onOpen: onOpen),
-            const SizedBox(height: 22),
-            AppSectionHeader(
-              title: 'Top 10 Most Joined Classes',
-              subtitle: 'Ranked by learners who joined',
-              action: 'See all',
-              onAction: onSeeAll,
-            ),
-            const SizedBox(height: 12),
-            _Rail(items: leaders, onOpen: onOpen, ranked: true),
-          ],
-        );
+        return _body(catalogueOrDemo(live));
       },
+    );
+  }
+
+  Widget _body(List<Map<String, dynamic>> source) {
+    final fresh = source.where(postedThisMonth).toList()
+      ..sort((a, b) {
+        final ad = postedAt(a) ?? DateTime(2000);
+        final bd = postedAt(b) ?? DateTime(2000);
+        return bd.compareTo(ad);
+      });
+    final top = [...source]
+      ..sort((a, b) => enrolledCount(b).compareTo(enrolledCount(a)));
+    final leaders = top.take(10).toList();
+    final learners = learnerCount(source);
+    final masters = masterCount(source);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showStats) ...[
+          _StatStrip(learners: learners, masters: masters),
+          const SizedBox(height: 22),
+        ],
+        AppSectionHeader(
+          title: 'New This Month',
+          subtitle:
+              'Posted in ${DateTime.now().month == 11 ? 'November' : 'the last few weeks'}',
+          action: 'See all',
+          onAction: onSeeAll,
+        ),
+        const SizedBox(height: 12),
+        _Rail(items: fresh.take(12).toList(), onOpen: onOpen),
+        const SizedBox(height: 22),
+        AppSectionHeader(
+          title: 'Top 10 Most Joined Classes',
+          subtitle: 'Ranked by learners who joined',
+          action: 'See all',
+          onAction: onSeeAll,
+        ),
+        const SizedBox(height: 12),
+        _Rail(items: leaders, onOpen: onOpen, ranked: true),
+      ],
     );
   }
 }
@@ -635,7 +1452,7 @@ class StartingThisWeek extends StatelessWidget {
               _FormatTile(
                 title: 'Classes',
                 countLabel: 'Browse classes',
-                icon: Icons.school_outlined,
+                art: 'online',
                 style: style,
                 onTap: () => onOpen('online'),
               ),
@@ -643,7 +1460,7 @@ class StartingThisWeek extends StatelessWidget {
               _FormatTile(
                 title: 'Competitions',
                 countLabel: 'See what is next',
-                icon: Icons.emoji_events_outlined,
+                art: 'competition',
                 style: style,
                 onTap: () => onOpen('competition'),
               ),

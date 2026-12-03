@@ -117,6 +117,7 @@ List<Map<String, dynamic>> bangaloreDemoListings() {
       if (spec.price == 0 || spec.demo) 'is_free': true,
       if (spec.price == 0 || spec.demo) 'priceType': 'free',
       'start_date': _date(starts),
+      'start_time': _clocks[index % _clocks.length],
       'expiry_date': _date(today.add(const Duration(days: 60))),
       'createdAt': posted.add(const Duration(hours: 9)).toIso8601String(),
       'updatedAt': posted.add(const Duration(hours: 9)).toIso8601String(),
@@ -261,6 +262,90 @@ List<Map<String, dynamic>> demosStartingSoon(
   }).toList();
   soon.sort((a, b) => daysUntilStart(a, now).compareTo(daysUntilStart(b, now)));
   return soon;
+}
+
+const _clocks = ['07:30', '09:00', '10:30', '16:00', '17:30', '18:00', '19:15'];
+
+bool _listingFormatIs(Map<String, dynamic> data, String format) {
+  final raw = (data['listing_type'] ?? data['type'] ?? '').toString();
+  final listed = switch (raw) {
+    'offline_class' => 'physical',
+    'online_class' => 'online',
+    _ => raw,
+  };
+  return listed == format;
+}
+
+List<Map<String, dynamic>> _startingWithin(
+  Iterable<Map<String, dynamic>> items,
+  bool Function(Map<String, dynamic>) include,
+  int maxDays, [
+  DateTime? now,
+]) {
+  final soon = items.where((item) {
+    if (!include(item)) return false;
+    final days = daysUntilStart(item, now);
+    return days >= 0 && days <= maxDays;
+  }).toList();
+  soon.sort((a, b) => daysUntilStart(a, now).compareTo(daysUntilStart(b, now)));
+  return soon;
+}
+
+/// Demo or trial classes whose start date is today through the next 7 days.
+List<Map<String, dynamic>> demosThisWeek(
+  Iterable<Map<String, dynamic>> items, [
+  DateTime? now,
+]) => _startingWithin(items, isDemoListing, 7, now);
+
+/// Competitions whose start date is today through the next 30 days.
+List<Map<String, dynamic>> competitionsThisMonth(
+  Iterable<Map<String, dynamic>> items, [
+  DateTime? now,
+]) => _startingWithin(
+  items,
+  (item) => _listingFormatIs(item, 'competition'),
+  30,
+  now,
+);
+
+/// Events whose start date is today through the next 7 days.
+List<Map<String, dynamic>> eventsThisWeek(
+  Iterable<Map<String, dynamic>> items, [
+  DateTime? now,
+]) => _startingWithin(items, (item) => _listingFormatIs(item, 'event'), 7, now);
+
+String listingClockLabel(Map<String, dynamic> data) {
+  final raw = (data['start_time'] ?? data['class_time'] ?? '').toString();
+  final parts = raw.split(':');
+  if (parts.length < 2) return '';
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null) return '';
+  final shown = hour % 12 == 0 ? 12 : hour % 12;
+  final suffix = hour < 12 ? 'am' : 'pm';
+  return '$shown:${minute.toString().padLeft(2, '0')} $suffix';
+}
+
+String listingWhenLabel(Map<String, dynamic> data) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final start = classStartDate(data);
+  final clock = listingClockLabel(data);
+  if (start == null) return clock;
+  final date = '${start.day} ${months[start.month - 1]}';
+  return clock.isEmpty ? date : '$date · $clock';
 }
 
 const _photos = <String, List<String>>{

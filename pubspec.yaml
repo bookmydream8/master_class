@@ -83,6 +83,7 @@ flutter:
     - logo.png
     - assets/illustrations/
     - assets/images/master-class.png
+    - assets/category_emoji/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
