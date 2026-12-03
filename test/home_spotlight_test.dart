@@ -66,6 +66,7 @@ void main() {
                 listings: bangaloreDemoListings(),
                 onOpen: (_) {},
                 onOpenEvents: () {},
+                onOpenCompetitions: () {},
               ),
             ],
           ),
@@ -76,7 +77,7 @@ void main() {
 
     expect(find.text('Demo classes starting within a week'), findsOneWidget);
     expect(find.text('Upcoming competitions'), findsOneWidget);
-    expect(find.text('See all 10'), findsOneWidget);
+    expect(find.text('See all'), findsOneWidget);
     expect(find.text('Upcoming events this week'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

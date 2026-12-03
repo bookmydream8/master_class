@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 import 'class_reminders.dart';
+import 'catalogue_pages.dart';
 import 'events_page.dart';
 import 'home_catalogue.dart';
 import 'home_illustrations.dart';
@@ -258,7 +259,8 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
   bool exploreExpanded = false;
   bool freeOnly = false;
   String? _browseFormat;
-  String city = '';
+  String city = 'Bangalore';
+  String homeClassKind = 'online';
   String area = '';
   String savedPhysicalCity = 'Bangalore';
   String savedPhysicalArea = '';
@@ -590,8 +592,15 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
         .toList();
   }
 
-  List<Map<String, dynamic>> _homeFeed() =>
-      _homeCatalogue().where(matches).toList();
+  List<Map<String, dynamic>> _homeFeed() => _homeCatalogue().where((item) {
+    if (!matches(item, ignoreFormat: true)) return false;
+    final format = listingFormat(item);
+    if (format != 'online' && format != 'physical') return false;
+    if (homeClassKind == 'demo') return isDemoListing(item);
+    if (homeClassKind == 'online') return format == 'online';
+    if (homeClassKind == 'physical') return format == 'physical';
+    return true;
+  }).toList();
 
   /// Category and city still apply. Class type does not, because each
   /// spotlight section is already one kind of listing.
@@ -605,6 +614,13 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
     return city;
   }
 
+  String _homeFormatLabel() => switch (homeClassKind) {
+    'all' => 'All',
+    'physical' => 'Physical',
+    'demo' => 'Demo',
+    _ => 'Online',
+  };
+
   String _formatLabel() {
     if (selectedFormats.length != 1) return 'Classes';
     return switch (selectedFormats.first) {
@@ -615,32 +631,78 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
     };
   }
 
-  void _selectExploreCategory(ExploreCategory tile) {
-    final already = tile.isSelected(
-      selectedCategory: category,
-      selectedFocus: focus,
-      selectedFormats: selectedFormats,
+  void _openCategoryPage(ExploreCategory tile) {
+    if (tile.format == 'event') {
+      _openEvents();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CategoryClassPage(
+          title: tile.label,
+          listings: _homeCatalogue(),
+          category: tile.category,
+          focus: tile.focus,
+        ),
+      ),
     );
-    if (already) {
-      setState(() {
-        category = null;
-        focus = null;
-      });
-      return;
-    }
-    if (tile.format != null) {
-      _selectFormats({tile.format!});
-      setState(() {
-        category = null;
-        focus = null;
-      });
-      return;
-    }
-    setState(() {
-      category = tile.category;
-      focus = tile.focus;
-    });
   }
+
+  void _openAllClasses() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            AllClassesPage(listings: _homeCatalogue(), initialCity: city),
+      ),
+    );
+  }
+
+  void _openEvents() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => EventsPage(listings: _homeCatalogue(), city: city),
+      ),
+    );
+  }
+
+  void _openCompetitions() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            CompetitionsPage(listings: _homeCatalogue(), initialCity: city),
+      ),
+    );
+  }
+
+  void openHomeClassPicker() => showModalBottomSheet(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final entry in const [
+              ('all', 'All'),
+              ('online', 'Online'),
+              ('physical', 'Physical'),
+              ('demo', 'Demo'),
+            ])
+              ChoiceChip(
+                label: Text(entry.$2),
+                selected: homeClassKind == entry.$1,
+                onSelected: (_) {
+                  setState(() => homeClassKind = entry.$1);
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   void openFormatPicker() => showModalBottomSheet(
     context: context,
@@ -979,29 +1041,27 @@ class _MasterClassBoardState extends State<MasterClassBoard> {
         const SizedBox(height: 10),
         HomeFormatCityBar(
           cityLabel: _cityLabel(),
-          formatLabel: _formatLabel(),
+          formatLabel: _homeFormatLabel(),
           onCity: openCityPicker,
-          onFormat: openFormatPicker,
+          onFormat: openHomeClassPicker,
         ),
         const SizedBox(height: 18),
         ExploreCategories(
-          selectedCategory: category,
-          selectedFocus: focus,
-          selectedFormats: selectedFormats,
+          selectedCategory: null,
+          selectedFocus: null,
+          selectedFormats: const {},
           expanded: exploreExpanded,
           onToggleExpanded: () =>
               setState(() => exploreExpanded = !exploreExpanded),
-          onSelect: _selectExploreCategory,
+          onSelect: _openCategoryPage,
+          onAllClasses: _openAllClasses,
         ),
         const SizedBox(height: 8),
         HomeDiscoveries(
           listings: _spotlightListings(),
           onOpen: (data) => showMasterClassDetails(context, data),
-          onOpenEvents: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => EventsPage(listings: _homeCatalogue()),
-            ),
-          ),
+          onOpenEvents: _openEvents,
+          onOpenCompetitions: _openCompetitions,
         ),
         const SizedBox(height: 24),
         _homeDivider(context),
