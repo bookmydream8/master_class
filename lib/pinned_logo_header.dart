@@ -35,7 +35,7 @@ class PinnedLogoPage extends StatelessWidget {
                 Expanded(
                   child: Center(
                     child: Image.asset(
-                      'assets/images/master-class.png',
+                      'logo_jna.png',
                       height: 40,
                       fit: BoxFit.contain,
                     ),

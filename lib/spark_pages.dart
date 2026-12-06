@@ -370,10 +370,14 @@ class FollowingRail extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const HomeIllustration('music', size: 32),
                 const SizedBox(width: 8),
-                Text('From masters you follow', style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  'From masters you follow',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -681,16 +685,22 @@ class NextUpCard extends StatelessWidget {
     ];
     final next = nextUp(items, DateTime.now());
     if (next == null) return const SizedBox.shrink();
-    return Card(
-      child: ListTile(
-        leading: const HomeIllustration('event', size: 40),
-        title: Text('Next up · ${next.title}'),
-        subtitle: Text('${next.start.day}/${next.start.month} · ${next.place}'),
-        onTap: () {
-          final match = listings.where((item) => item['id'] == next.listingId);
-          if (match.isNotEmpty) onOpen(match.first);
-        },
-      ),
+    return Column(
+      children: [
+        Text('Next up', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const HomeIllustration('event', size: 40),
+            title: Text('Next up · ${next.title}'),
+            subtitle: Text('${next.start.day}/${next.start.month} · ${next.place}'),
+            onTap: () {
+              final match = listings.where((item) => item['id'] == next.listingId);
+              if (match.isNotEmpty) onOpen(match.first);
+            },
+          ),
+        ),
+      ],
     );
   }
 }

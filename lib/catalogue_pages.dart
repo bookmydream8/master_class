@@ -135,6 +135,7 @@ class AllClassesPage extends StatefulWidget {
 class _AllClassesPageState extends State<AllClassesPage> {
   late String city = widget.initialCity;
   late String category = widget.initialCategory ?? 'All';
+  String classType = 'All';
   String focus = 'All';
   int shown = cataloguePageSize;
 
@@ -145,6 +146,9 @@ class _AllClassesPageState extends State<AllClassesPage> {
     final subs = subfiltersFor(category == 'All' ? null : category);
     final filtered = widget.listings.where((item) {
       if (!isClassListing(item)) return false;
+      if (classType != 'All' && board.listingFormat(item) != classType) {
+        return false;
+      }
       if (!listingInCity(item, city)) return false;
       if (!listingInCategory(item, category)) return false;
       return listingInFocus(item, focus);
@@ -154,6 +158,27 @@ class _AllClassesPageState extends State<AllClassesPage> {
     return PinnedLogoPage(
       children: [
         Text('All classes', style: text.headlineSmall),
+        const SizedBox(height: 12),
+        Text('Class type', style: text.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final option in const [
+              ('All', 'All'),
+              ('online', 'Online'),
+              ('physical', 'Physical'),
+            ])
+              ChoiceChip(
+                label: Text(option.$2),
+                selected: classType == option.$1,
+                onSelected: (_) => setState(() {
+                  classType = option.$1;
+                  shown = cataloguePageSize;
+                }),
+              ),
+          ],
+        ),
         const SizedBox(height: 12),
         CityMenu(
           city: city,

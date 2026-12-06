@@ -94,7 +94,7 @@ class _LoginPageState extends State<LoginPage> {
           .collection('profiles')
           .doc(signedIn.user!.uid)
           .get();
-      if (mounted && profile.data()?['registrationCompleted'] != true) {
+      if (mounted && _profileNeedsCompletion(profile.data())) {
         await Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => const RegistrationPage()));
       }
@@ -138,7 +138,7 @@ class _LoginPageState extends State<LoginPage> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: Image.asset(
-                      'logo.png',
+                      'logo_jna.png',
                       width: 56,
                       height: 56,
                       fit: BoxFit.cover,
@@ -193,6 +193,15 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
+bool _profileNeedsCompletion(Map<String, dynamic>? data) {
+  if (data?['registrationCompleted'] != true) return true;
+  if ((data?['role'] ?? '').toString().trim().isEmpty) return true;
+  if ((data?['city'] ?? '').toString().trim().isEmpty) return true;
+  final role = (data?['role'] ?? '').toString();
+  return (role == 'Master' || role == 'Both') &&
+      (data?['expertDetails'] ?? '').toString().trim().isEmpty;
+}
+
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({super.key});
   @override
@@ -200,9 +209,10 @@ class RegistrationPage extends StatefulWidget {
 }
 
 class _RegistrationPageState extends State<RegistrationPage> {
-  final phone = TextEditingController();
-  final city = TextEditingController();
-  final interests = <String>{};
+  final expertDetails = TextEditingController();
+  String city = '';
+  final nearbyAreas = <String>{};
+  String role = 'Learner';
   bool saving = false;
   String? error;
   XFile? selectedPhoto;
@@ -210,8 +220,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
   @override
   void dispose() {
-    phone.dispose();
-    city.dispose();
+    expertDetails.dispose();
     super.dispose();
   }
 
@@ -236,8 +245,10 @@ class _RegistrationPageState extends State<RegistrationPage> {
   }
 
   Future<void> save() async {
-    if (phone.text.trim().length < 5 || city.text.trim().isEmpty) {
-      setState(() => error = 'Enter your phone number and city.');
+    if (city.isEmpty || ((role == 'Master' || role == 'Both') && expertDetails.text.trim().isEmpty)) {
+      setState(() => error = role == 'Master' || role == 'Both'
+          ? 'Select your city and add your expertise details.'
+          : 'Select your city.');
       return;
     }
     setState(() {
@@ -250,15 +261,17 @@ class _RegistrationPageState extends State<RegistrationPage> {
         'name': user.displayName ?? '',
         'email': user.email ?? '',
         'pictureUrl': photoUrl,
-        // Firebase encrypts this private profile data in transit and at rest.
-        'phoneNumber': phone.text.trim(),
-        'city': city.text.trim(),
-        'preferredPhysicalCity': city.text.trim(),
-        'topicInterests': interests.toList(),
+        'city': city,
+        'preferredPhysicalCity': city,
+        'nearbyAreas': nearbyAreas.toList()..sort(),
+        'preferredPhysicalArea': nearbyAreas.isEmpty ? '' : nearbyAreas.first,
+        'role': role,
+        'expertDetails': expertDetails.text.trim(),
         'registrationCompleted': true,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      await syncCityTopics(city: city.text.trim(), eventCity: city.text.trim());
+      await syncCityTopics(city: city, eventCity: city);
+      if (role == 'Master' || role == 'Both') await publishMasterProfile();
       if (mounted) Navigator.pop(context);
     } on FirebaseException catch (e) {
       if (mounted) setState(() => error = e.message ?? e.code);
@@ -309,21 +322,23 @@ class _RegistrationPageState extends State<RegistrationPage> {
                 ),
               ),
             ),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              maxLength: 20,
-              decoration: const InputDecoration(
-                labelText: 'Phone number *',
-                helperText: 'Private to your profile.',
+            _RoleSelector(role: role, onChanged: (value) => setState(() => role = value)),
+            const SizedBox(height: 16),
+            _ProfileLocationEditor(
+              city: city,
+              areas: nearbyAreas,
+              onCityChanged: (value) => setState(() { city = value; nearbyAreas.clear(); }),
+              onAreasChanged: (values) => setState(() { nearbyAreas..clear()..addAll(values); }),
+            ),
+            if (role == 'Master' || role == 'Both') ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: expertDetails,
+                minLines: 3,
+                maxLines: 5,
+                decoration: const InputDecoration(labelText: 'Master expertise details *'),
               ),
-            ),
-            TextField(
-              controller: city,
-              textCapitalization: TextCapitalization.words,
-              maxLength: 100,
-              decoration: const InputDecoration(labelText: 'City *'),
-            ),
+            ],
             const SizedBox(height: 12),
             if (error != null)
               Padding(
@@ -348,6 +363,176 @@ class _RegistrationPageState extends State<RegistrationPage> {
   }
 }
 
+class _RoleSelector extends StatelessWidget {
+  const _RoleSelector({required this.role, required this.onChanged});
+  final String role;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('I am a'),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final option in const ['Learner', 'Master', 'Both'])
+            ChoiceChip(
+              label: Text(option),
+              selected: role == option,
+              onSelected: (_) => onChanged(option),
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _ProfileLocationEditor extends StatefulWidget {
+  const _ProfileLocationEditor({
+    required this.city,
+    required this.areas,
+    required this.onCityChanged,
+    required this.onAreasChanged,
+  });
+  final String city;
+  final Set<String> areas;
+  final ValueChanged<String> onCityChanged;
+  final ValueChanged<Set<String>> onAreasChanged;
+
+  @override
+  State<_ProfileLocationEditor> createState() => _ProfileLocationEditorState();
+}
+
+class _ProfileLocationEditorState extends State<_ProfileLocationEditor> {
+  List<String> cityAreas = const [];
+  bool loadingAreas = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAreas();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProfileLocationEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.city != widget.city) _loadAreas();
+  }
+
+  Future<void> _loadAreas() async {
+    if (widget.city.isEmpty) return;
+    setState(() => loadingAreas = true);
+    try {
+      final result = await firestore.collection('listings').where('city', isEqualTo: widget.city).limit(200).get();
+      final values = result.docs
+          .map((doc) => (doc.data()['area'] ?? '').toString().trim())
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .toList()..sort();
+      if (mounted) setState(() => cityAreas = values);
+    } catch (_) {
+      // A profile can still use a newly added locality when listings are unavailable.
+    } finally {
+      if (mounted) setState(() => loadingAreas = false);
+    }
+  }
+
+  Future<void> _selectCity() async {
+    final value = await _searchablePicker(context, title: 'Select city', values: board.cities, addLabel: 'Add city');
+    if (value != null) widget.onCityChanged(value);
+  }
+
+  Future<void> _selectAreas() async {
+    if (widget.city.isEmpty) return;
+    final selected = await _multiSearchablePicker(
+      context,
+      title: 'Areas in ${widget.city}',
+      values: cityAreas,
+      selected: widget.areas,
+      addLabel: 'Add area',
+    );
+    if (selected != null) widget.onAreasChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('City *'),
+        subtitle: Text(widget.city.isEmpty ? 'Select your city' : widget.city),
+        trailing: const Icon(Icons.search),
+        onTap: _selectCity,
+      ),
+      const Divider(height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        enabled: widget.city.isNotEmpty,
+        title: const Text('Nearby areas'),
+        subtitle: Text(widget.areas.isEmpty
+            ? (loadingAreas ? 'Loading areas…' : 'Select one or more areas')
+            : widget.areas.join(', ')),
+        trailing: const Icon(Icons.search),
+        onTap: _selectAreas,
+      ),
+    ],
+  );
+}
+
+Future<String?> _searchablePicker(BuildContext context, {required String title, required List<String> values, required String addLabel}) async {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => _SearchPickerSheet(title: title, values: values, addLabel: addLabel),
+  );
+}
+
+Future<Set<String>?> _multiSearchablePicker(BuildContext context, {required String title, required List<String> values, required Set<String> selected, required String addLabel}) async {
+  return showModalBottomSheet<Set<String>>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => _SearchPickerSheet(title: title, values: values, addLabel: addLabel, selected: selected),
+  );
+}
+
+class _SearchPickerSheet extends StatefulWidget {
+  const _SearchPickerSheet({required this.title, required this.values, required this.addLabel, this.selected});
+  final String title;
+  final List<String> values;
+  final String addLabel;
+  final Set<String>? selected;
+  @override
+  State<_SearchPickerSheet> createState() => _SearchPickerSheetState();
+}
+
+class _SearchPickerSheetState extends State<_SearchPickerSheet> {
+  final query = TextEditingController();
+  late final Set<String> selected = {...?widget.selected};
+  bool get multiple => widget.selected != null;
+  @override
+  void dispose() { query.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final needle = query.text.trim().toLowerCase();
+    final values = [...widget.values]..sort();
+    final matches = values.where((value) => value.toLowerCase().contains(needle)).toList();
+    final canAdd = needle.isNotEmpty && !values.any((value) => value.toLowerCase() == needle);
+    return SafeArea(child: Padding(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(height: 480, child: Column(children: [
+        Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+        TextField(controller: query, autofocus: true, onChanged: (_) => setState(() {}), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search')),
+        if (canAdd) ListTile(leading: const Icon(Icons.add), title: Text('${widget.addLabel}: ${query.text.trim()}'), onTap: () { final value = query.text.trim(); if (multiple) { selected.add(value); setState(() {}); } else { Navigator.pop(context, value); } }),
+        Expanded(child: ListView(children: matches.map((value) => ListTile(title: Text(value), trailing: multiple ? Checkbox(value: selected.contains(value), onChanged: (checked) => setState(() => checked == true ? selected.add(value) : selected.remove(value))) : null, onTap: multiple ? () => setState(() => selected.contains(value) ? selected.remove(value) : selected.add(value)) : () => Navigator.pop(context, value))).toList())),
+        if (multiple) SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context, selected), child: Text('Use ${selected.length == 1 ? '1 area' : '${selected.length} areas'}'))),
+      ])),
+    ));
+  }
+}
+
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.previewMcId});
 
@@ -364,6 +549,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final cityField = TextEditingController();
   final upiField = TextEditingController();
   final topicInterests = <String>{};
+  final nearbyAreas = <String>{};
   String profileCity = '';
   String profilePhone = '';
   String mcId = '';
@@ -429,7 +615,16 @@ class _ProfilePageState extends State<ProfilePage> {
       final stored = (data?['mcId'] ?? '').toString();
       if (stored.isNotEmpty) mcId = stored;
       final storedRole = (data?['role'] ?? '').toString();
-      role = storedRole == 'Master' ? 'Master' : 'Learner';
+      role = const ['Learner', 'Master', 'Both'].contains(storedRole)
+          ? storedRole
+          : 'Learner';
+      final rawAreas = data?['nearbyAreas'];
+      nearbyAreas
+        ..clear()
+        ..addAll(rawAreas is List
+            ? rawAreas.map((item) => item.toString()).where((item) => item.isNotEmpty)
+            : [(data?['preferredPhysicalArea'] ?? '').toString()])
+        ..remove('');
       upiField.text = (data?['upiId'] ?? '').toString();
       storedPhoto = (data?['pictureUrl'] ?? current.photoURL ?? '').toString();
       if (storedPhoto.isEmpty) {
@@ -511,6 +706,8 @@ class _ProfilePageState extends State<ProfilePage> {
       'phoneNumber': profilePhone,
       'city': profileCity,
       'preferredPhysicalCity': profileCity,
+      'nearbyAreas': nearbyAreas.toList()..sort(),
+      'preferredPhysicalArea': nearbyAreas.isEmpty ? '' : nearbyAreas.first,
       'topicInterests': topicInterests.toList(),
       'role': role,
       'upiId': upiField.text.trim(),
@@ -527,7 +724,7 @@ class _ProfilePageState extends State<ProfilePage> {
     unawaited(() async {
       try {
         await syncCityTopics(city: profileCity);
-        if (role == 'Master') await publishMasterProfile();
+        if (role == 'Master' || role == 'Both') await publishMasterProfile();
       } catch (error) {
         debugPrint('City topic was not updated: $error');
       }
@@ -555,8 +752,66 @@ class _ProfilePageState extends State<ProfilePage> {
     return signedIn ? (user.photoURL ?? '') : '';
   }
 
+  Widget _profileDetails(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Profile'),
+      actions: [
+        TextButton.icon(
+          onPressed: saving ? null : () => setState(() { editing = !editing; error = null; }),
+          icon: Icon(editing ? Icons.close : Icons.edit_outlined),
+          label: Text(editing ? 'Cancel' : 'Edit'),
+        ),
+      ],
+    ),
+    body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Center(child: ProfileAvatar(url: photoUrl, name: displayName, radius: 46, localPhoto: selectedPhoto == null ? null : File(selectedPhoto!.path))),
+              if (editing) Align(alignment: Alignment.center, child: TextButton.icon(onPressed: choosePhoto, icon: const Icon(Icons.add_a_photo_outlined), label: const Text('Change photo'))),
+              const SizedBox(height: 18),
+              _profileCard(context, 'ROLE', editing
+                  ? _RoleSelector(role: role, onChanged: (value) => setState(() => role = value))
+                  : Text(role, style: Theme.of(context).textTheme.titleMedium)),
+              const SizedBox(height: 14),
+              _profileCard(context, 'LOCATION', editing
+                  ? _ProfileLocationEditor(
+                      city: profileCity,
+                      areas: nearbyAreas,
+                      onCityChanged: (value) => setState(() { profileCity = value; cityField.text = value; nearbyAreas.clear(); }),
+                      onAreasChanged: (values) => setState(() { nearbyAreas..clear()..addAll(values); }),
+                    )
+                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(profileCity.isEmpty ? 'Not added yet' : profileCity, style: Theme.of(context).textTheme.titleMedium),
+                      if (nearbyAreas.isNotEmpty) ...[const SizedBox(height: 8), Wrap(spacing: 8, runSpacing: 6, children: nearbyAreas.map((area) => Chip(label: Text(area), visualDensity: VisualDensity.compact)).toList())],
+                    ])),
+              if (role == 'Master' || role == 'Both') ...[
+                const SizedBox(height: 14),
+                _profileCard(context, 'MASTER EXPERTISE', editing
+                    ? TextField(controller: expertDetails, minLines: 3, maxLines: 5, decoration: _field(context, 'Skills, experience, and subjects you teach'))
+                    : Text(expertDetails.text.trim().isEmpty ? 'Not added yet' : expertDetails.text.trim())),
+              ],
+              if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+              if (editing) Padding(padding: const EdgeInsets.only(top: 20), child: FilledButton.icon(onPressed: saving ? null : save, icon: const Icon(Icons.save_outlined), label: Text(saving ? 'Saving…' : 'Save changes'))),
+            ],
+          ),
+  );
+
+  Widget _profileCard(BuildContext context, String label, Widget child) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: appCardDecoration(context, radius: 16),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _ProfileLabel(label),
+      const SizedBox(height: 8),
+      child,
+    ]),
+  );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => _profileDetails(context);
+
+  Widget _legacyBuild(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Profile'),
       actions: [

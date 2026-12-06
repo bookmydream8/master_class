@@ -466,7 +466,7 @@ class ExploreCategory {
   }
 }
 
-/// Home category tiles. The first 16 fill four rows; the rest stay behind More filters.
+/// Home category tiles. The first eight fill two rows; the rest stay behind More filters.
 /// Pictograms are Twemoji (CC-BY 4.0) so Android and iOS show the same colour artwork.
 const exploreCategories = <ExploreCategory>[
   ExploreCategory(label: 'Art', pictogram: 'art', category: 'Arts'),
@@ -523,7 +523,8 @@ const exploreCategories = <ExploreCategory>[
   ExploreCategory(label: 'Custom', pictogram: 'custom', category: 'Custom'),
 ];
 
-const exploreCategoryCollapsedCount = 16;
+/// Four columns × three rows keeps the default Home filter view compact.
+const exploreCategoryCollapsedCount = 12;
 
 class ExploreCategories extends StatelessWidget {
   const ExploreCategories({
@@ -534,7 +535,9 @@ class ExploreCategories extends StatelessWidget {
     required this.expanded,
     required this.onToggleExpanded,
     required this.onSelect,
+    this.tiles = exploreCategories,
     this.onAllClasses,
+    this.showHeading = true,
   });
 
   final String? selectedCategory;
@@ -543,23 +546,26 @@ class ExploreCategories extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggleExpanded;
   final ValueChanged<ExploreCategory> onSelect;
+  final List<ExploreCategory> tiles;
   final VoidCallback? onAllClasses;
+  final bool showHeading;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppPalette.of(context);
     final visible = expanded
-        ? exploreCategories
-        : exploreCategories.take(exploreCategoryCollapsedCount).toList();
+        ? tiles
+        : tiles.take(exploreCategoryCollapsedCount).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSectionHeader(
-          title: 'Explore Categories',
-          action: onAllClasses == null ? null : 'All classes',
-          onAction: onAllClasses,
-        ),
-        const SizedBox(height: 12),
+        if (showHeading)
+          AppSectionHeader(
+            title: 'Explore Categories',
+            action: onAllClasses == null ? null : 'All classes',
+            onAction: onAllClasses,
+          ),
+        if (showHeading) const SizedBox(height: 12),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -568,7 +574,7 @@ class ExploreCategories extends StatelessWidget {
             crossAxisCount: 4,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 96,
+            mainAxisExtent: 118,
           ),
           itemBuilder: (context, index) {
             final tile = visible[index];
@@ -639,16 +645,20 @@ class _ExploreTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            tile.label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colors.ink,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              height: 1.15,
-              fontSize: 11,
+          Expanded(
+            child: Center(
+              child: Text(
+                tile.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.ink,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  height: 1.15,
+                  fontSize: 11,
+                ),
+              ),
             ),
           ),
         ],
@@ -664,19 +674,21 @@ class HomeFormatCityBar extends StatelessWidget {
     required this.formatLabel,
     required this.onCity,
     required this.onFormat,
+    this.dark = false,
   });
 
   final String cityLabel;
   final String formatLabel;
   final VoidCallback onCity;
   final VoidCallback onFormat;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final style = text.bodyMedium?.copyWith(
-      color: colors.ink,
+      color: dark ? Colors.white : colors.ink,
       fontWeight: FontWeight.w600,
     );
     return Row(
@@ -689,6 +701,12 @@ class HomeFormatCityBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
+                  Icon(
+                    Icons.tune_rounded,
+                    size: 18,
+                    color: dark ? Colors.white : colors.ink,
+                  ),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       formatLabel,
@@ -697,7 +715,11 @@ class HomeFormatCityBar extends StatelessWidget {
                       style: style,
                     ),
                   ),
-                  Icon(Icons.expand_more, size: 18, color: colors.muted),
+                  Icon(
+                    Icons.expand_more,
+                    size: 18,
+                    color: dark ? Colors.white70 : colors.muted,
+                  ),
                 ],
               ),
             ),
@@ -713,7 +735,11 @@ class HomeFormatCityBar extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Icon(Icons.location_on, size: 18, color: colors.accent),
+                  Icon(
+                    Icons.location_on,
+                    size: 18,
+                    color: dark ? Colors.white : colors.accent,
+                  ),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
@@ -724,7 +750,11 @@ class HomeFormatCityBar extends StatelessWidget {
                       style: style,
                     ),
                   ),
-                  Icon(Icons.expand_more, size: 18, color: colors.muted),
+                  Icon(
+                    Icons.expand_more,
+                    size: 18,
+                    color: dark ? Colors.white70 : colors.muted,
+                  ),
                 ],
               ),
             ),
@@ -758,12 +788,16 @@ class HomeDiscoveries extends StatefulWidget {
   const HomeDiscoveries({
     super.key,
     required this.listings,
+    required this.physicalListings,
+    required this.city,
     required this.onOpen,
     required this.onOpenEvents,
     required this.onOpenCompetitions,
   });
 
   final List<Map<String, dynamic>> listings;
+  final List<Map<String, dynamic>> physicalListings;
+  final String city;
   final ValueChanged<Map<String, dynamic>> onOpen;
   final VoidCallback onOpenEvents;
   final VoidCallback onOpenCompetitions;
@@ -777,14 +811,52 @@ class _HomeDiscoveriesState extends State<HomeDiscoveries> {
 
   @override
   Widget build(BuildContext context) {
-    final demos = demosThisWeek(widget.listings);
+    final physical = widget.physicalListings.where((item) {
+      if (board.listingFormat(item) != 'physical') return false;
+      final days = daysUntilStart(item);
+      return days >= 0 &&
+          days <= 7 &&
+          (item['city'] ?? '').toString().toLowerCase() ==
+              widget.city.toLowerCase();
+    }).toList()..sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
+    final online = widget.listings.where((item) {
+      if (board.listingFormat(item) != 'online' || isDemoListing(item)) return false;
+      final days = daysUntilStart(item);
+      return days >= 0 && days <= 7;
+    }).toList()..sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
+    final allDemos = demosThisWeek(widget.listings);
+    final onlineDemos = allDemos
+        .where((item) => board.listingFormat(item) == 'online')
+        .toList();
     final competitions = competitionsThisMonth(widget.listings);
     final events = eventsThisWeek(widget.listings);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (demos.isNotEmpty) ...[
-          _DemoWeekRail(demos: demos, onOpen: widget.onOpen),
+        _PhysicalWeekRail(
+          items: physical,
+          city: widget.city,
+          onOpen: widget.onOpen,
+          twoRowsHorizontal: true,
+        ),
+        const SizedBox(height: 14),
+        const _WeekBarLine(),
+        const SizedBox(height: 22),
+        _OnlineWeekGrid(
+          items: online,
+          onOpen: widget.onOpen,
+        ),
+        const SizedBox(height: 14),
+        const _WeekBarLine(),
+        const SizedBox(height: 22),
+        if (onlineDemos.isNotEmpty) ...[
+          _DemoWeekRail(
+            demos: onlineDemos,
+            allDemos: allDemos,
+            onOpen: widget.onOpen,
+          ),
+          const SizedBox(height: 14),
+          const _WeekBarLine(),
           const SizedBox(height: 22),
         ],
         if (competitions.isNotEmpty) ...[
@@ -796,13 +868,196 @@ class _HomeDiscoveriesState extends State<HomeDiscoveries> {
             onOpen: widget.onOpen,
             onOpenAll: widget.onOpenCompetitions,
           ),
+          const SizedBox(height: 14),
+          const _WeekBarLine(),
           const SizedBox(height: 22),
         ],
-        if (events.isNotEmpty)
+        if (events.isNotEmpty) ...[
           _EventWeekAgenda(
             items: events,
             onOpen: widget.onOpen,
             onOpenAll: widget.onOpenEvents,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PhysicalWeekRail extends StatelessWidget {
+  const _PhysicalWeekRail({
+    required this.items,
+    required this.city,
+    required this.onOpen,
+    this.title = 'Physical classes this week',
+    this.emptyMessage = 'No physical classes start this week in this city.',
+    this.twoRowsHorizontal = false,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final String city;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final String title;
+  final String emptyMessage;
+  final bool twoRowsHorizontal;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _WeekSectionHeader(
+        title: title,
+        subtitle: city.isEmpty
+            ? null
+            : 'In ${city.toLowerCase() == 'bangalore' ? 'Bengaluru' : city}',
+        onViewAll: items.isEmpty
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => SpotlightListPage(
+                    title: title,
+                    items: items,
+                    itemBuilder: (data) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _DemoWeekCard(
+                        data: data,
+                        onOpen: () => onOpen(data),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      ),
+      const SizedBox(height: 12),
+      if (items.isEmpty)
+        Text(emptyMessage)
+      else if (twoRowsHorizontal)
+        Stack(
+          children: [
+            SizedBox(
+              height: 476,
+              child: GridView.builder(
+                scrollDirection: Axis.horizontal,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisExtent: 176,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) => _DemoWeekCard(
+                  data: items[index],
+                  onOpen: () => onOpen(items[index]),
+                ),
+              ),
+            ),
+            const Positioned(
+              right: 2,
+              top: 220,
+              child: IgnorePointer(
+                child: CircleAvatar(
+                  radius: 17,
+                  backgroundColor: Colors.black54,
+                  child: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white),
+                ),
+              ),
+            ),
+          ],
+        )
+      else
+        SizedBox(
+          height: 232,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) => _DemoWeekCard(
+              data: items[index],
+              width: 176,
+              onOpen: () => onOpen(items[index]),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class _OnlineWeekGrid extends StatefulWidget {
+  const _OnlineWeekGrid({required this.items, required this.onOpen});
+
+  final List<Map<String, dynamic>> items;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  State<_OnlineWeekGrid> createState() => _OnlineWeekGridState();
+}
+
+class _OnlineWeekGridState extends State<_OnlineWeekGrid> {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _WeekSectionHeader(
+          title: 'Online classes this week',
+          onViewAll: widget.items.isEmpty
+              ? null
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => SpotlightListPage(
+                      title: 'Online classes this week',
+                      items: widget.items,
+                      itemBuilder: (data) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _DemoWeekCard(
+                          data: data,
+                          onOpen: () => widget.onOpen(data),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 12),
+        if (widget.items.isEmpty)
+          const Text('No online classes start this week.')
+        else
+          Stack(
+            children: [
+              SizedBox(
+                height: 476,
+                child: GridView.builder(
+                  scrollDirection: Axis.horizontal,
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisExtent: 176,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                      ),
+                  itemCount: widget.items.length,
+                  itemBuilder: (context, index) => _DemoWeekCard(
+                    data: widget.items[index],
+                    onOpen: () => widget.onOpen(widget.items[index]),
+                  ),
+                ),
+              ),
+              const Positioned(
+                right: 2,
+                top: 220,
+                child: IgnorePointer(
+                  child: CircleAvatar(
+                    radius: 17,
+                    backgroundColor: Colors.black54,
+                    child: Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
       ],
     );
@@ -810,65 +1065,179 @@ class _HomeDiscoveriesState extends State<HomeDiscoveries> {
 }
 
 class _DemoWeekRail extends StatelessWidget {
-  const _DemoWeekRail({required this.demos, required this.onOpen});
+  const _DemoWeekRail({
+    required this.demos,
+    required this.allDemos,
+    required this.onOpen,
+  });
 
   final List<Map<String, dynamic>> demos;
+  final List<Map<String, dynamic>> allDemos;
   final ValueChanged<Map<String, dynamic>> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSectionHeader(
-          title: 'Demo classes starting within a week',
-          subtitle: 'Soonest first',
-          action: 'View all',
-          onAction: () {
+        _WeekSectionHeader(
+          title: 'Online demo classes this week',
+          onViewAll: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => SpotlightListPage(
-                  title: 'Demo classes this week',
-                  items: demos,
-                  itemBuilder: (data) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _DemoWeekCard(
-                      data: data,
-                      onOpen: () => onOpen(data),
-                    ),
-                  ),
-                ),
+                builder: (_) => _DemoWeekPage(demos: allDemos, onOpen: onOpen),
               ),
             );
           },
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 232,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: demos.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final data = demos[index];
-              return _DemoWeekCard(
-                data: data,
-                width: 176,
-                onOpen: () => onOpen(data),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          demos.length == 1
-              ? '1 demo this week'
-              : '${demos.length} demos this week',
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: colors.muted),
+        Stack(
+          children: [
+            SizedBox(
+              height: 476,
+              child: GridView.builder(
+                scrollDirection: Axis.horizontal,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisExtent: 176,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: demos.length,
+                itemBuilder: (context, index) {
+                  final data = demos[index];
+                  return _DemoWeekCard(
+                    data: data,
+                    onOpen: () => onOpen(data),
+                  );
+                },
+              ),
+            ),
+            const Positioned(
+              right: 2,
+              top: 220,
+              child: IgnorePointer(
+                child: CircleAvatar(
+                  radius: 17,
+                  backgroundColor: Colors.black54,
+                  child: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+}
+
+class _WeekSectionHeader extends StatelessWidget {
+  const _WeekSectionHeader({
+    required this.title,
+    this.subtitle,
+    this.onViewAll,
+  });
+
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onViewAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final muted = AppPalette.of(context).muted;
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        children: [
+          Text(title, textAlign: TextAlign.center, style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+          if (subtitle != null)
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(color: muted),
+            ),
+          if (onViewAll != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: onViewAll,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('View all'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeekBarLine extends StatelessWidget {
+  const _WeekBarLine();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    width: double.infinity,
+    height: 2,
+    child: ColoredBox(color: Color(0xFFE66A95)),
+  );
+}
+
+class _DemoWeekPage extends StatefulWidget {
+  const _DemoWeekPage({required this.demos, required this.onOpen});
+
+  final List<Map<String, dynamic>> demos;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  State<_DemoWeekPage> createState() => _DemoWeekPageState();
+}
+
+class _DemoWeekPageState extends State<_DemoWeekPage> {
+  String format = 'all';
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = widget.demos
+        .where((item) => format == 'all' || board.listingFormat(item) == format)
+        .toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Demo classes this week')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final option in const [
+                ('all', 'All'),
+                ('online', 'Online'),
+                ('physical', 'Physical'),
+              ])
+                ChoiceChip(
+                  label: Text(option.$2),
+                  selected: format == option.$1,
+                  onSelected: (_) => setState(() => format = option.$1),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (filtered.isEmpty)
+            const Text('No demos for this class type this week.'),
+          for (final data in filtered)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _DemoWeekCard(
+                data: data,
+                onOpen: () => widget.onOpen(data),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1008,44 +1377,22 @@ class _CompetitionMonth extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
     final preview = items.take(3).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
-          onTap: onToggle,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Upcoming competitions', style: text.titleLarge),
-                      Text(
-                        'Next 30 days',
-                        style: text.bodySmall?.copyWith(color: colors.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: onOpenAll,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text('See all'),
-                ),
-                Icon(
-                  expanded ? Icons.expand_less : Icons.expand_more,
-                  color: colors.ink,
-                ),
-              ],
+        _WeekSectionHeader(
+          title: 'Upcoming competitions',
+          subtitle: 'Next 30 days',
+          onViewAll: onOpenAll,
+        ),
+        Align(
+          alignment: Alignment.center,
+          child: IconButton(
+            onPressed: onToggle,
+            icon: Icon(
+              expanded ? Icons.expand_less : Icons.expand_more,
+              color: colors.ink,
             ),
           ),
         ),
@@ -1154,11 +1501,10 @@ class _EventWeekAgenda extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSectionHeader(
+        _WeekSectionHeader(
           title: 'Upcoming events this week',
           subtitle: 'The next 7 days',
-          action: 'All events',
-          onAction: onOpenAll,
+          onViewAll: onOpenAll,
         ),
         const SizedBox(height: 12),
         for (final data in items)
@@ -1199,7 +1545,7 @@ class _EventAgendaRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: style.tint,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onOpen,
@@ -1212,7 +1558,7 @@ class _EventAgendaRow extends StatelessWidget {
                   width: 54,
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.72),
+                    color: style.tint,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
@@ -1220,7 +1566,7 @@ class _EventAgendaRow extends StatelessWidget {
                       Text(
                         day,
                         style: text.titleLarge?.copyWith(
-                          color: style.ink,
+                          color: Theme.of(context).colorScheme.onSurface,
                           height: 1,
                         ),
                       ),
@@ -1242,14 +1588,14 @@ class _EventAgendaRow extends StatelessWidget {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall?.copyWith(color: style.ink),
+                        style: text.titleSmall,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${listingClockLabel(data)} · ${homePlaceLabel(data)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: style.ink),
+                        style: text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface),
                       ),
                       Text(
                         homeCategoryLabel(data),
@@ -1349,6 +1695,7 @@ class HomeCatalogue extends StatelessWidget {
         ],
         AppSectionHeader(
           title: 'New This Month',
+          compact: true,
           subtitle:
               'Posted in ${DateTime.now().month == 11 ? 'November' : 'the last few weeks'}',
           action: 'See all',
@@ -1359,6 +1706,7 @@ class HomeCatalogue extends StatelessWidget {
         const SizedBox(height: 22),
         AppSectionHeader(
           title: 'Top 10 Most Joined Classes',
+          compact: true,
           subtitle: 'Ranked by learners who joined',
           action: 'See all',
           onAction: onSeeAll,
@@ -1372,7 +1720,9 @@ class HomeCatalogue extends StatelessWidget {
 
 /// Live learner and master totals, designed for the Home header.
 class HomeHeaderStats extends StatelessWidget {
-  const HomeHeaderStats({super.key});
+  const HomeHeaderStats({super.key, required this.logo});
+
+  final Widget logo;
 
   @override
   Widget build(BuildContext context) {
@@ -1384,11 +1734,27 @@ class HomeHeaderStats extends StatelessWidget {
             .toList();
         final source = catalogueOrDemo(live);
         return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _HeaderStat(value: learnerCount(source), label: 'Learners'),
-            Container(width: 1, height: 24, color: AppPalette.of(context).line),
-            _HeaderStat(value: masterCount(source), label: 'Masters'),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _HeaderStat(
+                  value: learnerCount(source),
+                  label: 'Learners',
+                ),
+              ),
+            ),
+            logo,
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _HeaderStat(
+                  value: masterCount(source),
+                  label: 'Masters',
+                ),
+              ),
+            ),
           ],
         );
       },
@@ -1406,16 +1772,13 @@ class _HeaderStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('$value', style: text.titleMedium?.copyWith(color: colors.ink)),
-          const SizedBox(height: 1),
-          Text(label, style: text.labelSmall?.copyWith(color: colors.muted)),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$value', style: text.titleMedium?.copyWith(color: colors.ink)),
+        const SizedBox(height: 1),
+        Text(label, style: text.labelSmall?.copyWith(color: colors.muted)),
+      ],
     );
   }
 }

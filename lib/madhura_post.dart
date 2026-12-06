@@ -123,8 +123,12 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     format = (data['listing_type'] ?? 'physical').toString();
     category = board.categories.keys.firstWhere(
       (key) => board.categoryIds[key] == data['category'],
-      orElse: () => 'Music',
+      orElse: () => 'Custom',
     );
+    if (category == 'Custom') {
+      customCategory.text = (data['category'] ?? '').toString();
+      customSubcategory.text = (data['subcategory'] ?? '').toString();
+    }
     focus = data['subcategory']?.toString();
     city = data['city']?.toString() ?? '';
     if (city.isNotEmpty && !board.cities.contains(city)) {
@@ -403,6 +407,10 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   Future<void> publish() async {
     if (title.text.trim().isEmpty || description.text.trim().isEmpty) {
       setState(() => error = 'Add a class name and description.');
+      return;
+    }
+    if (category == 'Custom' && customCategory.text.trim().isEmpty) {
+      setState(() => error = 'Enter a custom category / filter name.');
       return;
     }
     if (startDate == null) {
@@ -734,14 +742,17 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: customCategory,
-                    decoration: _decoration(context, 'Custom category'),
+                    decoration: _decoration(
+                      context,
+                      'Custom filter / category',
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: customSubcategory,
                     decoration: _decoration(
                       context,
-                      'Custom sub-category · optional',
+                      'Custom sub-filter · optional',
                     ),
                   ),
                 ] else ...[

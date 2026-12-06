@@ -41,40 +41,100 @@ class HomeActionTriangle extends StatelessWidget {
     final actions = [
       HomeAction(
         label: 'Post',
-        icon: Icons.edit_outlined,
-        color: const Color(0xFFE4D6FB),
-        ink: const Color(0xFF5B21B6),
+        icon: Icons.post_add_rounded,
+        color: const Color(0xFFC13A8B),
+        ink: Colors.white,
         pointUp: true,
         onTap: onPost,
       ),
       HomeAction(
         label: 'Request',
-        icon: Icons.volunteer_activism_outlined,
-        color: const Color(0xFFD3F0E4),
-        ink: const Color(0xFF166534),
+        icon: Icons.support_agent_rounded,
+        color: const Color(0xFFF4C542),
+        ink: const Color(0xFF513D00),
         pointUp: false,
         onTap: onRequest,
       ),
       HomeAction(
         label: 'Manage',
-        icon: Icons.dashboard_outlined,
-        color: const Color(0xFFFCE0D4),
-        ink: const Color(0xFF9A3412),
+        icon: Icons.settings_suggest_rounded,
+        color: const Color(0xFF5EAF7A),
+        ink: const Color(0xFF0D3A20),
         pointUp: true,
         onTap: onManage,
       ),
     ];
-    return SizedBox(
-      height: 108,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          for (var index = 0; index < actions.length; index++) ...[
-            if (index > 0) const SizedBox(width: 8),
-            Expanded(child: _TriangleButton(action: actions[index])),
-          ],
-        ],
+    Widget circle(HomeAction action) => Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: action.onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            color: action.color,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white.withValues(alpha: .72)),
+            boxShadow: [
+              BoxShadow(
+                color: action.ink.withValues(alpha: .18),
+                offset: const Offset(4, 5),
+                blurRadius: 9,
+              ),
+              const BoxShadow(
+                color: Colors.white70,
+                offset: Offset(-3, -3),
+                blurRadius: 7,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .7),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: action.ink.withValues(alpha: .12),
+                      offset: const Offset(1, 2),
+                      blurRadius: 3,
+                    ),
+                  ],
+                ),
+                child: Icon(action.icon, color: action.ink, size: 23),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                action.label,
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: action.ink, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+        ),
       ),
+    );
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            circle(actions[0]),
+            const SizedBox(width: 32),
+            circle(actions[1]),
+          ],
+        ),
+        Transform.translate(
+          offset: const Offset(0, -8),
+          child: circle(actions[2]),
+        ),
+      ],
     );
   }
 }

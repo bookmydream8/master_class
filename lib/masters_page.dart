@@ -36,6 +36,7 @@ class PublicMaster {
     required this.skills,
     required this.city,
     this.area = '',
+    this.nearbyAreas = const [],
     this.pictureUrl = '',
     this.experience = '',
     this.rating = 0,
@@ -50,6 +51,7 @@ class PublicMaster {
   final List<String> skills;
   final String city;
   final String area;
+  final List<String> nearbyAreas;
   final String pictureUrl;
   final String experience;
   final double rating;
@@ -72,6 +74,12 @@ PublicMaster publicMasterFromMap(String id, Map<String, dynamic> data) {
         : const [],
     city: (data['city'] ?? '').toString(),
     area: (data['area'] ?? '').toString(),
+    nearbyAreas: data['nearbyAreas'] is List
+        ? (data['nearbyAreas'] as List)
+            .map((item) => item.toString())
+            .where((item) => item.isNotEmpty)
+            .toList()
+        : const [],
     pictureUrl: (data['pictureUrl'] ?? '').toString(),
     experience: (data['experience'] ?? '').toString(),
     rating: (data['rating'] as num?)?.toDouble() ?? 0,
@@ -133,7 +141,8 @@ List<PublicMaster> filterMasters(
     }
     if (place.isNotEmpty &&
         !master.city.toLowerCase().contains(place) &&
-        !master.area.toLowerCase().contains(place)) {
+        !master.area.toLowerCase().contains(place) &&
+        !master.nearbyAreas.any((area) => area.toLowerCase().contains(place))) {
       return false;
     }
     if (words.isEmpty) return true;
@@ -300,7 +309,7 @@ Future<void> publishMasterProfile() async {
   if (user == null) return;
   final profile =
       (await firestore.collection('profiles').doc(user.uid).get()).data() ?? {};
-  if ((profile['role'] ?? '') != 'Master') return;
+  if ((profile['role'] ?? '') != 'Master' && (profile['role'] ?? '') != 'Both') return;
   final interests = profile['topicInterests'];
   final skills = interests is List
       ? interests.map((item) => item.toString()).take(12).toList()
@@ -327,6 +336,12 @@ Future<void> publishMasterProfile() async {
     'pictureUrl': (profile['pictureUrl'] ?? user.photoURL ?? '').toString(),
     'city': (profile['city'] ?? '').toString(),
     'area': (profile['preferredPhysicalArea'] ?? '').toString(),
+    'nearbyAreas': profile['nearbyAreas'] is List
+        ? (profile['nearbyAreas'] as List)
+            .map((item) => item.toString())
+            .where((item) => item.isNotEmpty)
+            .toList()
+        : const [],
     'categoryId': categoryId,
     'skills': skills,
     'experience': (profile['expertDetails'] ?? '').toString().length > 200

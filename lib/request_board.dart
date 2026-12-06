@@ -154,6 +154,7 @@ class RequestedClassesRail extends StatelessWidget {
       children: [
         AppSectionHeader(
           title: 'Requested classes',
+          compact: true,
           subtitle: 'What learners are asking for',
           action: 'View all',
           onAction: onViewAll,

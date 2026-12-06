@@ -296,7 +296,7 @@ class BrandHeader extends StatelessWidget {
       ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: Image.asset(
-          'logo.png',
+          'logo_jna.png',
           width: 43,
           height: 43,
           fit: BoxFit.cover,

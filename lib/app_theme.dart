@@ -135,35 +135,36 @@ class AppTheme {
 
   static ThemeData _build() {
     const palette = AppPalette.light;
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF5B36D6),
-      brightness: Brightness.light,
-      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-      primary: palette.accent,
-      onPrimary: palette.onAccent,
-      primaryContainer: palette.accentSoft,
-      onPrimaryContainer: palette.onAccentSoft,
-      secondary: palette.accent,
-      onSecondary: palette.onAccent,
-      secondaryContainer: palette.accentSoft,
-      onSecondaryContainer: palette.onAccentSoft,
-      surface: palette.canvas,
-      onSurface: palette.ink,
-      onSurfaceVariant: palette.muted,
-      outline: palette.line,
-      outlineVariant: palette.line,
-      surfaceTint: Colors.transparent,
-      error: const Color(0xFFB42318),
-      onError: Colors.white,
-      errorContainer: const Color(0xFFFEE4E2),
-      onErrorContainer: const Color(0xFF7A271A),
-    ).copyWith(
-      surfaceContainerLowest: palette.card,
-      surfaceContainerLow: palette.canvas,
-      surfaceContainer: const Color(0xFFEEF3F3),
-      surfaceContainerHigh: const Color(0xFFE6EEEE),
-      surfaceContainerHighest: const Color(0xFFDCE6E6),
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xFF5B36D6),
+          brightness: Brightness.light,
+          dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+          primary: palette.accent,
+          onPrimary: palette.onAccent,
+          primaryContainer: palette.accentSoft,
+          onPrimaryContainer: palette.onAccentSoft,
+          secondary: palette.accent,
+          onSecondary: palette.onAccent,
+          secondaryContainer: palette.accentSoft,
+          onSecondaryContainer: palette.onAccentSoft,
+          surface: palette.canvas,
+          onSurface: palette.ink,
+          onSurfaceVariant: palette.muted,
+          outline: palette.line,
+          outlineVariant: palette.line,
+          surfaceTint: Colors.transparent,
+          error: const Color(0xFFB42318),
+          onError: Colors.white,
+          errorContainer: const Color(0xFFFEE4E2),
+          onErrorContainer: const Color(0xFF7A271A),
+        ).copyWith(
+          surfaceContainerLowest: palette.card,
+          surfaceContainerLow: palette.canvas,
+          surfaceContainer: const Color(0xFFEEF3F3),
+          surfaceContainerHigh: const Color(0xFFE6EEEE),
+          surfaceContainerHighest: const Color(0xFFDCE6E6),
+        );
     final seedText = ThemeData(
       brightness: Brightness.light,
       useMaterial3: true,
@@ -240,7 +241,11 @@ class AppTheme {
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      dividerTheme: DividerThemeData(color: palette.line, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(
+        color: palette.line,
+        thickness: 1,
+        space: 1,
+      ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
@@ -253,7 +258,9 @@ class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 42),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           textStyle: text.labelLarge,
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
@@ -263,7 +270,9 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 42),
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           side: BorderSide(color: palette.line),
           foregroundColor: palette.ink,
           textStyle: text.labelLarge,
@@ -288,7 +297,10 @@ class AppTheme {
         hintStyle: text.bodyMedium?.copyWith(color: palette.muted),
         labelStyle: text.bodyMedium?.copyWith(color: palette.muted),
         helperStyle: text.bodySmall?.copyWith(color: palette.muted),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 11,
+        ),
         border: outline,
         enabledBorder: outline,
         focusedBorder: OutlineInputBorder(
@@ -310,7 +322,9 @@ class AppTheme {
         disabledColor: palette.line,
         checkmarkColor: palette.onAccentSoft,
         labelStyle: text.labelMedium?.copyWith(color: palette.ink),
-        secondaryLabelStyle: text.labelMedium?.copyWith(color: palette.onAccentSoft),
+        secondaryLabelStyle: text.labelMedium?.copyWith(
+          color: palette.onAccentSoft,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         shape: StadiumBorder(side: BorderSide(color: palette.line)),
         side: BorderSide(color: palette.line),
@@ -394,47 +408,40 @@ class AppTheme {
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
       ),
-      titleLarge: paint(headings.titleLarge, ink)?.copyWith(
-        fontSize: 16,
-        height: 1.28,
-        fontWeight: FontWeight.w700,
-      ),
-      titleMedium: paint(headings.titleMedium, ink)?.copyWith(
-        fontSize: 14,
-        height: 1.35,
-        fontWeight: FontWeight.w700,
-      ),
-      titleSmall: paint(headings.titleSmall, ink)?.copyWith(
-        fontSize: 13,
-        height: 1.3,
-        fontWeight: FontWeight.w700,
-      ),
-      bodyLarge: paint(body.bodyLarge, ink)?.copyWith(
-        fontSize: 14,
-        height: 1.45,
-        fontWeight: FontWeight.w400,
-      ),
-      bodyMedium: paint(body.bodyMedium, ink)?.copyWith(
-        fontSize: 13,
-        height: 1.42,
-        fontWeight: FontWeight.w400,
-      ),
-      bodySmall: paint(body.bodySmall, muted)?.copyWith(
-        fontSize: 11,
-        height: 1.4,
-        fontWeight: FontWeight.w400,
-      ),
+      titleLarge: paint(
+        headings.titleLarge,
+        ink,
+      )?.copyWith(fontSize: 16, height: 1.28, fontWeight: FontWeight.w700),
+      titleMedium: paint(
+        headings.titleMedium,
+        ink,
+      )?.copyWith(fontSize: 14, height: 1.35, fontWeight: FontWeight.w700),
+      titleSmall: paint(
+        headings.titleSmall,
+        ink,
+      )?.copyWith(fontSize: 13, height: 1.3, fontWeight: FontWeight.w700),
+      bodyLarge: paint(
+        body.bodyLarge,
+        ink,
+      )?.copyWith(fontSize: 14, height: 1.45, fontWeight: FontWeight.w400),
+      bodyMedium: paint(
+        body.bodyMedium,
+        ink,
+      )?.copyWith(fontSize: 13, height: 1.42, fontWeight: FontWeight.w400),
+      bodySmall: paint(
+        body.bodySmall,
+        muted,
+      )?.copyWith(fontSize: 11, height: 1.4, fontWeight: FontWeight.w400),
       labelLarge: paint(headings.labelLarge, ink)?.copyWith(
         fontSize: 13,
         height: 1.2,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.1,
       ),
-      labelMedium: paint(headings.labelMedium, ink)?.copyWith(
-        fontSize: 12,
-        height: 1.2,
-        fontWeight: FontWeight.w600,
-      ),
+      labelMedium: paint(
+        headings.labelMedium,
+        ink,
+      )?.copyWith(fontSize: 12, height: 1.2, fontWeight: FontWeight.w600),
       labelSmall: paint(headings.labelSmall, muted)?.copyWith(
         fontSize: 10,
         height: 1.25,
@@ -452,12 +459,14 @@ class AppSectionHeader extends StatelessWidget {
     this.subtitle,
     this.action,
     this.onAction,
+    this.compact = false,
   });
 
   final String title;
   final String? subtitle;
   final String? action;
   final VoidCallback? onAction;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -470,7 +479,12 @@ class AppSectionHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: text.titleLarge?.copyWith(color: colors.ink)),
+              Text(
+                title,
+                style: (compact ? text.titleSmall : text.titleLarge)?.copyWith(
+                  color: colors.ink,
+                ),
+              ),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
                 Text(
@@ -675,7 +689,10 @@ class AppLoading extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2.6),
             ),
             const SizedBox(height: 14),
-            Text(message, style: text.bodyMedium?.copyWith(color: colors.muted)),
+            Text(
+              message,
+              style: text.bodyMedium?.copyWith(color: colors.muted),
+            ),
           ],
         ),
       ),

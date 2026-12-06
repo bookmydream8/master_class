@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -181,19 +182,61 @@ const categoryIds = <String, String>{
   'AI Tools': 'ai_tools',
 };
 const cities = <String>[
-  'Bangalore',
-  'Mysore',
-  'Hubli',
-  'Mangalore',
-  'Chennai',
-  'Hyderabad',
-  'Mumbai',
-  'Pune',
-  'Delhi',
-  'Kolkata',
+  'Agra',
   'Ahmedabad',
-  'Kochi',
+  'Ajmer',
+  'Allahabad',
+  'Amritsar',
+  'Aurangabad',
+  'Bangalore',
+  'Bhopal',
+  'Bhubaneswar',
+  'Chandigarh',
+  'Chennai',
+  'Coimbatore',
+  'Dehradun',
+  'Delhi',
+  'Faridabad',
+  'Ghaziabad',
+  'Goa',
+  'Gurugram',
+  'Guwahati',
+  'Gwalior',
+  'Hubli',
+  'Hyderabad',
+  'Indore',
   'Jaipur',
+  'Jalandhar',
+  'Jammu',
+  'Jamshedpur',
+  'Kanpur',
+  'Kolkata',
+  'Kochi',
+  'Kozhikode',
+  'Lucknow',
+  'Ludhiana',
+  'Madurai',
+  'Mangalore',
+  'Meerut',
+  'Mumbai',
+  'Mysore',
+  'Nagpur',
+  'Nashik',
+  'Noida',
+  'Patna',
+  'Pune',
+  'Raipur',
+  'Rajkot',
+  'Ranchi',
+  'Srinagar',
+  'Surat',
+  'Thane',
+  'Thiruvananthapuram',
+  'Udaipur',
+  'Vadodara',
+  'Varanasi',
+  'Vijayawada',
+  'Visakhapatnam',
 ];
 const formats = <String, String>{
   'physical': 'Physical class',
@@ -261,6 +304,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   final search = TextEditingController();
   String? category, focus, spokenLanguage;
   bool exploreExpanded = false;
+  int _filterShuffleSeed = Random().nextInt(1 << 32);
   bool freeOnly = false;
   String? _browseFormat;
   String city = 'Bangalore';
@@ -318,7 +362,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         offerMissingProfilePhoto(context);
       }
       _refreshMemberId();
-      setState(() {});
+      setState(() => _filterShuffleSeed = Random().nextInt(1 << 32));
     }, onError: (_) {});
   }
 
@@ -629,9 +673,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   String _homeFormatLabel() => switch (homeClassKind) {
-    'all' => 'All',
     'physical' => 'Physical',
-    'demo' => 'Demo',
     _ => 'Online',
   };
 
@@ -699,16 +741,19 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           runSpacing: 8,
           children: [
             for (final entry in const [
-              ('all', 'All'),
               ('online', 'Online'),
               ('physical', 'Physical'),
-              ('demo', 'Demo'),
             ])
               ChoiceChip(
                 label: Text(entry.$2),
                 selected: homeClassKind == entry.$1,
                 onSelected: (_) {
-                  setState(() => homeClassKind = entry.$1);
+                  setState(() {
+                    homeClassKind = entry.$1;
+                    if (homeClassKind == 'physical' && city.isEmpty) {
+                      city = savedPhysicalCity;
+                    }
+                  });
                   if (sheetContext.mounted) Navigator.pop(sheetContext);
                 },
               ),
@@ -895,7 +940,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     });
   }
 
-  void openCityPicker() => showModalBottomSheet(
+  void openCityPicker({bool requireCity = false}) => showModalBottomSheet(
     context: context,
     showDragHandle: true,
     builder: (sheetContext) => SafeArea(
@@ -908,7 +953,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             Wrap(
               spacing: 7,
               runSpacing: 7,
-              children: ['All cities', ...cities]
+              children: [if (!requireCity) 'All cities', ...cities]
                   .map(
                     (name) => ChoiceChip(
                       label: Text(name),
@@ -1050,15 +1095,12 @@ class _MasterClassBoardState extends State<MasterClassBoard>
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
       children: [
         _homeHeader(context),
-        const SizedBox(height: 18),
+        const SizedBox(height: 2),
         _homeSearch(context),
-        const SizedBox(height: 10),
-        HomeFormatCityBar(
-          cityLabel: _cityLabel(),
-          formatLabel: _homeFormatLabel(),
-          onCity: openCityPicker,
-          onFormat: openHomeClassPicker,
-        ),
+        if (search.text.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _homeSearchResults(context),
+        ],
         const SizedBox(height: 16),
         HomeActionTriangle(
           onPost: () => openPostChooser(
@@ -1069,18 +1111,24 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           onManage: () => Navigator.of(context)
               .push(MaterialPageRoute(builder: (_) => const ManagePostsPage())),
         ),
-        const SizedBox(height: 18),
-        AppSectionHeader(
-          title: 'Masters',
-          subtitle: 'Find a teacher by skill or city',
-          action: 'View all',
-          onAction: () {
-            openMasterListing = showMasterClassDetails;
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const MastersPage()));
-          },
+        const SizedBox(height: 10),
+        _pinkDivider(context),
+        const SizedBox(height: 16),
+        Text(
+          'Explore Categories',
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
+        HomeFormatCityBar(
+          cityLabel: _cityLabel(),
+          formatLabel: _homeFormatLabel(),
+          onCity: () =>
+              openCityPicker(requireCity: homeClassKind == 'physical'),
+          onFormat: openHomeClassPicker,
+        ),
+        const SizedBox(height: 12),
         ExploreCategories(
           selectedCategory: null,
           selectedFocus: null,
@@ -1089,48 +1137,14 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           onToggleExpanded: () =>
               setState(() => exploreExpanded = !exploreExpanded),
           onSelect: _openCategoryPage,
-          onAllClasses: _openAllClasses,
+          tiles: _homeExploreCategories(),
+          showHeading: false,
         ),
-        const SizedBox(height: 8),
-        HomeDiscoveries(
-          listings: _spotlightListings(),
-          onOpen: (data) => showMasterClassDetails(context, data),
-          onOpenEvents: _openEvents,
-          onOpenCompetitions: _openCompetitions,
-        ),
-        const SizedBox(height: 22),
-        RequestedClassesRail(
-          listings: _homeCatalogue(),
-          city: city,
-          onViewAll: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => RequestedClassesPage(
-                listings: _homeCatalogue(),
-                initialCity: city,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        _homeDivider(context),
-        const SizedBox(height: 22),
-        _quickLink(
-          context,
-          art: 'masters',
-          title: 'Masters',
-          subtitle: 'A mix of teachers, then search by skill or city',
-          onTap: () {
-            openMasterListing = showMasterClassDetails;
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const MastersPage()));
-          },
-        ),
-        const SizedBox(height: 12),
-        NextUpCard(
-          listings: _homeFeed(),
-          onOpen: (data) => showMasterClassDetails(context, data),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
+        _exploreLinks(context),
+        const SizedBox(height: 14),
+        _pinkDivider(context),
+        const SizedBox(height: 18),
         _quickLink(
           context,
           art: 'curriculum',
@@ -1142,133 +1156,281 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
+        _homeDivider(context),
+        const SizedBox(height: 18),
+        HomeDiscoveries(
+          listings: _spotlightListings(),
+          physicalListings: _homeCatalogue(),
+          city: city.isEmpty ? savedPhysicalCity : city,
+          onOpen: (data) => showMasterClassDetails(context, data),
+          onOpenEvents: _openEvents,
+          onOpenCompetitions: _openCompetitions,
+        ),
+        const SizedBox(height: 18),
         FollowingRail(
           listings: _homeFeed(),
           onOpen: (data) => showMasterClassDetails(context, data),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 18),
+        _homeDivider(context),
+        const SizedBox(height: 18),
         LanguageSection(listings: _homeFeed(), onOpen: _openLanguage),
-        const SizedBox(height: 22),
-        _communityEntry(
-          context,
-          art: 'request_class',
-          title: 'Request a class',
-          subtitle: 'Ask the community for a class you want.',
-          kind: 'class_request',
-          onTap: () => openRequests(context),
-        ),
-        const SizedBox(height: 22),
-        HomeCatalogue(
-          listings: _homeFeed(),
-          onOpen: (data) => showMasterClassDetails(context, data),
-          onSeeAll: () => setState(() => _tab = 1),
-          showStats: false,
-        ),
+        const SizedBox(height: 18),
+        _homeDivider(context),
       ],
     );
+  }
+
+  /// Built-in and posted custom categories are combined before each Home view.
+  /// The session seed changes their compact three-row order on each app login.
+  List<ExploreCategory> _homeExploreCategories() {
+    final known = <String>{
+      ...exploreCategories.map((tile) => tile.category).whereType<String>(),
+    };
+    final dynamic = <ExploreCategory>[];
+    const fallbackPictograms = [
+      'art',
+      'music',
+      'dance',
+      'tuition',
+      'chess',
+      'yoga',
+      'coding',
+      'sports',
+      'drama',
+      'cooking',
+      'events',
+      'language',
+      'meditation',
+      'workshop',
+      'adult',
+      'trading',
+    ];
+    for (final item in _homeCatalogue()) {
+      final value = (item['category'] ?? '').toString().trim();
+      if (value.isEmpty || known.contains(value)) continue;
+      known.add(value);
+      dynamic.add(
+        ExploreCategory(
+          label: value,
+          pictogram:
+              fallbackPictograms[dynamic.length % fallbackPictograms.length],
+          category: value,
+        ),
+      );
+    }
+    final tiles = [...exploreCategories, ...dynamic];
+    tiles.sort((a, b) =>
+        ((a.label.hashCode ^ _filterShuffleSeed) & 0x7fffffff).compareTo(
+          (b.label.hashCode ^ _filterShuffleSeed) & 0x7fffffff,
+        ));
+    return tiles;
   }
 
   Widget _homeHeader(BuildContext context) {
     final colors = AppPalette.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
-      decoration: BoxDecoration(
-        color: colors.card,
-        border: Border(bottom: BorderSide(color: colors.line)),
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
+      decoration: BoxDecoration(color: colors.card),
       child: Column(
         children: [
-          SizedBox(
-            height: 104,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Center(
-                  child: Image.asset(
-                    'assets/images/master-class.png',
-                    width: 178,
-                    height: 96,
+          Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: HomeHeaderStats(
+                  logo: Image.asset(
+                    'logo_jna.png',
+                    width: 83,
+                    height: 77,
                     fit: BoxFit.contain,
                   ),
                 ),
-                Positioned(
-                  right: 0,
-                  top: 6,
-                  child: IconButton(
-                    tooltip: 'Notifications',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const NotificationInboxPage(),
-                      ),
+              ),
+              Positioned(
+                right: 0,
+                top: 0,
+                child: IconButton(
+                  tooltip: 'Notifications',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationInboxPage(),
                     ),
-                    icon: Icon(Icons.notifications_none, color: colors.ink),
                   ),
+                  icon: Icon(Icons.notifications_none, color: colors.ink),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 5),
-          const HomeHeaderStats(),
+          const SizedBox(height: 2),
+          _pinkDivider(context),
         ],
       ),
     );
   }
+
+  Widget _pinkDivider(BuildContext context) => const SizedBox(
+    height: 2,
+    child: CustomPaint(painter: _HomePinkDividerPainter()),
+  );
 
   Widget _homeSearch(BuildContext context) {
     final colors = AppPalette.of(context);
     return Material(
       color: colors.card,
       borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: () => _openBrowse('online'),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          child: Row(
-            children: [
-              Icon(Icons.search, color: colors.accent),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Search music, yoga, languages…',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: colors.muted),
+      child: TextField(
+        controller: search,
+        onChanged: (_) => setState(() {}),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search classes…',
+          border: InputBorder.none,
+          prefixIcon: Icon(Icons.search, color: colors.accent),
+          suffixIcon: search.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () => setState(search.clear),
+                  icon: const Icon(Icons.close),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Search masters',
-                onPressed: () {
-                  openMasterListing = showMasterClassDetails;
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const MastersPage()),
-                  );
-                },
-                icon: Icon(Icons.person_search, color: colors.muted),
-              ),
-            ],
-          ),
         ),
       ),
     );
   }
 
-  Widget _homeDivider(BuildContext context) {
-    final colors = AppPalette.of(context);
-    return Row(
-      children: [
-        Expanded(child: Divider(color: colors.line)),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 10),
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(
-            color: colors.accent,
-            shape: BoxShape.circle,
+  Widget _exploreLinks(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    Widget link({
+      required String title,
+      required String subtitle,
+      required IconData icon,
+      required List<Color> background,
+      required Color foreground,
+      required VoidCallback onTap,
+    }) => Expanded(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(colors: background),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+              child: Row(
+                children: [
+                  Icon(icon, color: foreground, size: 25),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: text.titleSmall?.copyWith(
+                            color: foreground,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelSmall?.copyWith(
+                            color: foreground.withValues(alpha: .78),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.arrow_forward_rounded, color: foreground, size: 17),
+                ],
+              ),
+            ),
           ),
         ),
-        Expanded(child: Divider(color: colors.line)),
+      ),
+    );
+    return Row(
+      children: [
+        link(
+          title: 'Classes',
+          subtitle: 'Browse every class',
+          icon: Icons.auto_stories_rounded,
+          background: const [Color(0xFF0A67E8), Color(0xFF2D81F0)],
+          foreground: Colors.white,
+          onTap: _openAllClasses,
+        ),
+        const SizedBox(width: 10),
+        link(
+          title: 'Masters',
+          subtitle: 'Meet your guides',
+          icon: Icons.workspace_premium_rounded,
+          background: const [Color(0xFFF2B544), Color(0xFFFFD77C)],
+          foreground: const Color(0xFF6B4600),
+          onTap: () {
+            openMasterListing = showMasterClassDetails;
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MastersPage()),
+            );
+          },
+        ),
       ],
+    );
+  }
+
+  Widget _homeSearchResults(BuildContext context) {
+    final query = search.text.trim().toLowerCase();
+    final matches = _homeCatalogue()
+        .where((data) {
+          final format = listingFormat(data);
+          if (!{
+            'online',
+            'physical',
+            'competition',
+            'event',
+          }.contains(format)) {
+            return false;
+          }
+          final words =
+              '${data['title'] ?? ''} ${data['description'] ?? ''} ${data['topic'] ?? ''} ${data['category'] ?? ''} ${data['subcategory'] ?? ''} ${data['spoken_languages'] ?? ''} ${formats[format] ?? ''}'
+                  .toLowerCase();
+          return words.contains(query);
+        })
+        .take(8)
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Search results', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (matches.isEmpty)
+          const Text('No matching classes, competitions, or events.')
+        else
+          for (final data in matches)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: CourseCard(
+                data: data,
+                onTap: () => showMasterClassDetails(context, data),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _homeDivider(BuildContext context) {
+    final colors = AppPalette.of(context);
+    return SizedBox(
+      width: double.infinity,
+      height: 2,
+      child: ColoredBox(color: colors.accent),
     );
   }
 
@@ -1298,11 +1460,12 @@ class _MasterClassBoardState extends State<MasterClassBoard>
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(title, style: text.titleSmall),
+                    Text(title, textAlign: TextAlign.center, style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
                     Text(
                       subtitle,
+                      textAlign: TextAlign.center,
                       style: text.bodySmall?.copyWith(color: colors.muted),
                     ),
                   ],
@@ -2230,3 +2393,18 @@ void showProfile(BuildContext context) => showModalBottomSheet(
     ),
   ),
 );
+
+class _HomePinkDividerPainter extends CustomPainter {
+  const _HomePinkDividerPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Rect.fromLTWH(-20, 0, size.width + 40, 2),
+      Paint()..color = const Color(0xFFE66A95),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _HomePinkDividerPainter oldDelegate) => false;
+}
