@@ -770,3 +770,23 @@ test('only the owning master can write a class group', async () => {
   await assertSucceeds(deleteDoc(doc(master, 'groups/group1')));
   await assertFails(deleteDoc(doc(db('stranger'), 'groups/group1')));
 });
+
+test('branch admin manages only their branch and cannot promote a master', async () => {
+  const owner = db('owner');
+  const admin = emailDb('admin', 'admin@example.com');
+  const master = emailDb('master', 'master@example.com');
+  await assertSucceeds(setDoc(doc(owner, 'academies/a1'), { ownerId: 'owner', name: 'Academy' }));
+  await assertSucceeds(setDoc(doc(owner, 'academies/a1/branches/b1'), { name: 'North' }));
+  await assertSucceeds(setDoc(doc(owner, 'academies/a1/branches/b2'), { name: 'South' }));
+  const adminInvite = { academyId: 'a1', branchId: 'b1', academyName: 'Academy', branchName: 'North', role: 'admin', status: 'invited', invitedBy: 'owner' };
+  await assertSucceeds(setDoc(doc(owner, 'branchInvitesByEmail/admin@example.com/items/a1_b1'), adminInvite));
+  await assertSucceeds(setDoc(doc(admin, 'academies/a1/branches/b1/members/admin'), { userId: 'admin', role: 'admin', name: 'Admin' }));
+  await assertSucceeds(setDoc(doc(admin, 'academies/a1/branches/b1/classes/c1'), { name: 'Music' }));
+  await assertFails(setDoc(doc(admin, 'academies/a1/branches/b2/classes/c2'), { name: 'Yoga' }));
+  await assertFails(setDoc(doc(admin, 'branchInvitesByEmail/other@example.com/items/a1_b1'), { ...adminInvite, invitedBy: 'admin' }));
+  const masterInvite = { ...adminInvite, role: 'master', invitedBy: 'admin' };
+  await assertSucceeds(setDoc(doc(admin, 'branchInvitesByEmail/master@example.com/items/a1_b1'), masterInvite));
+  await assertSucceeds(setDoc(doc(master, 'academies/a1/branches/b1/members/master'), { userId: 'master', role: 'master', name: 'Master' }));
+  await assertFails(updateDoc(doc(admin, 'academies/a1/branches/b1/members/master'), { role: 'admin' }));
+  await assertSucceeds(setDoc(doc(owner, 'academies/a1/branches/b2/classes/c2'), { name: 'Yoga' }));
+});

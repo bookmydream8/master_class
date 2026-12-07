@@ -351,6 +351,32 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/academies/$(academyId)/teachers/$(request.auth.uid));
     }
 
+    function branchMember(academyId, branchId) {
+      return signedIn() && exists(/databases/$(database)/documents/academies/$(academyId)/branches/$(branchId)/members/$(request.auth.uid));
+    }
+
+    function branchAdmin(academyId, branchId) {
+      return isAcademyOwner(academyId) || (
+        branchMember(academyId, branchId)
+        && get(/databases/$(database)/documents/academies/$(academyId)/branches/$(branchId)/members/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function branchInviteMatches(academyId, branchId, role) {
+      let inviteId = academyId + '_' + branchId;
+      return (
+          request.auth.token.email is string
+          && exists(/databases/$(database)/documents/branchInvitesByEmail/$(request.auth.token.email)/items/$(inviteId))
+          && get(/databases/$(database)/documents/branchInvitesByEmail/$(request.auth.token.email)/items/$(inviteId)).data.role == role
+          && get(/databases/$(database)/documents/branchInvitesByEmail/$(request.auth.token.email)/items/$(inviteId)).data.status == 'invited'
+        ) || (
+          hasProfile() && validMcId(myMcId())
+          && exists(/databases/$(database)/documents/branchInvitesByMc/$(myMcId())/items/$(inviteId))
+          && get(/databases/$(database)/documents/branchInvitesByMc/$(myMcId())/items/$(inviteId)).data.role == role
+          && get(/databases/$(database)/documents/branchInvitesByMc/$(myMcId())/items/$(inviteId)).data.status == 'invited'
+        );
+    }
+
     function masterPublicShape() {
       let data = request.resource.data;
       return data.keys().hasOnly([
@@ -918,6 +944,89 @@ service cloud.firestore {
       match /invites/{inviteId} {
         allow read, create, update, delete: if isAcademyOwner(academyId);
       }
+
+      match /branches/{branchId} {
+        allow read: if isAcademyOwner(academyId) || branchMember(academyId, branchId);
+        allow create: if isAcademyOwner(academyId)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 120;
+        allow update: if isAcademyOwner(academyId) || (
+          branchAdmin(academyId, branchId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'address'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 120
+        );
+        allow delete: if isAcademyOwner(academyId);
+
+        match /members/{memberUid} {
+          allow read: if isAcademyOwner(academyId) || branchMember(academyId, branchId) || isOwner(memberUid);
+          allow create: if isOwner(memberUid)
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.role in ['admin', 'master']
+            && branchInviteMatches(academyId, branchId, request.resource.data.role);
+          allow update: if isAcademyOwner(academyId)
+            || (branchAdmin(academyId, branchId)
+              && resource.data.role == 'master'
+              && request.resource.data.role == 'master'
+              && request.resource.data.userId == resource.data.userId);
+          allow delete: if isAcademyOwner(academyId)
+            || (branchAdmin(academyId, branchId) && resource.data.role == 'master');
+        }
+
+        match /classes/{classId} {
+          allow read: if isAcademyOwner(academyId) || branchMember(academyId, branchId);
+          allow create: if branchAdmin(academyId, branchId)
+            && request.resource.data.name is string
+            && request.resource.data.name.size() > 0
+            && request.resource.data.name.size() <= 120;
+          allow update, delete: if branchAdmin(academyId, branchId);
+
+          match /learners/{learnerId} {
+            allow read: if isAcademyOwner(academyId) || branchMember(academyId, branchId);
+            allow create: if branchAdmin(academyId, branchId)
+              && request.resource.data.name is string
+              && request.resource.data.name.size() > 0
+              && request.resource.data.name.size() <= 120;
+            allow update, delete: if branchAdmin(academyId, branchId);
+          }
+        }
+      }
+    }
+
+    function branchInviteValid(academyId, branchId) {
+      return request.resource.data.academyId == academyId
+        && request.resource.data.branchId == branchId
+        && request.resource.data.status == 'invited'
+        && request.resource.data.role in ['admin', 'master']
+        && request.resource.data.invitedBy == request.auth.uid
+        && (request.resource.data.role == 'master' || isAcademyOwner(academyId))
+        && branchAdmin(academyId, branchId);
+    }
+
+    match /branchInvitesByEmail/{email}/items/{inviteId} {
+      allow read: if signedIn() && request.auth.token.email == email;
+      allow create, update: if signedIn() && branchInviteValid(request.resource.data.academyId, request.resource.data.branchId)
+        && inviteId == request.resource.data.academyId + '_' + request.resource.data.branchId;
+      allow update: if signedIn() && request.auth.token.email == email
+        && resource.data.status == 'invited'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'memberUid'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.memberUid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /branchInvitesByMc/{mcId}/items/{inviteId} {
+      allow read: if signedIn() && validMcId(myMcId()) && myMcId() == mcId;
+      allow create, update: if signedIn() && branchInviteValid(request.resource.data.academyId, request.resource.data.branchId)
+        && inviteId == request.resource.data.academyId + '_' + request.resource.data.branchId;
+      allow update: if signedIn() && validMcId(myMcId()) && myMcId() == mcId
+        && resource.data.status == 'invited'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'memberUid'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.memberUid == request.auth.uid;
+      allow delete: if false;
     }
 
     function invitePayloadOk(academyId) {

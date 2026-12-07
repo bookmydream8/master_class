@@ -254,6 +254,8 @@ class _Cover extends StatelessWidget {
     return CachedNetworkImage(
       imageUrl: url,
       fit: BoxFit.cover,
+      memCacheWidth: 480,
+      maxWidthDiskCache: 960,
       placeholder: (_, _) => ColoredBox(color: tint),
       errorWidget: (_, _, _) => fallback,
     );
@@ -615,8 +617,7 @@ class _ExploreTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  static const _tileGrey = Color(0xFFF1F2F4);
-  static const _tileGreySelected = Color(0xFFE4E6EA);
+  static const _tileGrey = Color(0xFF4B5057);
 
   @override
   Widget build(BuildContext context) {
@@ -631,11 +632,11 @@ class _ExploreTile extends StatelessWidget {
             height: 60,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? _tileGreySelected : _tileGrey,
+              color: colors.card,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: selected ? colors.accent : Colors.transparent,
-                width: 1.5,
+                color: selected ? colors.accent : _tileGrey,
+                width: selected ? 2 : 1.5,
               ),
             ),
             child: SvgPicture.asset(
@@ -783,72 +784,149 @@ String homePlaceLabel(Map<String, dynamic> data) {
   return cityLabel.isEmpty ? area : '$area · $cityLabel';
 }
 
-/// Demo rail, competitions dropdown, and this week's events.
+/// This week's nearby physical classes in a single horizontal row.
+class HomePhysicalWeekRail extends StatelessWidget {
+  const HomePhysicalWeekRail({
+    super.key,
+    required this.listings,
+    required this.city,
+    required this.onOpen,
+  });
+
+  final List<Map<String, dynamic>> listings;
+  final String city;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = listings.where((item) {
+      if (board.listingFormat(item) != 'physical') return false;
+      final days = daysUntilStart(item);
+      return days >= 0 &&
+          days <= 7 &&
+          (item['city'] ?? '').toString().toLowerCase() == city.toLowerCase();
+    }).toList()..sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
+    return _PhysicalWeekRail(items: items, city: city, onOpen: onOpen);
+  }
+}
+
+/// One-row Home rail for listings starting in the next seven days.
+class HomeWeeklyListingRail extends StatelessWidget {
+  const HomeWeeklyListingRail({
+    super.key,
+    required this.listings,
+    required this.format,
+    required this.title,
+    required this.city,
+    required this.onOpen,
+    required this.onViewAll,
+  });
+
+  final List<Map<String, dynamic>> listings;
+  final String format;
+  final String title;
+  final String city;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onViewAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final isCompetition = format == 'competition';
+    final items = listings.where((item) {
+      final days = daysUntilStart(item);
+      final listingCity = (item['city'] ?? '').toString();
+      return board.listingFormat(item) == format &&
+          days >= 0 &&
+          days <= 7 &&
+          (city.isEmpty ||
+              listingCity.isEmpty ||
+              listingCity.toLowerCase() == city.toLowerCase());
+    }).toList()..sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
+    return Column(
+      children: [
+        _WeekSectionHeader(
+          title: title,
+          onViewAll: onViewAll,
+          centerViewAll: isCompetition,
+          headingSizeIncrease: isCompetition ? 1 : 0,
+        ),
+        const SizedBox(height: 12),
+        if (items.isEmpty)
+          Text(
+            'No ${format == 'event' ? 'events' : 'competitions'} start this week.',
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) => SizedBox(
+              height: 232,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: items.length,
+                separatorBuilder: (_, _) =>
+                    SizedBox(width: isCompetition ? 4 : 8),
+                itemBuilder: (context, index) => _DemoWeekCard(
+                  data: items[index],
+                  width: isCompetition ? constraints.maxWidth * .8 : 176,
+                  compactTitle: isCompetition,
+                  onOpen: () => onOpen(items[index]),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Online classes starting this week, in two horizontal rows.
+class HomeOnlineWeekSection extends StatelessWidget {
+  const HomeOnlineWeekSection({
+    super.key,
+    required this.listings,
+    required this.onOpen,
+  });
+
+  final List<Map<String, dynamic>> listings;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = listings.where((item) {
+      final days = daysUntilStart(item);
+      return board.listingFormat(item) == 'online' &&
+          !isDemoListing(item) &&
+          days >= 0 &&
+          days <= 7;
+    }).toList()..sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
+    return _OnlineWeekGrid(items: items, onOpen: onOpen);
+  }
+}
+
+/// Demo rail.
 class HomeDiscoveries extends StatefulWidget {
   const HomeDiscoveries({
     super.key,
     required this.listings,
-    required this.physicalListings,
-    required this.city,
     required this.onOpen,
-    required this.onOpenEvents,
-    required this.onOpenCompetitions,
   });
 
   final List<Map<String, dynamic>> listings;
-  final List<Map<String, dynamic>> physicalListings;
-  final String city;
   final ValueChanged<Map<String, dynamic>> onOpen;
-  final VoidCallback onOpenEvents;
-  final VoidCallback onOpenCompetitions;
 
   @override
   State<HomeDiscoveries> createState() => _HomeDiscoveriesState();
 }
 
 class _HomeDiscoveriesState extends State<HomeDiscoveries> {
-  bool competitionsOpen = true;
-
   @override
   Widget build(BuildContext context) {
-    final physical = widget.physicalListings.where((item) {
-      if (board.listingFormat(item) != 'physical') return false;
-      final days = daysUntilStart(item);
-      return days >= 0 &&
-          days <= 7 &&
-          (item['city'] ?? '').toString().toLowerCase() ==
-              widget.city.toLowerCase();
-    }).toList()..sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
-    final online = widget.listings.where((item) {
-      if (board.listingFormat(item) != 'online' || isDemoListing(item)) return false;
-      final days = daysUntilStart(item);
-      return days >= 0 && days <= 7;
-    }).toList()..sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
     final allDemos = demosThisWeek(widget.listings);
     final onlineDemos = allDemos
         .where((item) => board.listingFormat(item) == 'online')
         .toList();
-    final competitions = competitionsThisMonth(widget.listings);
-    final events = eventsThisWeek(widget.listings);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _PhysicalWeekRail(
-          items: physical,
-          city: widget.city,
-          onOpen: widget.onOpen,
-          twoRowsHorizontal: true,
-        ),
-        const SizedBox(height: 14),
-        const _WeekBarLine(),
-        const SizedBox(height: 22),
-        _OnlineWeekGrid(
-          items: online,
-          onOpen: widget.onOpen,
-        ),
-        const SizedBox(height: 14),
-        const _WeekBarLine(),
-        const SizedBox(height: 22),
         if (onlineDemos.isNotEmpty) ...[
           _DemoWeekRail(
             demos: onlineDemos,
@@ -858,26 +936,6 @@ class _HomeDiscoveriesState extends State<HomeDiscoveries> {
           const SizedBox(height: 14),
           const _WeekBarLine(),
           const SizedBox(height: 22),
-        ],
-        if (competitions.isNotEmpty) ...[
-          _CompetitionMonth(
-            items: competitions,
-            expanded: competitionsOpen,
-            onToggle: () =>
-                setState(() => competitionsOpen = !competitionsOpen),
-            onOpen: widget.onOpen,
-            onOpenAll: widget.onOpenCompetitions,
-          ),
-          const SizedBox(height: 14),
-          const _WeekBarLine(),
-          const SizedBox(height: 22),
-        ],
-        if (events.isNotEmpty) ...[
-          _EventWeekAgenda(
-            items: events,
-            onOpen: widget.onOpen,
-            onOpenAll: widget.onOpenEvents,
-          ),
         ],
       ],
     );
@@ -958,25 +1016,49 @@ class _PhysicalWeekRail extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 17,
                   backgroundColor: Colors.black54,
-                  child: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white),
+                  child: Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
           ],
         )
       else
-        SizedBox(
-          height: 232,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => _DemoWeekCard(
-              data: items[index],
-              width: 176,
-              onOpen: () => onOpen(items[index]),
+        Stack(
+          children: [
+            SizedBox(
+              height: 232,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, index) => _DemoWeekCard(
+                  data: items[index],
+                  width: 176,
+                  onOpen: () => onOpen(items[index]),
+                ),
+              ),
             ),
-          ),
+            if (items.length > 1)
+              const Positioned(
+                right: 2,
+                top: 100,
+                child: IgnorePointer(
+                  child: CircleAvatar(
+                    radius: 17,
+                    backgroundColor: Colors.black54,
+                    child: Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
     ],
   );
@@ -1028,13 +1110,12 @@ class _OnlineWeekGridState extends State<_OnlineWeekGrid> {
                 height: 476,
                 child: GridView.builder(
                   scrollDirection: Axis.horizontal,
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisExtent: 176,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                      ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisExtent: 176,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                  ),
                   itemCount: widget.items.length,
                   itemBuilder: (context, index) => _DemoWeekCard(
                     data: widget.items[index],
@@ -1106,10 +1187,7 @@ class _DemoWeekRail extends StatelessWidget {
                 itemCount: demos.length,
                 itemBuilder: (context, index) {
                   final data = demos[index];
-                  return _DemoWeekCard(
-                    data: data,
-                    onOpen: () => onOpen(data),
-                  );
+                  return _DemoWeekCard(data: data, onOpen: () => onOpen(data));
                 },
               ),
             ),
@@ -1120,7 +1198,11 @@ class _DemoWeekRail extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 17,
                   backgroundColor: Colors.black54,
-                  child: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white),
+                  child: Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -1136,11 +1218,15 @@ class _WeekSectionHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onViewAll,
+    this.centerViewAll = false,
+    this.headingSizeIncrease = 0,
   });
 
   final String title;
   final String? subtitle;
   final VoidCallback? onViewAll;
+  final bool centerViewAll;
+  final double headingSizeIncrease;
 
   @override
   Widget build(BuildContext context) {
@@ -1150,7 +1236,14 @@ class _WeekSectionHeader extends StatelessWidget {
       width: double.infinity,
       child: Column(
         children: [
-          Text(title, textAlign: TextAlign.center, style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: text.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              fontSize: (text.titleSmall?.fontSize ?? 14) + headingSizeIncrease,
+            ),
+          ),
           if (subtitle != null)
             Text(
               subtitle!,
@@ -1159,7 +1252,9 @@ class _WeekSectionHeader extends StatelessWidget {
             ),
           if (onViewAll != null)
             Align(
-              alignment: Alignment.centerRight,
+              alignment: centerViewAll
+                  ? Alignment.center
+                  : Alignment.centerRight,
               child: TextButton(
                 onPressed: onViewAll,
                 style: TextButton.styleFrom(
@@ -1243,11 +1338,17 @@ class _DemoWeekPageState extends State<_DemoWeekPage> {
 }
 
 class _DemoWeekCard extends StatelessWidget {
-  const _DemoWeekCard({required this.data, required this.onOpen, this.width});
+  const _DemoWeekCard({
+    required this.data,
+    required this.onOpen,
+    this.width,
+    this.compactTitle = false,
+  });
 
   final Map<String, dynamic> data;
   final VoidCallback onOpen;
   final double? width;
+  final bool compactTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -1320,11 +1421,20 @@ class _DemoWeekCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall?.copyWith(height: 1.15),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: compactTitle ? 30 : 0,
+                      ),
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: true,
+                        style: text.titleSmall?.copyWith(
+                          height: 1.15,
+                          fontSize: compactTitle ? 12 : null,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -1595,7 +1705,9 @@ class _EventAgendaRow extends StatelessWidget {
                         '${listingClockLabel(data)} · ${homePlaceLabel(data)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+                        style: text.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                       ),
                       Text(
                         homeCategoryLabel(data),

@@ -13,6 +13,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'academy.dart';
+import 'academy_branches.dart';
 import 'app_theme.dart';
 import 'class_reminders.dart';
 import 'listing_expiry.dart';
@@ -69,6 +70,8 @@ class _LoginPageState extends State<LoginPage> {
       error = null;
     });
     try {
+      // Clear the previous Google selection so another account can be chosen.
+      await _googleSignIn.signOut();
       final googleUser = await _googleSignIn.signIn();
       if (googleUser == null) return;
       final googleAuth = await googleUser.authentication;
@@ -245,10 +248,14 @@ class _RegistrationPageState extends State<RegistrationPage> {
   }
 
   Future<void> save() async {
-    if (city.isEmpty || ((role == 'Master' || role == 'Both') && expertDetails.text.trim().isEmpty)) {
-      setState(() => error = role == 'Master' || role == 'Both'
-          ? 'Select your city and add your expertise details.'
-          : 'Select your city.');
+    if (city.isEmpty ||
+        ((role == 'Master' || role == 'Both') &&
+            expertDetails.text.trim().isEmpty)) {
+      setState(
+        () => error = role == 'Master' || role == 'Both'
+            ? 'Select your city and add your expertise details.'
+            : 'Select your city.',
+      );
       return;
     }
     setState(() {
@@ -322,13 +329,23 @@ class _RegistrationPageState extends State<RegistrationPage> {
                 ),
               ),
             ),
-            _RoleSelector(role: role, onChanged: (value) => setState(() => role = value)),
+            _RoleSelector(
+              role: role,
+              onChanged: (value) => setState(() => role = value),
+            ),
             const SizedBox(height: 16),
             _ProfileLocationEditor(
               city: city,
               areas: nearbyAreas,
-              onCityChanged: (value) => setState(() { city = value; nearbyAreas.clear(); }),
-              onAreasChanged: (values) => setState(() { nearbyAreas..clear()..addAll(values); }),
+              onCityChanged: (value) => setState(() {
+                city = value;
+                nearbyAreas.clear();
+              }),
+              onAreasChanged: (values) => setState(() {
+                nearbyAreas
+                  ..clear()
+                  ..addAll(values);
+              }),
             ),
             if (role == 'Master' || role == 'Both') ...[
               const SizedBox(height: 16),
@@ -336,7 +353,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
                 controller: expertDetails,
                 minLines: 3,
                 maxLines: 5,
-                decoration: const InputDecoration(labelText: 'Master expertise details *'),
+                decoration: const InputDecoration(
+                  labelText: 'Master expertise details *',
+                ),
               ),
             ],
             const SizedBox(height: 12),
@@ -425,12 +444,18 @@ class _ProfileLocationEditorState extends State<_ProfileLocationEditor> {
     if (widget.city.isEmpty) return;
     setState(() => loadingAreas = true);
     try {
-      final result = await firestore.collection('listings').where('city', isEqualTo: widget.city).limit(200).get();
-      final values = result.docs
-          .map((doc) => (doc.data()['area'] ?? '').toString().trim())
-          .where((value) => value.isNotEmpty)
-          .toSet()
-          .toList()..sort();
+      final result = await firestore
+          .collection('listings')
+          .where('city', isEqualTo: widget.city)
+          .limit(200)
+          .get();
+      final values =
+          result.docs
+              .map((doc) => (doc.data()['area'] ?? '').toString().trim())
+              .where((value) => value.isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort();
       if (mounted) setState(() => cityAreas = values);
     } catch (_) {
       // A profile can still use a newly added locality when listings are unavailable.
@@ -440,7 +465,12 @@ class _ProfileLocationEditorState extends State<_ProfileLocationEditor> {
   }
 
   Future<void> _selectCity() async {
-    final value = await _searchablePicker(context, title: 'Select city', values: board.cities, addLabel: 'Add city');
+    final value = await _searchablePicker(
+      context,
+      title: 'Select city',
+      values: board.cities,
+      addLabel: 'Add city',
+    );
     if (value != null) widget.onCityChanged(value);
   }
 
@@ -472,9 +502,11 @@ class _ProfileLocationEditorState extends State<_ProfileLocationEditor> {
         contentPadding: EdgeInsets.zero,
         enabled: widget.city.isNotEmpty,
         title: const Text('Nearby areas'),
-        subtitle: Text(widget.areas.isEmpty
-            ? (loadingAreas ? 'Loading areas…' : 'Select one or more areas')
-            : widget.areas.join(', ')),
+        subtitle: Text(
+          widget.areas.isEmpty
+              ? (loadingAreas ? 'Loading areas…' : 'Select one or more areas')
+              : widget.areas.join(', '),
+        ),
         trailing: const Icon(Icons.search),
         onTap: _selectAreas,
       ),
@@ -482,24 +514,46 @@ class _ProfileLocationEditorState extends State<_ProfileLocationEditor> {
   );
 }
 
-Future<String?> _searchablePicker(BuildContext context, {required String title, required List<String> values, required String addLabel}) async {
+Future<String?> _searchablePicker(
+  BuildContext context, {
+  required String title,
+  required List<String> values,
+  required String addLabel,
+}) async {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (context) => _SearchPickerSheet(title: title, values: values, addLabel: addLabel),
+    builder: (context) =>
+        _SearchPickerSheet(title: title, values: values, addLabel: addLabel),
   );
 }
 
-Future<Set<String>?> _multiSearchablePicker(BuildContext context, {required String title, required List<String> values, required Set<String> selected, required String addLabel}) async {
+Future<Set<String>?> _multiSearchablePicker(
+  BuildContext context, {
+  required String title,
+  required List<String> values,
+  required Set<String> selected,
+  required String addLabel,
+}) async {
   return showModalBottomSheet<Set<String>>(
     context: context,
     isScrollControlled: true,
-    builder: (context) => _SearchPickerSheet(title: title, values: values, addLabel: addLabel, selected: selected),
+    builder: (context) => _SearchPickerSheet(
+      title: title,
+      values: values,
+      addLabel: addLabel,
+      selected: selected,
+    ),
   );
 }
 
 class _SearchPickerSheet extends StatefulWidget {
-  const _SearchPickerSheet({required this.title, required this.values, required this.addLabel, this.selected});
+  const _SearchPickerSheet({
+    required this.title,
+    required this.values,
+    required this.addLabel,
+    this.selected,
+  });
   final String title;
   final List<String> values;
   final String addLabel;
@@ -513,23 +567,100 @@ class _SearchPickerSheetState extends State<_SearchPickerSheet> {
   late final Set<String> selected = {...?widget.selected};
   bool get multiple => widget.selected != null;
   @override
-  void dispose() { query.dispose(); super.dispose(); }
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final needle = query.text.trim().toLowerCase();
     final values = [...widget.values]..sort();
-    final matches = values.where((value) => value.toLowerCase().contains(needle)).toList();
-    final canAdd = needle.isNotEmpty && !values.any((value) => value.toLowerCase() == needle);
-    return SafeArea(child: Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SizedBox(height: 480, child: Column(children: [
-        Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
-        TextField(controller: query, autofocus: true, onChanged: (_) => setState(() {}), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search')),
-        if (canAdd) ListTile(leading: const Icon(Icons.add), title: Text('${widget.addLabel}: ${query.text.trim()}'), onTap: () { final value = query.text.trim(); if (multiple) { selected.add(value); setState(() {}); } else { Navigator.pop(context, value); } }),
-        Expanded(child: ListView(children: matches.map((value) => ListTile(title: Text(value), trailing: multiple ? Checkbox(value: selected.contains(value), onChanged: (checked) => setState(() => checked == true ? selected.add(value) : selected.remove(value))) : null, onTap: multiple ? () => setState(() => selected.contains(value) ? selected.remove(value) : selected.add(value)) : () => Navigator.pop(context, value))).toList())),
-        if (multiple) SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context, selected), child: Text('Use ${selected.length == 1 ? '1 area' : '${selected.length} areas'}'))),
-      ])),
-    ));
+    final matches = values
+        .where((value) => value.toLowerCase().contains(needle))
+        .toList();
+    final canAdd =
+        needle.isNotEmpty &&
+        !values.any((value) => value.toLowerCase() == needle);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SizedBox(
+          height: 480,
+          child: Column(
+            children: [
+              Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+              TextField(
+                controller: query,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search',
+                ),
+              ),
+              if (canAdd)
+                ListTile(
+                  leading: const Icon(Icons.add),
+                  title: Text('${widget.addLabel}: ${query.text.trim()}'),
+                  onTap: () {
+                    final value = query.text.trim();
+                    if (multiple) {
+                      selected.add(value);
+                      setState(() {});
+                    } else {
+                      Navigator.pop(context, value);
+                    }
+                  },
+                ),
+              Expanded(
+                child: ListView(
+                  children: matches
+                      .map(
+                        (value) => ListTile(
+                          title: Text(value),
+                          trailing: multiple
+                              ? Checkbox(
+                                  value: selected.contains(value),
+                                  onChanged: (checked) => setState(
+                                    () => checked == true
+                                        ? selected.add(value)
+                                        : selected.remove(value),
+                                  ),
+                                )
+                              : null,
+                          onTap: multiple
+                              ? () => setState(
+                                  () => selected.contains(value)
+                                      ? selected.remove(value)
+                                      : selected.add(value),
+                                )
+                              : () => Navigator.pop(context, value),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+              if (multiple)
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context, selected),
+                    child: Text(
+                      'Use ${selected.length == 1 ? '1 area' : '${selected.length} areas'}',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -545,6 +676,8 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   final expertDetails = TextEditingController();
+  final certifications = TextEditingController();
+  final achievements = TextEditingController();
   final phoneField = TextEditingController();
   final cityField = TextEditingController();
   final upiField = TextEditingController();
@@ -576,6 +709,8 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     expertDetails.dispose();
+    certifications.dispose();
+    achievements.dispose();
     phoneField.dispose();
     cityField.dispose();
     upiField.dispose();
@@ -608,6 +743,8 @@ class _ProfilePageState extends State<ProfilePage> {
           (await firestore.collection('profiles').doc(current.uid).get())
               .data();
       expertDetails.text = (data?['expertDetails'] ?? '').toString();
+      certifications.text = (data?['certifications'] ?? '').toString();
+      achievements.text = (data?['achievements'] ?? '').toString();
       profileCity = (data?['city'] ?? '').toString();
       profilePhone = (data?['phoneNumber'] ?? '').toString();
       phoneField.text = profilePhone;
@@ -621,9 +758,13 @@ class _ProfilePageState extends State<ProfilePage> {
       final rawAreas = data?['nearbyAreas'];
       nearbyAreas
         ..clear()
-        ..addAll(rawAreas is List
-            ? rawAreas.map((item) => item.toString()).where((item) => item.isNotEmpty)
-            : [(data?['preferredPhysicalArea'] ?? '').toString()])
+        ..addAll(
+          rawAreas is List
+              ? rawAreas
+                    .map((item) => item.toString())
+                    .where((item) => item.isNotEmpty)
+              : [(data?['preferredPhysicalArea'] ?? '').toString()],
+        )
         ..remove('');
       upiField.text = (data?['upiId'] ?? '').toString();
       storedPhoto = (data?['pictureUrl'] ?? current.photoURL ?? '').toString();
@@ -702,6 +843,8 @@ class _ProfilePageState extends State<ProfilePage> {
           ? storedPhoto
           : (user.photoURL ?? ''),
       'expertDetails': expertDetails.text.trim(),
+      'certifications': certifications.text.trim(),
+      'achievements': achievements.text.trim(),
       'email': user.email,
       'phoneNumber': profilePhone,
       'city': profileCity,
@@ -752,12 +895,29 @@ class _ProfilePageState extends State<ProfilePage> {
     return signedIn ? (user.photoURL ?? '') : '';
   }
 
+  Future<void> signOutAccount() async {
+    if (!signedIn || saving) return;
+    try {
+      await _googleSignIn.signOut();
+      await FirebaseAuth.instance.signOut();
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (e) {
+      if (mounted) setState(() => error = 'Could not sign out: $e');
+    }
+  }
+
   Widget _profileDetails(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Profile'),
       actions: [
         TextButton.icon(
-          onPressed: saving ? null : () => setState(() { editing = !editing; error = null; }),
+          onPressed: saving
+              ? null
+              : () => setState(() {
+                  editing = !editing;
+                  error = null;
+                }),
           icon: Icon(editing ? Icons.close : Icons.edit_outlined),
           label: Text(editing ? 'Cancel' : 'Edit'),
         ),
@@ -768,45 +928,197 @@ class _ProfilePageState extends State<ProfilePage> {
         : ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Center(child: ProfileAvatar(url: photoUrl, name: displayName, radius: 46, localPhoto: selectedPhoto == null ? null : File(selectedPhoto!.path))),
-              if (editing) Align(alignment: Alignment.center, child: TextButton.icon(onPressed: choosePhoto, icon: const Icon(Icons.add_a_photo_outlined), label: const Text('Change photo'))),
+              Center(
+                child: ProfileAvatar(
+                  url: photoUrl,
+                  name: displayName,
+                  radius: 46,
+                  localPhoto: selectedPhoto == null
+                      ? null
+                      : File(selectedPhoto!.path),
+                ),
+              ),
+              if (editing)
+                Align(
+                  alignment: Alignment.center,
+                  child: TextButton.icon(
+                    onPressed: choosePhoto,
+                    icon: const Icon(Icons.add_a_photo_outlined),
+                    label: const Text('Change photo'),
+                  ),
+                ),
               const SizedBox(height: 18),
-              _profileCard(context, 'ROLE', editing
-                  ? _RoleSelector(role: role, onChanged: (value) => setState(() => role = value))
-                  : Text(role, style: Theme.of(context).textTheme.titleMedium)),
+              _profileCard(
+                context,
+                'ROLE',
+                editing
+                    ? _RoleSelector(
+                        role: role,
+                        onChanged: (value) => setState(() => role = value),
+                      )
+                    : Text(
+                        role,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+              ),
               const SizedBox(height: 14),
-              _profileCard(context, 'LOCATION', editing
-                  ? _ProfileLocationEditor(
-                      city: profileCity,
-                      areas: nearbyAreas,
-                      onCityChanged: (value) => setState(() { profileCity = value; cityField.text = value; nearbyAreas.clear(); }),
-                      onAreasChanged: (values) => setState(() { nearbyAreas..clear()..addAll(values); }),
-                    )
-                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(profileCity.isEmpty ? 'Not added yet' : profileCity, style: Theme.of(context).textTheme.titleMedium),
-                      if (nearbyAreas.isNotEmpty) ...[const SizedBox(height: 8), Wrap(spacing: 8, runSpacing: 6, children: nearbyAreas.map((area) => Chip(label: Text(area), visualDensity: VisualDensity.compact)).toList())],
-                    ])),
+              _profileCard(
+                context,
+                'LOCATION',
+                editing
+                    ? _ProfileLocationEditor(
+                        city: profileCity,
+                        areas: nearbyAreas,
+                        onCityChanged: (value) => setState(() {
+                          profileCity = value;
+                          cityField.text = value;
+                          nearbyAreas.clear();
+                        }),
+                        onAreasChanged: (values) => setState(() {
+                          nearbyAreas
+                            ..clear()
+                            ..addAll(values);
+                        }),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            profileCity.isEmpty ? 'Not added yet' : profileCity,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (nearbyAreas.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: nearbyAreas
+                                  .map(
+                                    (area) => Chip(
+                                      label: Text(area),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                        ],
+                      ),
+              ),
               if (role == 'Master' || role == 'Both') ...[
                 const SizedBox(height: 14),
-                _profileCard(context, 'MASTER EXPERTISE', editing
-                    ? TextField(controller: expertDetails, minLines: 3, maxLines: 5, decoration: _field(context, 'Skills, experience, and subjects you teach'))
-                    : Text(expertDetails.text.trim().isEmpty ? 'Not added yet' : expertDetails.text.trim())),
+                _profileCard(
+                  context,
+                  'MASTER EXPERTISE',
+                  editing
+                      ? TextField(
+                          controller: expertDetails,
+                          minLines: 3,
+                          maxLines: 5,
+                          decoration: _field(
+                            context,
+                            'Skills, experience, and subjects you teach',
+                          ),
+                        )
+                      : Text(
+                          expertDetails.text.trim().isEmpty
+                              ? 'Not added yet'
+                              : expertDetails.text.trim(),
+                        ),
+                ),
               ],
-              if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-              if (editing) Padding(padding: const EdgeInsets.only(top: 20), child: FilledButton.icon(onPressed: saving ? null : save, icon: const Icon(Icons.save_outlined), label: Text(saving ? 'Saving…' : 'Save changes'))),
+              const SizedBox(height: 14),
+              _profileCard(
+                context,
+                'CERTIFICATIONS',
+                editing
+                    ? TextField(
+                        controller: certifications,
+                        minLines: 2,
+                        maxLines: 4,
+                        maxLength: 2000,
+                        decoration: _field(
+                          context,
+                          'Courses, certificates, and issuing organizations',
+                        ),
+                      )
+                    : Text(
+                        certifications.text.trim().isEmpty
+                            ? 'Not added yet'
+                            : certifications.text.trim(),
+                      ),
+              ),
+              const SizedBox(height: 14),
+              _profileCard(
+                context,
+                'ACHIEVEMENTS',
+                editing
+                    ? TextField(
+                        controller: achievements,
+                        minLines: 2,
+                        maxLines: 4,
+                        maxLength: 2000,
+                        decoration: _field(
+                          context,
+                          'Awards, milestones, and recognition',
+                        ),
+                      )
+                    : Text(
+                        achievements.text.trim().isEmpty
+                            ? 'Not added yet'
+                            : achievements.text.trim(),
+                      ),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              if (editing)
+                Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: FilledButton.icon(
+                    onPressed: saving ? null : save,
+                    icon: const Icon(Icons.save_outlined),
+                    label: Text(saving ? 'Saving…' : 'Save changes'),
+                  ),
+                ),
+              if (signedIn && (role == 'Master' || role == 'Both')) ...[
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: () => createIndependentAcademy(context),
+                  icon: const Icon(Icons.account_balance_outlined),
+                  label: const Text('Create an academy'),
+                ),
+              ],
+              if (signedIn) ...[
+                const SizedBox(height: 16),
+                const AcademyInvitesSection(),
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: saving ? null : signOutAccount,
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Sign out'),
+                ),
+              ],
             ],
           ),
   );
 
-  Widget _profileCard(BuildContext context, String label, Widget child) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: appCardDecoration(context, radius: 16),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _ProfileLabel(label),
-      const SizedBox(height: 8),
-      child,
-    ]),
-  );
+  Widget _profileCard(BuildContext context, String label, Widget child) =>
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: appCardDecoration(context, radius: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [_ProfileLabel(label), const SizedBox(height: 8), child],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => _profileDetails(context);

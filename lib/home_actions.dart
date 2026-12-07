@@ -23,45 +23,45 @@ class HomeAction {
   final VoidCallback onTap;
 }
 
-/// Post, Request, and Manage as alternating triangles.
+/// Home destinations in a compact triangle layout.
 class HomeActionTriangle extends StatelessWidget {
   const HomeActionTriangle({
     super.key,
-    required this.onPost,
-    required this.onRequest,
-    required this.onManage,
+    required this.onClasses,
+    required this.onCompetitions,
+    required this.onEvents,
   });
 
-  final VoidCallback onPost;
-  final VoidCallback onRequest;
-  final VoidCallback onManage;
+  final VoidCallback onClasses;
+  final VoidCallback onCompetitions;
+  final VoidCallback onEvents;
 
   @override
   Widget build(BuildContext context) {
     final actions = [
       HomeAction(
-        label: 'Post',
-        icon: Icons.post_add_rounded,
-        color: const Color(0xFFC13A8B),
+        label: 'Classes',
+        icon: Icons.auto_stories_rounded,
+        color: const Color(0xFF2476D3),
         ink: Colors.white,
         pointUp: true,
-        onTap: onPost,
+        onTap: onClasses,
       ),
       HomeAction(
-        label: 'Request',
-        icon: Icons.support_agent_rounded,
-        color: const Color(0xFFF4C542),
-        ink: const Color(0xFF513D00),
+        label: 'Competitions',
+        icon: Icons.emoji_events_rounded,
+        color: const Color(0xFFD38B34),
+        ink: Colors.white,
         pointUp: false,
-        onTap: onRequest,
+        onTap: onCompetitions,
       ),
       HomeAction(
-        label: 'Manage',
-        icon: Icons.settings_suggest_rounded,
-        color: const Color(0xFF5EAF7A),
-        ink: const Color(0xFF0D3A20),
+        label: 'Events',
+        icon: Icons.event_rounded,
+        color: const Color(0xFFB65884),
+        ink: Colors.white,
         pointUp: true,
-        onTap: onManage,
+        onTap: onEvents,
       ),
     ];
     Widget circle(HomeAction action) => Material(
@@ -107,13 +107,18 @@ class HomeActionTriangle extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Icon(action.icon, color: action.ink, size: 23),
+                child: Icon(action.icon, color: Colors.black, size: 23),
               ),
               const SizedBox(height: 5),
               Text(
                 action.label,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: action.ink, fontWeight: FontWeight.w800),
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Colors.black,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 10,
+                ),
               ),
             ],
           ),

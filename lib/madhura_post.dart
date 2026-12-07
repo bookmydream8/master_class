@@ -553,6 +553,13 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             'updatedAt': now.toIso8601String(),
           })
           .timeout(const Duration(seconds: 20));
+      if (format == 'online' || format == 'physical') {
+        final profileRef = firestore.collection('profiles').doc(user.uid);
+        final profile = (await profileRef.get()).data();
+        if ((profile?['role'] ?? '').toString() == 'Learner') {
+          await profileRef.set({'role': 'Both'}, SetOptions(merge: true));
+        }
+      }
       if (contact.isNotEmpty) {
         var upiId = '';
         var masterName = user.displayName ?? 'Class master';

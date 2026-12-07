@@ -22,7 +22,6 @@ import 'spark_pages.dart';
 import 'language_section.dart';
 import 'notification_inbox.dart';
 import 'wishlist.dart';
-import 'manage_posts.dart';
 import 'masters_page.dart';
 import 'member_id.dart';
 import 'master_class_app.dart' show showPostSheet;
@@ -650,7 +649,11 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         .toList();
   }
 
-  List<Map<String, dynamic>> _homeFeed() => _homeCatalogue().where((item) {
+  List<Map<String, dynamic>> _homeFeed() => _homeFeedFrom(_homeCatalogue());
+
+  List<Map<String, dynamic>> _homeFeedFrom(
+    List<Map<String, dynamic>> catalogue,
+  ) => catalogue.where((item) {
     if (!matches(item, ignoreFormat: true)) return false;
     final format = listingFormat(item);
     if (format != 'online' && format != 'physical') return false;
@@ -662,9 +665,9 @@ class _MasterClassBoardState extends State<MasterClassBoard>
 
   /// Category and city still apply. Class type does not, because each
   /// spotlight section is already one kind of listing.
-  List<Map<String, dynamic>> _spotlightListings() => _homeCatalogue()
-      .where((item) => matches(item, ignoreFormat: true))
-      .toList();
+  List<Map<String, dynamic>> _spotlightListingsFrom(
+    List<Map<String, dynamic>> catalogue,
+  ) => catalogue.where((item) => matches(item, ignoreFormat: true)).toList();
 
   String _cityLabel() {
     if (city.isEmpty) return 'All cities';
@@ -776,8 +779,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             for (final entry in const [
               ('online', 'Online'),
               ('physical', 'Physical'),
-              ('competition', 'Competition'),
-              ('event', 'Events'),
             ])
               ChoiceChip(
                 label: Text(entry.$2),
@@ -1091,6 +1092,9 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   Widget _buildHome(BuildContext context) {
+    final catalogue = _homeCatalogue();
+    final feed = _homeFeedFrom(catalogue);
+    final spotlight = _spotlightListingsFrom(catalogue);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
       children: [
@@ -1102,23 +1106,42 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           _homeSearchResults(context),
         ],
         const SizedBox(height: 16),
+        HomeWeeklyListingRail(
+          listings: catalogue,
+          format: 'competition',
+          title: 'Competitions starting this week',
+          city: savedPhysicalCity,
+          onOpen: (data) => showMasterClassDetails(context, data),
+          onViewAll: _openCompetitions,
+        ),
+        const SizedBox(height: 14),
+        _homeDivider(context),
+        const SizedBox(height: 16),
         HomeActionTriangle(
-          onPost: () => openPostChooser(
-            context,
-            onFormat: (format) => showPostSheet(context, initialFormat: format),
-          ),
-          onRequest: () => openCommunityPost(context, 'class_request'),
-          onManage: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const ManagePostsPage())),
+          onClasses: _openAllClasses,
+          onCompetitions: _openCompetitions,
+          onEvents: _openEvents,
         ),
         const SizedBox(height: 10),
         _pinkDivider(context),
+        const SizedBox(height: 16),
+        HomeWeeklyListingRail(
+          listings: catalogue,
+          format: 'event',
+          title: 'Event classes starting this week',
+          city: savedEventCity,
+          onOpen: (data) => showMasterClassDetails(context, data),
+          onViewAll: _openEvents,
+        ),
+        const SizedBox(height: 14),
+        _homeDivider(context),
         const SizedBox(height: 16),
         Text(
           'Explore Categories',
           textAlign: TextAlign.center,
           maxLines: 1,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
         HomeFormatCityBar(
@@ -1137,13 +1160,18 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           onToggleExpanded: () =>
               setState(() => exploreExpanded = !exploreExpanded),
           onSelect: _openCategoryPage,
-          tiles: _homeExploreCategories(),
+          tiles: _homeExploreCategories(catalogue),
           showHeading: false,
         ),
         const SizedBox(height: 14),
-        _exploreLinks(context),
-        const SizedBox(height: 14),
         _pinkDivider(context),
+        const SizedBox(height: 18),
+        HomeOnlineWeekSection(
+          listings: spotlight,
+          onOpen: (data) => showMasterClassDetails(context, data),
+        ),
+        const SizedBox(height: 14),
+        _homeDivider(context),
         const SizedBox(height: 18),
         _quickLink(
           context,
@@ -1160,22 +1188,18 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         _homeDivider(context),
         const SizedBox(height: 18),
         HomeDiscoveries(
-          listings: _spotlightListings(),
-          physicalListings: _homeCatalogue(),
-          city: city.isEmpty ? savedPhysicalCity : city,
+          listings: spotlight,
           onOpen: (data) => showMasterClassDetails(context, data),
-          onOpenEvents: _openEvents,
-          onOpenCompetitions: _openCompetitions,
         ),
         const SizedBox(height: 18),
         FollowingRail(
-          listings: _homeFeed(),
+          listings: feed,
           onOpen: (data) => showMasterClassDetails(context, data),
         ),
         const SizedBox(height: 18),
         _homeDivider(context),
         const SizedBox(height: 18),
-        LanguageSection(listings: _homeFeed(), onOpen: _openLanguage),
+        LanguageSection(listings: feed, onOpen: _openLanguage),
         const SizedBox(height: 18),
         _homeDivider(context),
       ],
@@ -1184,9 +1208,19 @@ class _MasterClassBoardState extends State<MasterClassBoard>
 
   /// Built-in and posted custom categories are combined before each Home view.
   /// The session seed changes their compact three-row order on each app login.
-  List<ExploreCategory> _homeExploreCategories() {
+  List<ExploreCategory> _homeExploreCategories(
+    List<Map<String, dynamic>> catalogue,
+  ) {
+    String canonical(String value) {
+      final normalized = value.trim().toLowerCase();
+      return normalized == 'art' ? 'arts' : normalized;
+    }
+
     final known = <String>{
-      ...exploreCategories.map((tile) => tile.category).whereType<String>(),
+      ...exploreCategories
+          .map((tile) => tile.category)
+          .whereType<String>()
+          .map(canonical),
     };
     final dynamic = <ExploreCategory>[];
     const fallbackPictograms = [
@@ -1207,10 +1241,10 @@ class _MasterClassBoardState extends State<MasterClassBoard>
       'adult',
       'trading',
     ];
-    for (final item in _homeCatalogue()) {
+    for (final item in catalogue) {
       final value = (item['category'] ?? '').toString().trim();
-      if (value.isEmpty || known.contains(value)) continue;
-      known.add(value);
+      if (value.isEmpty || known.contains(canonical(value))) continue;
+      known.add(canonical(value));
       dynamic.add(
         ExploreCategory(
           label: value,
@@ -1221,10 +1255,10 @@ class _MasterClassBoardState extends State<MasterClassBoard>
       );
     }
     final tiles = [...exploreCategories, ...dynamic];
-    tiles.sort((a, b) =>
-        ((a.label.hashCode ^ _filterShuffleSeed) & 0x7fffffff).compareTo(
-          (b.label.hashCode ^ _filterShuffleSeed) & 0x7fffffff,
-        ));
+    tiles.sort(
+      (a, b) => ((a.label.hashCode ^ _filterShuffleSeed) & 0x7fffffff)
+          .compareTo((b.label.hashCode ^ _filterShuffleSeed) & 0x7fffffff),
+    );
     return tiles;
   }
 
@@ -1297,91 +1331,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
                 ),
         ),
       ),
-    );
-  }
-
-  Widget _exploreLinks(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    Widget link({
-      required String title,
-      required String subtitle,
-      required IconData icon,
-      required List<Color> background,
-      required Color foreground,
-      required VoidCallback onTap,
-    }) => Expanded(
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: LinearGradient(colors: background),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
-              child: Row(
-                children: [
-                  Icon(icon, color: foreground, size: 25),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: text.titleSmall?.copyWith(
-                            color: foreground,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelSmall?.copyWith(
-                            color: foreground.withValues(alpha: .78),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_rounded, color: foreground, size: 17),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return Row(
-      children: [
-        link(
-          title: 'Classes',
-          subtitle: 'Browse every class',
-          icon: Icons.auto_stories_rounded,
-          background: const [Color(0xFF0A67E8), Color(0xFF2D81F0)],
-          foreground: Colors.white,
-          onTap: _openAllClasses,
-        ),
-        const SizedBox(width: 10),
-        link(
-          title: 'Masters',
-          subtitle: 'Meet your guides',
-          icon: Icons.workspace_premium_rounded,
-          background: const [Color(0xFFF2B544), Color(0xFFFFD77C)],
-          foreground: const Color(0xFF6B4600),
-          onTap: () {
-            openMasterListing = showMasterClassDetails;
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const MastersPage()),
-            );
-          },
-        ),
-      ],
     );
   }
 
@@ -1462,7 +1411,13 @@ class _MasterClassBoardState extends State<MasterClassBoard>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(title, textAlign: TextAlign.center, style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     Text(
                       subtitle,
                       textAlign: TextAlign.center,
@@ -1552,11 +1507,17 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   void _selectTab(int index) {
+    if (index == 3) {
+      openMasterListing = showMasterClassDetails;
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const MastersPage()));
+      return;
+    }
     if (index == 1 && _browseFormat == null) {
       _openBrowse('online');
       return;
     }
-    setState(() => _tab = index);
+    setState(() => _tab = index == 4 ? 3 : index);
   }
 
   void _openBrowse(String format, {String? focusCategory}) {
@@ -1633,7 +1594,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
               Text('Classes', style: text.headlineSmall),
               const SizedBox(height: 4),
               Text(
-                'Browse lessons, nearby sessions, competitions, and events.',
+                'Browse lessons and nearby sessions.',
                 style: text.bodySmall?.copyWith(color: colors.muted),
               ),
               const SizedBox(height: 14),
@@ -1650,16 +1611,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
                       'Physical',
                       _browseFormat == 'physical',
                       () => _openBrowse('physical'),
-                    ),
-                    _Chip(
-                      'Competitions',
-                      _browseFormat == 'competition',
-                      () => _openBrowse('competition'),
-                    ),
-                    _Chip(
-                      'Events',
-                      _browseFormat == 'event',
-                      () => _openBrowse('event'),
                     ),
                   ],
                 ),
@@ -1803,7 +1754,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
 
   Widget _homeFooter(BuildContext context) {
     return NavigationBar(
-      selectedIndex: _tab,
+      selectedIndex: _tab == 3 ? 4 : _tab,
       onDestinationSelected: _selectTab,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       destinations: const [
@@ -1821,6 +1772,11 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           icon: Icon(Icons.groups_outlined),
           selectedIcon: Icon(Icons.groups),
           label: 'Community',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.workspace_premium_outlined),
+          selectedIcon: Icon(Icons.workspace_premium),
+          label: 'Masters',
         ),
         NavigationDestination(
           icon: Icon(Icons.person_outline),

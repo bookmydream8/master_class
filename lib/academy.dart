@@ -7,6 +7,7 @@ import 'class_roster.dart';
 import 'firestore_database.dart';
 import 'member_id.dart';
 import 'attendance_place.dart';
+import 'academy_branches.dart';
 
 int feeTotal({
   required int unitAmount,
@@ -68,7 +69,7 @@ class AcademyDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: Text(name),
@@ -76,6 +77,7 @@ class AcademyDashboard extends StatelessWidget {
             isScrollable: true,
             tabs: [
               Tab(text: 'Teachers'),
+              Tab(text: 'Branches'),
               Tab(text: 'Batches'),
               Tab(text: 'Students'),
               Tab(text: 'Summary'),
@@ -86,6 +88,7 @@ class AcademyDashboard extends StatelessWidget {
         body: TabBarView(
           children: [
             _TeachersTab(academyId: academyId),
+            AcademyBranchesTab(academyId: academyId, owner: true),
             _BatchesTab(academyId: academyId),
             _StudentsTab(academyId: academyId),
             _SummaryTab(academyId: academyId),
@@ -825,7 +828,10 @@ class TeacherAcademyView extends StatelessWidget {
     final date =
         '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    final academy = await firestore.collection('academies').doc(academyId).get();
+    final academy = await firestore
+        .collection('academies')
+        .doc(academyId)
+        .get();
     final info = academy.data() ?? const <String, dynamic>{};
     await firestore
         .collection('academies')
@@ -961,6 +967,7 @@ class _AcademyInvitesSectionState extends State<AcademyInvitesSection> {
                 .collection('items')
                 .snapshots(),
           ),
+        BranchInvitesSection(email: email, mcId: mcId),
       ],
     );
   }
