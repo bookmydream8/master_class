@@ -64,11 +64,7 @@ void main() {
               ),
               HomeDiscoveries(
                 listings: bangaloreDemoListings(),
-                physicalListings: bangaloreDemoListings(),
-                city: 'Bangalore',
                 onOpen: (_) {},
-                onOpenEvents: () {},
-                onOpenCompetitions: () {},
               ),
             ],
           ),
@@ -77,13 +73,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Physical classes this week'), findsOneWidget);
-    expect(find.text('Demo classes this week'), findsOneWidget);
+    expect(find.text('Online demo classes this week'), findsOneWidget);
     expect(find.text('Art'), findsOneWidget);
-    expect(find.text('Drama'), findsNothing);
-    expect(find.text('Upcoming competitions'), findsOneWidget);
-    expect(find.text('See all'), findsOneWidget);
-    expect(find.text('Upcoming events this week'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

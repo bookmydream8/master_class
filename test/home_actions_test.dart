@@ -113,9 +113,9 @@ void main() {
           body: Padding(
             padding: const EdgeInsets.all(20),
             child: HomeActionTriangle(
-              onPost: () => taps++,
-              onRequest: () {},
-              onManage: () {},
+              onClasses: () => taps++,
+              onCompetitions: () {},
+              onEvents: () {},
             ),
           ),
         ),
@@ -123,7 +123,7 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Post'));
+    await tester.tap(find.text('Classes'));
     await tester.pump();
     expect(taps, 1);
   });

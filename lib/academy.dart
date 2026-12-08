@@ -8,6 +8,7 @@ import 'firestore_database.dart';
 import 'member_id.dart';
 import 'attendance_place.dart';
 import 'academy_branches.dart';
+import 'academy_staff.dart';
 
 int feeTotal({
   required int unitAmount,
@@ -115,16 +116,30 @@ class _TeachersTab extends StatelessWidget {
         stream: teachers.snapshots(),
         builder: (context, snapshot) {
           final docs = snapshot.data?.docs ?? [];
-          if (docs.isEmpty) {
-            return const AppEmpty(
-              icon: Icons.person_outline,
-              title: 'No teachers yet',
-              message: 'Invite a teacher with their MC ID, phone, or email.',
-            );
-          }
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _magic(context),
+                    icon: const Icon(Icons.auto_awesome),
+                    label: const Text('Magic create'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _table(context),
+                    child: const Text('Teacher table'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (docs.isEmpty)
+                const AppEmpty(
+                  icon: Icons.person_outline,
+                  title: 'No teachers yet',
+                  message: 'Invite a teacher, or use Magic create to start the table.',
+                ),
               for (final doc in docs)
                 ListTile(
                   title: Text((doc.data()['name'] ?? 'Teacher').toString()),
@@ -144,6 +159,111 @@ class _TeachersTab extends StatelessWidget {
         onPressed: () => _invite(context),
         icon: const Icon(Icons.person_add_alt),
         label: const Text('Invite'),
+      ),
+    );
+  }
+
+  Future<List<TeacherRow>> _savedRows() async {
+    try {
+      final saved = await firestore
+          .collection('academies')
+          .doc(academyId)
+          .collection('teacherRows')
+          .get();
+      final teachers = await firestore
+          .collection('academies')
+          .doc(academyId)
+          .collection('teachers')
+          .get();
+      final existing = [
+        for (final doc in teachers.docs)
+          TeacherRow(
+            id: doc.id,
+            mcId: (doc.data()['mcId'] ?? '').toString(),
+            name: (doc.data()['name'] ?? 'Teacher').toString(),
+            salaryAmount: (doc.data()['salaryAmount'] as num?)?.toInt() ?? 0,
+            phone: (doc.data()['phone'] ?? '').toString(),
+            branchId: (doc.data()['branchId'] ?? '').toString(),
+            branchName: (doc.data()['branchName'] ?? '').toString(),
+            userId: doc.id,
+            hours: hoursFrom(doc.data()['hours']),
+          ),
+      ];
+      final rows = [
+        for (final doc in saved.docs)
+          TeacherRow(
+            id: doc.id,
+            mcId: (doc.data()['mcId'] ?? '').toString(),
+            name: (doc.data()['name'] ?? '').toString(),
+            salaryAmount: (doc.data()['salaryAmount'] as num?)?.toInt() ?? 0,
+            phone: (doc.data()['phone'] ?? '').toString(),
+            branchId: (doc.data()['branchId'] ?? '').toString(),
+            branchName: (doc.data()['branchName'] ?? '').toString(),
+            userId: (doc.data()['userId'] ?? '').toString(),
+            hours: hoursFrom(doc.data()['hours']),
+          ),
+      ];
+      return prefillTeacherRows(rows, existing);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _magic(BuildContext context) async {
+    final rows = await _savedRows();
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MagicCreatePage(academyId: academyId, rows: rows),
+      ),
+    );
+  }
+
+  Future<void> _table(BuildContext context) async {
+    final rows = await _savedRows();
+    final checkins = <TeacherCheckIn>[];
+    try {
+      final snap = await firestore
+          .collection('academies')
+          .doc(academyId)
+          .collection('checkins')
+          .limit(200)
+          .get();
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        checkins.add(
+          TeacherCheckIn(
+            id: doc.id,
+            rowId: (data['rowId'] ?? '').toString(),
+            teacherUid: (data['teacherUid'] ?? '').toString(),
+            name: (data['name'] ?? '').toString(),
+            kind: (data['kind'] ?? 'in').toString(),
+            at:
+                DateTime.tryParse((data['at'] ?? '').toString()) ??
+                DateTime.now(),
+            month: (data['month'] ?? '').toString(),
+            branchId: (data['branchId'] ?? '').toString(),
+            branchName: (data['branchName'] ?? '').toString(),
+            address: (data['address'] ?? '').toString(),
+            lat: (data['lat'] as num?)?.toDouble(),
+            lng: (data['lng'] as num?)?.toDouble(),
+            accuracy: (data['accuracy'] as num?)?.toDouble(),
+          ),
+        );
+      }
+    } catch (_) {}
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TeacherTablePage(
+          rows: rows,
+          checkins: checkins,
+          branches: {
+            for (final row in rows)
+              if (row.branchName.isNotEmpty) row.branchName,
+          }.toList(),
+          month: monthKey(DateTime.now()),
+        ),
       ),
     );
   }
@@ -708,7 +828,13 @@ class TeacherAcademyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = () {
+      try {
+        return FirebaseAuth.instance.currentUser?.uid ?? '';
+      } catch (_) {
+        return '';
+      }
+    }();
     final batches = firestore
         .collection('academies')
         .doc(academyId)
@@ -719,6 +845,16 @@ class TeacherAcademyView extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => TeacherCheckInPage(academyId: academyId),
+              ),
+            ),
+            icon: const Icon(Icons.login),
+            label: const Text('Check in'),
+          ),
+          const SizedBox(height: 16),
           Text('Your batches', style: Theme.of(context).textTheme.titleLarge),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: batches.snapshots(),

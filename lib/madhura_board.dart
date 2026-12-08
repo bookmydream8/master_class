@@ -1434,6 +1434,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     );
   }
 
+  // ignore: unused_element
   Widget _communityEntry(
     BuildContext context, {
     required String art,

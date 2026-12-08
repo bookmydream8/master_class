@@ -1123,6 +1123,8 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) => _profileDetails(context);
 
+  // Kept so the previous profile layout can be compared without changing Home.
+  // ignore: unused_element
   Widget _legacyBuild(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Profile'),
