@@ -1185,6 +1185,8 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           listings: catalogue,
           city: city,
           onOpenClass: (data) => showMasterClassDetails(context, data),
+          onChangeCity: () =>
+              openCityPicker(requireCity: homeClassKind == 'physical'),
         ),
         const SizedBox(height: 16),
         _homeDivider(context),

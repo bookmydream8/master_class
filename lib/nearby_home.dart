@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'academy.dart';
 import 'app_theme.dart';
+import 'category_style.dart';
 import 'firestore_database.dart';
 import 'madhura_board.dart' show listingFormat, listingPrice;
 import 'pinned_logo_header.dart';
@@ -25,6 +26,7 @@ class NearbyAcademy {
     required this.lat,
     required this.lng,
     this.km,
+    this.rating,
   });
 
   final String id;
@@ -35,6 +37,7 @@ class NearbyAcademy {
   final double lat;
   final double lng;
   final double? km;
+  final double? rating;
 
   NearbyAcademy copyWith({double? km}) => NearbyAcademy(
     id: id,
@@ -45,6 +48,7 @@ class NearbyAcademy {
     lat: lat,
     lng: lng,
     km: km ?? this.km,
+    rating: rating,
   );
 }
 
@@ -183,6 +187,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     classCount: 6,
     lat: 12.9308,
     lng: 77.5838,
+    rating: 4.8,
   ),
   NearbyAcademy(
     id: 'demo_koramangala',
@@ -192,6 +197,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     classCount: 4,
     lat: 12.9352,
     lng: 77.6245,
+    rating: 4.6,
   ),
   NearbyAcademy(
     id: 'demo_indiranagar',
@@ -201,6 +207,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     classCount: 8,
     lat: 12.9784,
     lng: 77.6408,
+    rating: 4.9,
   ),
   NearbyAcademy(
     id: 'demo_malleswaram',
@@ -210,6 +217,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     classCount: 3,
     lat: 13.0035,
     lng: 77.5690,
+    rating: 4.7,
   ),
   NearbyAcademy(
     id: 'demo_whitefield',
@@ -219,6 +227,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     classCount: 2,
     lat: 12.9698,
     lng: 77.7499,
+    rating: 4.5,
   ),
 ];
 
@@ -299,6 +308,7 @@ class HomeNearbySections extends StatefulWidget {
     required this.listings,
     required this.city,
     required this.onOpenClass,
+    this.onChangeCity,
     this.previewPlaces,
     this.previewOrigin,
   });
@@ -306,6 +316,7 @@ class HomeNearbySections extends StatefulWidget {
   final List<Map<String, dynamic>> listings;
   final String city;
   final ValueChanged<Map<String, dynamic>> onOpenClass;
+  final VoidCallback? onChangeCity;
   final List<NearbyAcademy>? previewPlaces;
   final GeoPointKm? previewOrigin;
 
@@ -317,6 +328,13 @@ class _HomeNearbySectionsState extends State<HomeNearbySections> {
   GeoPointKm? origin;
   List<NearbyAcademy> places = const [];
   var ready = false;
+  final _posters = PageController(viewportFraction: 0.62);
+
+  @override
+  void dispose() {
+    _posters.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -386,20 +404,28 @@ class _HomeNearbySectionsState extends State<HomeNearbySections> {
                 ),
         ),
         const SizedBox(height: 8),
+        _AreaStrip(city: cityLabel, onChange: widget.onChangeCity),
+        const SizedBox(height: 10),
         if (!ready)
           const LinearProgressIndicator(minHeight: 2)
         else if (academies.isEmpty)
           const _EmptyLine('No academies with a location yet.')
         else
           SizedBox(
-            height: 164,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
+            height: 214,
+            child: PageView.builder(
+              controller: _posters,
+              padEnds: false,
               itemCount: math.min(academies.length, 8),
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) => _AcademyCard(
-                place: academies[index],
-                onTap: () => _openAcademy(academies[index]),
+              itemBuilder: (context, index) => Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: _RiseIn(
+                  delay: index * 40,
+                  child: _AcademyPoster(
+                    place: academies[index],
+                    onTap: () => _openAcademy(academies[index]),
+                  ),
+                ),
               ),
             ),
           ),
@@ -422,22 +448,18 @@ class _HomeNearbySectionsState extends State<HomeNearbySections> {
                   ),
                 ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         if (sessions.isEmpty)
           const _EmptyLine('No physical classes start in the next 15 days.')
         else
-          SizedBox(
-            height: 168,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: math.min(sessions.length, 8),
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) => _SessionCard(
+          for (var index = 0; index < math.min(sessions.length, 4); index++)
+            _RiseIn(
+              delay: 80 + index * 50,
+              child: _SessionTicket(
                 session: sessions[index],
                 onTap: () => widget.onOpenClass(sessions[index].data),
               ),
             ),
-          ),
       ],
     );
   }
@@ -498,7 +520,7 @@ class _NearbyAcademiesPageState extends State<NearbyAcademiesPage> {
           const _EmptyLine('Nothing in this radius.')
         else
           for (final place in visible)
-            _AcademyCard(
+            _AcademyPoster(
               place: place,
               wide: true,
               onTap: () {
@@ -578,9 +600,8 @@ class _UpcomingPhysicalPageState extends State<UpcomingPhysicalPage> {
           const _EmptyLine('No physical classes in this window.')
         else
           for (final session in visible)
-            _SessionCard(
+            _SessionTicket(
               session: session,
-              wide: true,
               onTap: () => widget.onOpen(session.data),
             ),
         if (visible.length < sessions.length)
@@ -650,8 +671,75 @@ class _NearbyHeading extends StatelessWidget {
   }
 }
 
-class _AcademyCard extends StatelessWidget {
-  const _AcademyCard({
+class _AreaStrip extends StatelessWidget {
+  const _AreaStrip({required this.city, this.onChange});
+
+  final String city;
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F0FF),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.location_on, size: 16, color: Color(0xFF5B21B6)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              city.isEmpty ? 'Near you' : city,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodySmall?.copyWith(color: colors.ink),
+            ),
+          ),
+          if (onChange != null)
+            TextButton(
+              onPressed: onChange,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: const Text('Change'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RiseIn extends StatelessWidget {
+  const _RiseIn({required this.child, this.delay = 0});
+
+  final Widget child;
+  final int delay;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 320 + delay),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 10),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _AcademyPoster extends StatelessWidget {
+  const _AcademyPoster({
     required this.place,
     required this.onTap,
     this.wide = false,
@@ -665,132 +753,381 @@ class _AcademyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
-    final initial = place.name.isEmpty ? 'A' : place.name.substring(0, 1);
-    return SizedBox(
-      width: wide ? double.infinity : 220,
-      child: Card(
-        margin: EdgeInsets.only(bottom: wide ? 8 : 0),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: colors.accentSoft,
-                  child: Text(initial),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        place.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall,
-                      ),
-                      Text(
-                        place.branchName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall,
-                      ),
-                      Text(
-                        [
-                          if (place.km != null) formatDistance(place.km!),
-                          place.city,
-                        ].where((part) => part.isNotEmpty).join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: colors.muted),
-                      ),
-                      Text(
-                        '${place.classCount} classes',
-                        maxLines: 1,
-                        style: text.bodySmall?.copyWith(color: colors.muted),
-                      ),
-                    ],
+    final initial = place.name.isEmpty
+        ? 'A'
+        : place.name.substring(0, 1).toUpperCase();
+    final gradients = [
+      const [Color(0xFFE4D6FB), Color(0xFFF6F1FF)],
+      const [Color(0xFFD3F0E4), Color(0xFFF3FBF7)],
+      const [Color(0xFFFCE0D4), Color(0xFFFFF6F1)],
+      const [Color(0xFFD3ECF8), Color(0xFFF3FAFD)],
+    ];
+    final wash = gradients[place.name.hashCode.abs() % gradients.length];
+    final openNow =
+        place.km != null &&
+        place.km! <= 5 &&
+        DateTime.now().hour >= 8 &&
+        DateTime.now().hour < 20;
+    return Material(
+      color: colors.card,
+      elevation: 0,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: colors.card,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF1B1430).withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: wide
+              ? _wide(context, text, colors, initial, wash, openNow)
+              : _tall(context, text, colors, initial, wash, openNow),
+        ),
+      ),
+    );
+  }
+
+  Widget _tall(
+    BuildContext context,
+    TextTheme text,
+    AppPalette colors,
+    String initial,
+    List<Color> wash,
+    bool openNow,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 78,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
                   ),
+                  gradient: LinearGradient(colors: wash),
+                ),
+              ),
+              if (place.km != null)
+                Positioned(top: 8, right: 8, child: _DistancePill(place.km!)),
+              Positioned(
+                left: 12,
+                bottom: -16,
+                child: _InitialBadge(initial: initial),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                place.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleSmall,
+              ),
+              Text(
+                place.branchName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall,
+              ),
+              Text(
+                place.city,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(color: colors.muted),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  _SoftChip('${place.classCount} classes'),
+                  if (place.rating != null)
+                    _SoftChip(
+                      place.rating!.toStringAsFixed(1),
+                      icon: Icons.star,
+                    ),
+                  if (openNow && wide) const _SoftChip('Open now'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wide(
+    BuildContext context,
+    TextTheme text,
+    AppPalette colors,
+    String initial,
+    List<Color> wash,
+    bool openNow,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 72,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                    gradient: LinearGradient(colors: wash),
+                  ),
+                ),
+                if (place.km != null)
+                  Positioned(top: 8, right: 8, child: _DistancePill(place.km!)),
+                Positioned(
+                  left: 14,
+                  bottom: -16,
+                  child: _InitialBadge(initial: initial),
                 ),
               ],
             ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 22, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(place.name, style: text.titleSmall),
+                Text(
+                  '${place.branchName} · ${place.city}',
+                  style: text.bodySmall?.copyWith(color: colors.muted),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    _SoftChip('${place.classCount} classes'),
+                    if (place.rating != null)
+                      _SoftChip(
+                        place.rating!.toStringAsFixed(1),
+                        icon: Icons.star,
+                      ),
+                    if (openNow) const _SoftChip('Open now'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _SessionCard extends StatelessWidget {
-  const _SessionCard({
-    required this.session,
-    required this.onTap,
-    this.wide = false,
-  });
+class _InitialBadge extends StatelessWidget {
+  const _InitialBadge({required this.initial});
+
+  final String initial;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFFE7E2F5)),
+      ),
+      child: Text(initial, style: Theme.of(context).textTheme.titleSmall),
+    );
+  }
+}
+
+class _DistancePill extends StatelessWidget {
+  const _DistancePill(this.km);
+
+  final double km;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.location_on, size: 12, color: Color(0xFF5B21B6)),
+          const SizedBox(width: 2),
+          Text(
+            formatDistance(km),
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SoftChip extends StatelessWidget {
+  const _SoftChip(this.label, {this.icon});
+
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F0FF),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: const Color(0xFF8A6A12)),
+            const SizedBox(width: 2),
+          ],
+          Text(label, style: Theme.of(context).textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _SessionTicket extends StatelessWidget {
+  const _SessionTicket({required this.session, required this.onTap});
 
   final NearbySession session;
   final VoidCallback onTap;
-  final bool wide;
 
   @override
   Widget build(BuildContext context) {
     final data = session.data;
     final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
+    final style = categoryStyleFor(data);
+    final master = (data['creatorName'] ?? 'Master').toString();
+    final initial = master.isEmpty ? 'M' : master.substring(0, 1).toUpperCase();
     final venue = [data['area'], data['city']]
         .whereType<Object>()
         .map((part) => part.toString())
         .where((part) => part.isNotEmpty)
         .join(' · ');
-    return SizedBox(
-      width: wide ? double.infinity : 240,
-      child: Card(
-        margin: EdgeInsets.only(bottom: wide ? 8 : 0),
+    final price = listingPrice(data);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                _DateBadge(when: session.when),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        (data['title'] ?? 'Class').toString(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall,
-                      ),
-                      Text(
-                        (data['creatorName'] ?? 'Master').toString(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall,
-                      ),
-                      Text(
-                        [
-                          (data['start_time'] ?? '').toString(),
-                          venue,
-                          if (session.km != null) formatDistance(session.km!),
-                          listingPrice(data),
-                        ].where((part) => part.isNotEmpty).join(' · '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: colors.muted),
-                      ),
-                    ],
-                  ),
+          borderRadius: BorderRadius.circular(20),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: colors.card,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF1B1430).withValues(alpha: 0.05),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
                 ),
               ],
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _TicketDate(
+                    when: session.when,
+                    tint: style.tint,
+                    ink: style.ink,
+                  ),
+                  const _Perforation(),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (data['title'] ?? 'Class').toString(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleSmall,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 11,
+                                backgroundColor: style.tint,
+                                child: Text(
+                                  initial,
+                                  style: text.labelSmall?.copyWith(
+                                    color: style.ink,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  master,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.bodySmall,
+                                ),
+                              ),
+                              _PriceTag(price: price, free: price == 'Free'),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            [
+                              (data['start_time'] ?? '').toString(),
+                              venue,
+                              if (session.km != null)
+                                formatDistance(session.km!),
+                            ].where((part) => part.isNotEmpty).join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(
+                              color: colors.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _SoftChip(_startsIn(session.when)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -799,10 +1136,28 @@ class _SessionCard extends StatelessWidget {
   }
 }
 
-class _DateBadge extends StatelessWidget {
-  const _DateBadge({required this.when});
+String _startsIn(DateTime when) {
+  final today = DateTime.now();
+  final days = DateTime(
+    when.year,
+    when.month,
+    when.day,
+  ).difference(DateTime(today.year, today.month, today.day)).inDays;
+  if (days <= 0) return 'Starts today';
+  if (days == 1) return 'Starts in 1 day';
+  return 'Starts in $days days';
+}
+
+class _TicketDate extends StatelessWidget {
+  const _TicketDate({
+    required this.when,
+    required this.tint,
+    required this.ink,
+  });
 
   final DateTime when;
+  final Color tint;
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
@@ -820,23 +1175,87 @@ class _DateBadge extends StatelessWidget {
       'Nov',
       'Dec',
     ];
-    final colors = AppPalette.of(context);
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final text = Theme.of(context).textTheme;
     return Container(
-      width: 48,
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      width: 68,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: colors.accentSoft,
-        borderRadius: BorderRadius.circular(12),
+        color: tint,
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
       ),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('${when.day}', style: Theme.of(context).textTheme.titleMedium),
+          Text('${when.day}', style: text.headlineSmall?.copyWith(color: ink)),
           Text(
             months[when.month - 1],
-            style: Theme.of(context).textTheme.labelSmall,
+            style: text.labelMedium?.copyWith(color: ink),
+          ),
+          Text(
+            days[when.weekday - 1],
+            style: text.labelSmall?.copyWith(color: ink),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Perforation extends StatelessWidget {
+  const _Perforation();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(12, double.infinity),
+      painter: _DashPainter(
+        color: AppPalette.of(context).muted.withValues(alpha: 0.45),
+      ),
+    );
+  }
+}
+
+class _DashPainter extends CustomPainter {
+  _DashPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2;
+    const gap = 5.0;
+    var y = 8.0;
+    final x = size.width / 2;
+    while (y < size.height - 6) {
+      canvas.drawLine(Offset(x, y), Offset(x, y + 3), paint);
+      y += gap + 3;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _PriceTag extends StatelessWidget {
+  const _PriceTag({required this.price, required this.free});
+
+  final String price;
+  final bool free;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: free ? const Color(0xFFD3F0E4) : const Color(0xFFFFF1D6),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(price, style: Theme.of(context).textTheme.labelSmall),
     );
   }
 }
