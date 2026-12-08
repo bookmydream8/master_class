@@ -186,6 +186,7 @@ class _TeachersTab extends StatelessWidget {
             branchId: (doc.data()['branchId'] ?? '').toString(),
             branchName: (doc.data()['branchName'] ?? '').toString(),
             userId: doc.id,
+            hours: hoursFrom(doc.data()['hours']),
           ),
       ];
       final rows = [
@@ -199,6 +200,7 @@ class _TeachersTab extends StatelessWidget {
             branchId: (doc.data()['branchId'] ?? '').toString(),
             branchName: (doc.data()['branchName'] ?? '').toString(),
             userId: (doc.data()['userId'] ?? '').toString(),
+            hours: hoursFrom(doc.data()['hours']),
           ),
       ];
       return prefillTeacherRows(rows, existing);

@@ -809,12 +809,16 @@ test('teacher rows and check-ins stay with the owner and that teacher', async ()
     branchName: 'Koramangala',
     phone: '9845011122',
     userId: 'teacher',
+    hours: { sat: 3, sun: 3, mon: 2, tue: 2 },
   };
+  await assertFails(setDoc(doc(owner, 'academies/a1/teacherRows/bad'), { ...row, mcId: 'MC-0009', hours: { sat: 0 } }));
   await assertSucceeds(setDoc(doc(owner, 'academies/a1/teacherRows/row1'), row));
   await assertFails(setDoc(doc(teacher, 'academies/a1/teacherRows/row2'), { ...row, mcId: 'MC-0002', userId: 'teacher' }));
   await assertFails(getDoc(doc(stranger, 'academies/a1/teacherRows/row1')));
   await assertSucceeds(getDoc(doc(teacher, 'academies/a1/teacherRows/row1')));
   await assertFails(updateDoc(doc(teacher, 'academies/a1/teacherRows/row1'), { salaryAmount: 1 }));
+  await assertFails(updateDoc(doc(teacher, 'academies/a1/teacherRows/row1'), { hours: { sat: 8 } }));
+  await assertSucceeds(updateDoc(doc(owner, 'academies/a1/teacherRows/row1'), { hours: { sat: 3, sun: 3 } }));
 
   const bucket = Math.floor(Date.now() / 120000);
   const checkin = {

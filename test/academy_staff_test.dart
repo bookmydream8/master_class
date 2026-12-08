@@ -65,4 +65,55 @@ void main() {
     expect(monthlyCheckIns(items, 'row', '2026-12'), 1);
     expect(googleMapsUri(12.9, 77.6).toString(), contains('12.9,77.6'));
   });
+
+  test('a check-in credits that weekday once, and off days stay at zero', () {
+    const schedule = {'mon': 2, 'tue': 2, 'sat': 3, 'sun': 3};
+    expect(scheduleSummary(schedule), 'Mon 2, Tue 2, Sat 3, Sun 3');
+    final items = [
+      TeacherCheckIn(
+        id: 'sun',
+        rowId: 'row',
+        teacherUid: 't',
+        name: 'Meera',
+        kind: 'in',
+        at: DateTime(2026, 12, 6, 9, 15),
+        month: '2026-12',
+      ),
+      TeacherCheckIn(
+        id: 'mon',
+        rowId: 'row',
+        teacherUid: 't',
+        name: 'Meera',
+        kind: 'in',
+        at: DateTime(2026, 12, 7, 9),
+        month: '2026-12',
+      ),
+      TeacherCheckIn(
+        id: 'mon-again',
+        rowId: 'row',
+        teacherUid: 't',
+        name: 'Meera',
+        kind: 'in',
+        at: DateTime(2026, 12, 7, 18),
+        month: '2026-12',
+      ),
+      TeacherCheckIn(
+        id: 'wed',
+        rowId: 'row',
+        teacherUid: 't',
+        name: 'Meera',
+        kind: 'in',
+        at: DateTime(2026, 12, 9, 9),
+        month: '2026-12',
+      ),
+    ];
+    final work = monthWork(schedule, items, 'row', '2026-12');
+    expect(work.daysLogged, 3);
+    expect(work.hours, 5);
+    expect(work.offDays, 1);
+    expect(work.expected, expectedHours(schedule, '2026-12'));
+    expect(creditFor(schedule, items[2], items).counted, isFalse);
+    expect(creditFor(schedule, items[3], items).assigned, isFalse);
+    expect(creditFor(schedule, items[0], items).hours, 3);
+  });
 }

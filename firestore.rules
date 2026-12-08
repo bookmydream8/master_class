@@ -410,7 +410,7 @@ service cloud.firestore {
 
     function teacherRowShape() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['mcId', 'name', 'salaryAmount', 'branchId', 'branchName', 'phone', 'userId'])
+      return data.keys().hasOnly(['mcId', 'name', 'salaryAmount', 'branchId', 'branchName', 'phone', 'userId', 'hours'])
         && data.mcId is string
         && data.mcId.matches('^MC-[0-9]{4}$')
         && data.name is string
@@ -426,7 +426,25 @@ service cloud.firestore {
         && data.phone is string
         && data.phone.size() <= 20
         && data.userId is string
-        && data.userId.size() <= 128;
+        && data.userId.size() <= 128
+        && hoursShape(data.hours);
+    }
+
+    function hourOk(hours, day) {
+      return !(day in hours) || (hours[day] is int && hours[day] >= 1 && hours[day] <= 12);
+    }
+
+    function hoursShape(hours) {
+      return hours is map
+        && hours.size() <= 7
+        && hours.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+        && hourOk(hours, 'mon')
+        && hourOk(hours, 'tue')
+        && hourOk(hours, 'wed')
+        && hourOk(hours, 'thu')
+        && hourOk(hours, 'fri')
+        && hourOk(hours, 'sat')
+        && hourOk(hours, 'sun');
     }
 
     function checkinShape() {

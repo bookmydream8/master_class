@@ -63,6 +63,7 @@ class TeacherRow {
     this.branchName = '',
     this.phone = '',
     this.userId = '',
+    this.hours = const {},
   });
 
   final String id;
@@ -74,6 +75,9 @@ class TeacherRow {
   final String phone;
   final String userId;
 
+  /// Weekday key (`mon` … `sun`) to fixed hours for that day.
+  final Map<String, int> hours;
+
   TeacherRow copyWith({
     String? mcId,
     String? name,
@@ -82,6 +86,7 @@ class TeacherRow {
     String? branchName,
     String? phone,
     String? userId,
+    Map<String, int>? hours,
   }) => TeacherRow(
     id: id,
     mcId: mcId ?? this.mcId,
@@ -91,6 +96,7 @@ class TeacherRow {
     branchName: branchName ?? this.branchName,
     phone: phone ?? this.phone,
     userId: userId ?? this.userId,
+    hours: hours ?? this.hours,
   );
 
   Map<String, dynamic> toMap() => {
@@ -101,7 +107,43 @@ class TeacherRow {
     'branchName': branchName,
     'phone': phone,
     'userId': userId,
+    'hours': hours,
   };
+}
+
+const weekdayKeys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+const weekdayShort = {
+  'mon': 'Mon',
+  'tue': 'Tue',
+  'wed': 'Wed',
+  'thu': 'Thu',
+  'fri': 'Fri',
+  'sat': 'Sat',
+  'sun': 'Sun',
+};
+
+String weekdayKey(DateTime time) => weekdayKeys[time.weekday - 1];
+
+Map<String, int> hoursFrom(Object? raw) {
+  if (raw is! Map) return {};
+  final hours = <String, int>{};
+  for (final entry in raw.entries) {
+    final key = entry.key.toString();
+    final value = entry.value;
+    if (!weekdayKeys.contains(key) || value is! num) continue;
+    final hoursValue = value.toInt();
+    if (hoursValue >= 1 && hoursValue <= 12) hours[key] = hoursValue;
+  }
+  return hours;
+}
+
+String scheduleSummary(Map<String, int> hours) {
+  final parts = [
+    for (final key in weekdayKeys)
+      if (hours[key] != null) '${weekdayShort[key]} ${hours[key]}',
+  ];
+  return parts.isEmpty ? 'No days assigned' : parts.join(', ');
 }
 
 class TeacherCheckIn {
@@ -204,6 +246,103 @@ int monthlyCheckIns(List<TeacherCheckIn> items, String rowId, String month) =>
               item.rowId == rowId && item.month == month && item.kind == 'in',
         )
         .length;
+
+class MonthWork {
+  const MonthWork({
+    required this.daysLogged,
+    required this.hours,
+    required this.expected,
+    required this.offDays,
+  });
+
+  final int daysLogged;
+  final int hours;
+  final int expected;
+  final int offDays;
+}
+
+class DayCredit {
+  const DayCredit({
+    required this.hours,
+    required this.assigned,
+    required this.counted,
+  });
+
+  final int hours;
+  final bool assigned;
+  final bool counted;
+}
+
+String _dayKey(DateTime time) =>
+    '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}';
+
+int expectedHours(Map<String, int> schedule, String month) {
+  final parts = month.split('-');
+  if (parts.length != 2) return 0;
+  final year = int.tryParse(parts[0]);
+  final value = int.tryParse(parts[1]);
+  if (year == null || value == null || value < 1 || value > 12) return 0;
+  final last = DateTime(year, value + 1, 0).day;
+  var total = 0;
+  for (var day = 1; day <= last; day++) {
+    total += schedule[weekdayKey(DateTime(year, value, day))] ?? 0;
+  }
+  return total;
+}
+
+/// Check-ins on an assigned day credit that day's hours once. Other days credit 0.
+MonthWork monthWork(
+  Map<String, int> schedule,
+  List<TeacherCheckIn> items,
+  String rowId,
+  String month,
+) {
+  final seen = <String>{};
+  var hours = 0;
+  var offDays = 0;
+  for (final item in items) {
+    if (item.rowId != rowId || item.month != month || item.kind != 'in') {
+      continue;
+    }
+    final key = _dayKey(item.at);
+    if (!seen.add(key)) continue;
+    final assigned = schedule[weekdayKey(item.at)];
+    if (assigned == null) {
+      offDays += 1;
+    } else {
+      hours += assigned;
+    }
+  }
+  return MonthWork(
+    daysLogged: seen.length,
+    hours: hours,
+    expected: expectedHours(schedule, month),
+    offDays: offDays,
+  );
+}
+
+DayCredit creditFor(
+  Map<String, int> schedule,
+  TeacherCheckIn item,
+  List<TeacherCheckIn> sameTeacher,
+) {
+  final earlier = sameTeacher
+      .where(
+        (other) =>
+            other.kind == 'in' &&
+            other.rowId == item.rowId &&
+            _dayKey(other.at) == _dayKey(item.at) &&
+            other.at.isBefore(item.at),
+      )
+      .isNotEmpty;
+  final assignedHours = schedule[weekdayKey(item.at)];
+  final assigned = assignedHours != null;
+  return DayCredit(
+    hours: !earlier && assigned ? assignedHours : 0,
+    assigned: assigned,
+    counted: !earlier && assigned,
+  );
+}
 
 TeacherCheckIn? latestCheckIn(List<TeacherCheckIn> items, String rowId) {
   TeacherCheckIn? latest;
@@ -481,7 +620,9 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
     return PinnedLogoPage(
       children: [
         Text(
-          widget.creating || widget.initial == null ? 'New branch' : 'Edit branch',
+          widget.creating || widget.initial == null
+              ? 'New branch'
+              : 'Edit branch',
           style: text.headlineSmall,
         ),
         const SizedBox(height: 12),
@@ -673,6 +814,7 @@ class _TeacherCheckInPageState extends State<TeacherCheckInPage> {
             name: (doc.data()['name'] ?? 'Teacher').toString(),
             userId: user.uid,
             branchName: (doc.data()['branchName'] ?? '').toString(),
+            hours: hoursFrom(doc.data()['hours']),
           ),
       ];
       if (loaded.isEmpty && ownTeacher.exists) {
@@ -893,6 +1035,126 @@ class _TeacherCheckInPageState extends State<TeacherCheckInPage> {
   }
 }
 
+class WeekHoursEditor extends StatelessWidget {
+  const WeekHoursEditor({
+    super.key,
+    required this.hours,
+    required this.onChanged,
+  });
+
+  final Map<String, int> hours;
+  final ValueChanged<Map<String, int>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Working days', style: text.titleSmall),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final key in weekdayKeys)
+              FilterChip(
+                label: Text(weekdayShort[key]!),
+                selected: hours.containsKey(key),
+                onSelected: (selected) {
+                  final next = Map<String, int>.from(hours);
+                  if (selected) {
+                    next[key] = hours[key] ?? 2;
+                  } else {
+                    next.remove(key);
+                  }
+                  onChanged(next);
+                },
+              ),
+          ],
+        ),
+        for (final key in weekdayKeys)
+          if (hours[key] != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  SizedBox(width: 42, child: Text(weekdayShort[key]!)),
+                  IconButton(
+                    tooltip: 'Fewer hours',
+                    onPressed: hours[key]! <= 1
+                        ? null
+                        : () {
+                            final next = Map<String, int>.from(hours);
+                            next[key] = hours[key]! - 1;
+                            onChanged(next);
+                          },
+                    icon: const Icon(Icons.remove_circle_outline),
+                  ),
+                  Text('${hours[key]} hrs', style: text.titleSmall),
+                  IconButton(
+                    tooltip: 'More hours',
+                    onPressed: hours[key]! >= 12
+                        ? null
+                        : () {
+                            final next = Map<String, int>.from(hours);
+                            next[key] = hours[key]! + 1;
+                            onChanged(next);
+                          },
+                    icon: const Icon(Icons.add_circle_outline),
+                  ),
+                ],
+              ),
+            ),
+        const SizedBox(height: 4),
+        Text(
+          scheduleSummary(hours),
+          style: text.bodySmall?.copyWith(color: colors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class TeacherSchedulePage extends StatefulWidget {
+  const TeacherSchedulePage({super.key, required this.teacher});
+
+  final TeacherRow teacher;
+
+  @override
+  State<TeacherSchedulePage> createState() => _TeacherSchedulePageState();
+}
+
+class _TeacherSchedulePageState extends State<TeacherSchedulePage> {
+  late Map<String, int> hours = Map<String, int>.from(widget.teacher.hours);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
+    return PinnedLogoPage(
+      children: [
+        Text('Working days', style: text.headlineSmall),
+        const SizedBox(height: 4),
+        Text(
+          '${widget.teacher.name} · ${widget.teacher.mcId}',
+          style: text.bodyMedium,
+        ),
+        Text(
+          'The owner sets the hours. A check-in credits that day once.',
+          style: text.bodySmall?.copyWith(color: colors.muted),
+        ),
+        const SizedBox(height: 12),
+        WeekHoursEditor(
+          hours: hours,
+          onChanged: (value) => setState(() => hours = value),
+        ),
+      ],
+    );
+  }
+}
+
 class MagicCreatePage extends StatefulWidget {
   const MagicCreatePage({
     super.key,
@@ -1018,6 +1280,13 @@ class _MagicCreatePageState extends State<MagicCreatePage> {
                         );
                       }),
                     ),
+                  const SizedBox(height: 8),
+                  WeekHoursEditor(
+                    hours: rows[index].hours,
+                    onChanged: (hours) => setState(() {
+                      rows[index] = rows[index].copyWith(hours: hours);
+                    }),
+                  ),
                 ],
               ),
             ),
@@ -1133,6 +1402,8 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
           ],
         ),
         const SizedBox(height: 12),
+        for (final row in shown) _hoursCard(row),
+        const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: DataTable(
@@ -1144,10 +1415,13 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
               DataColumn(label: Text('Name')),
               DataColumn(label: Text('Phone')),
               DataColumn(label: Text('Branch')),
+              DataColumn(label: Text('Days')),
+              DataColumn(label: Text('Logged')),
+              DataColumn(label: Text('Hours')),
+              DataColumn(label: Text('Expected')),
               DataColumn(label: Text('Salary')),
               DataColumn(label: Text('Last check-in')),
               DataColumn(label: Text('Location')),
-              DataColumn(label: Text('Month')),
             ],
             showCheckboxColumn: false,
             rows: [
@@ -1160,6 +1434,7 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
                         checkins: widget.checkins
                             .where((item) => item.rowId == row.id)
                             .toList(),
+                        month: month,
                       ),
                     ),
                   ),
@@ -1168,20 +1443,49 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
                     DataCell(Text(row.name)),
                     DataCell(Text(row.phone)),
                     DataCell(Text(row.branchName)),
+                    DataCell(Text(scheduleSummary(row.hours))),
+                    DataCell(Text('${_work(row).daysLogged}')),
+                    DataCell(Text('${_work(row).hours} hrs')),
+                    DataCell(Text('${_work(row).expected} hrs')),
                     DataCell(Text('₹${row.salaryAmount}')),
                     DataCell(Text(_lastWhen(row))),
                     DataCell(_locationCell(row)),
-                    DataCell(
-                      Text(
-                        '${monthlyCheckIns(widget.checkins, row.id, month)}',
-                      ),
-                    ),
                   ],
                 ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  MonthWork _work(TeacherRow row) =>
+      monthWork(row.hours, widget.checkins, row.id, month);
+
+  Widget _hoursCard(TeacherRow row) {
+    final work = _work(row);
+    final off = work.offDays == 0 ? '' : ' · ${work.offDays} off the schedule';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        title: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          '${scheduleSummary(row.hours)}\n${work.daysLogged} days · ${work.hours} hrs this month · expected ${work.expected} hrs$off',
+        ),
+        isThreeLine: true,
+        trailing: Text('₹${row.salaryAmount}'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TeacherHistoryPage(
+              teacher: row,
+              checkins: widget.checkins
+                  .where((item) => item.rowId == row.id)
+                  .toList(),
+              month: month,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1206,16 +1510,27 @@ class TeacherHistoryPage extends StatelessWidget {
     super.key,
     required this.teacher,
     required this.checkins,
+    this.month = '2026-12',
   });
 
   final TeacherRow teacher;
   final List<TeacherCheckIn> checkins;
+  final String month;
+
+  String _creditLabel(TeacherCheckIn item) {
+    final credit = creditFor(teacher.hours, item, checkins);
+    if (!credit.assigned) return 'Not a working day · 0 hrs';
+    if (!credit.counted) return 'Already counted today';
+    return '${credit.hours} hrs';
+  }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
     final ordered = [...checkins]..sort((a, b) => b.at.compareTo(a.at));
+    final inMonth = ordered.where((item) => item.month == month).toList();
+    final work = monthWork(teacher.hours, checkins, teacher.id, month);
     return PinnedLogoPage(
       children: [
         Text(teacher.name, style: text.headlineSmall),
@@ -1223,11 +1538,22 @@ class TeacherHistoryPage extends StatelessWidget {
           '${teacher.mcId} · ${teacher.branchName} · ₹${teacher.salaryAmount} / month',
           style: text.bodyMedium?.copyWith(color: colors.muted),
         ),
+        Text(scheduleSummary(teacher.hours), style: text.bodyMedium),
+        const SizedBox(height: 8),
+        Text(
+          '$month · ${work.hours} hrs · expected ${work.expected} hrs · ${work.daysLogged} days',
+          style: text.titleSmall,
+        ),
+        if (work.offDays > 0)
+          Text(
+            '${work.offDays} check-in day${work.offDays == 1 ? '' : 's'} off the schedule, counted as 0 hrs',
+            style: text.bodySmall?.copyWith(color: colors.muted),
+          ),
         const SizedBox(height: 12),
-        if (ordered.isEmpty)
+        if (inMonth.isEmpty)
           const Text('No check-ins yet.')
         else
-          for (final item in ordered)
+          for (final item in inMonth)
             Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
@@ -1236,6 +1562,7 @@ class TeacherHistoryPage extends StatelessWidget {
                 ),
                 subtitle: Text(
                   [
+                    if (item.kind == 'in') _creditLabel(item),
                     item.branchName,
                     item.address,
                   ].where((part) => part.isNotEmpty).join(' · '),
