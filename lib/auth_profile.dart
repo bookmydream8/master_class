@@ -1123,6 +1123,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) => _profileDetails(context);
 
+  // ignore: unused_element
   Widget _legacyBuild(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Profile'),

@@ -851,8 +851,7 @@ service cloud.firestore {
     }
 
     match /academies/{academyId} {
-      allow get: if isAcademyOwner(academyId) || isAcademyTeacher(academyId);
-      allow list: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow get, list: if true;
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.name is string
@@ -946,7 +945,7 @@ service cloud.firestore {
       }
 
       match /branches/{branchId} {
-        allow read: if isAcademyOwner(academyId) || branchMember(academyId, branchId);
+        allow read: if true;
         allow create: if isAcademyOwner(academyId)
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
@@ -957,6 +956,12 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.name.size() <= 120
+        ) || (
+          branchAdmin(academyId, branchId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['classCount'])
+          && request.resource.data.classCount is int
+          && request.resource.data.classCount >= 0
+          && request.resource.data.classCount <= 500
         );
         allow delete: if isAcademyOwner(academyId);
 

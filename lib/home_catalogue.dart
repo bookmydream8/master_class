@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -947,8 +948,11 @@ class _PhysicalWeekRail extends StatelessWidget {
     required this.items,
     required this.city,
     required this.onOpen,
+    // ignore: unused_element_parameter
     this.title = 'Physical classes this week',
+    // ignore: unused_element_parameter
     this.emptyMessage = 'No physical classes start this week in this city.',
+    // ignore: unused_element_parameter
     this.twoRowsHorizontal = false,
   });
 
@@ -1469,6 +1473,7 @@ class _DemoWeekCard extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _CompetitionMonth extends StatelessWidget {
   const _CompetitionMonth({
     required this.items,
@@ -1595,6 +1600,7 @@ class _CompetitionRow extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _EventWeekAgenda extends StatelessWidget {
   const _EventWeekAgenda({
     required this.items,
@@ -1838,6 +1844,11 @@ class HomeHeaderStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    try {
+      Firebase.app();
+    } catch (_) {
+      return _stats(context, catalogueOrDemo(const []));
+    }
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: firestore.collection('listings').limit(40).snapshots(),
       builder: (context, snapshot) {
@@ -1845,7 +1856,13 @@ class HomeHeaderStats extends StatelessWidget {
             .map((doc) => {...doc.data(), 'id': doc.id})
             .toList();
         final source = catalogueOrDemo(live);
-        return Row(
+        return _stats(context, source);
+      },
+    );
+  }
+
+  Widget _stats(BuildContext context, List<Map<String, dynamic>> source) {
+    return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
@@ -1869,8 +1886,6 @@ class HomeHeaderStats extends StatelessWidget {
             ),
           ],
         );
-      },
-    );
   }
 }
 

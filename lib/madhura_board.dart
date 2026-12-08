@@ -16,6 +16,7 @@ import 'catalogue_pages.dart';
 import 'events_page.dart';
 import 'home_actions.dart';
 import 'home_catalogue.dart';
+import 'nearby_home.dart';
 import 'home_illustrations.dart';
 import 'profile_photo.dart';
 import 'spark_pages.dart';
@@ -303,7 +304,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   final search = TextEditingController();
   String? category, focus, spokenLanguage;
   bool exploreExpanded = false;
-  int _filterShuffleSeed = Random().nextInt(1 << 32);
+  int _filterShuffleSeed = Random().nextInt(1 << 30);
   bool freeOnly = false;
   String? _browseFormat;
   String city = 'Bangalore';
@@ -323,7 +324,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   bool _hasMoreListings = true;
   String? _listingError;
   late int _tab;
-  late final StreamSubscription<User?> _authSub;
+  StreamSubscription<User?>? _authSub;
   String memberId = '';
 
   @override
@@ -350,23 +351,32 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     _loadPreferredCity();
     _refreshMemberId();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) offerMissingProfilePhoto(context);
-      watchNewClassRequests(city: city);
+      try {
+        if (mounted) offerMissingProfilePhoto(context);
+        watchNewClassRequests(city: city);
+      } catch (_) {}
     });
     WishlistStore.instance.load();
-    _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
-      if (!mounted) return;
-      if (user != null && !user.isAnonymous) {
-        _loadPreferredCity();
-        offerMissingProfilePhoto(context);
-      }
-      _refreshMemberId();
-      setState(() => _filterShuffleSeed = Random().nextInt(1 << 32));
-    }, onError: (_) {});
+    try {
+      _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (!mounted) return;
+        if (user != null && !user.isAnonymous) {
+          _loadPreferredCity();
+          offerMissingProfilePhoto(context);
+        }
+        _refreshMemberId();
+        setState(() => _filterShuffleSeed = Random().nextInt(1 << 30));
+      }, onError: (_) {});
+    } catch (_) {}
   }
 
   Future<void> _refreshMemberId() async {
-    final user = FirebaseAuth.instance.currentUser;
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      user = null;
+    }
     if (user == null || user.isAnonymous) {
       final preview = widget.previewMcId ?? '';
       if (mounted && preview.isNotEmpty) setState(() => memberId = preview);
@@ -382,7 +392,12 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   Future<void> _loadPreferredCity() async {
-    final user = FirebaseAuth.instance.currentUser;
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      user = null;
+    }
     if (user == null) return;
     try {
       final data = (await firestore.collection('profiles').doc(user.uid).get())
@@ -550,7 +565,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _authSub.cancel();
+    _authSub?.cancel();
     search.dispose();
     super.dispose();
   }
@@ -1166,6 +1181,14 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         const SizedBox(height: 14),
         _pinkDivider(context),
         const SizedBox(height: 18),
+        HomeNearbySections(
+          listings: catalogue,
+          city: city,
+          onOpenClass: (data) => showMasterClassDetails(context, data),
+        ),
+        const SizedBox(height: 16),
+        _homeDivider(context),
+        const SizedBox(height: 18),
         HomeOnlineWeekSection(
           listings: spotlight,
           onOpen: (data) => showMasterClassDetails(context, data),
@@ -1434,6 +1457,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     );
   }
 
+  // ignore: unused_element
   Widget _communityEntry(
     BuildContext context, {
     required String art,

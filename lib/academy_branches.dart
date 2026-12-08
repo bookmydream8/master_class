@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'attendance_place.dart';
 import 'firestore_database.dart';
 
 Future<void> createIndependentAcademy(BuildContext context) async {
@@ -111,45 +112,73 @@ class AcademyBranchesTab extends StatelessWidget {
               onPressed: () async {
                 final name = TextEditingController();
                 final address = TextEditingController();
+                final city = TextEditingController();
+                double? lat;
+                double? lng;
                 final accepted = await showDialog<bool>(
                   context: context,
-                  builder: (dialog) => AlertDialog(
-                    title: const Text('New branch'),
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextField(
-                          controller: name,
-                          maxLength: 120,
-                          decoration: const InputDecoration(
-                            labelText: 'Branch name',
+                  builder: (dialog) => StatefulBuilder(
+                    builder: (dialogContext, setLocal) => AlertDialog(
+                      title: const Text('New branch'),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextField(
+                            controller: name,
+                            maxLength: 120,
+                            decoration: const InputDecoration(
+                              labelText: 'Branch name',
+                            ),
                           ),
+                          TextField(
+                            controller: address,
+                            maxLength: 200,
+                            decoration: const InputDecoration(
+                              labelText: 'Address',
+                            ),
+                          ),
+                          TextField(
+                            controller: city,
+                            maxLength: 80,
+                            decoration: const InputDecoration(
+                              labelText: 'City',
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              final place = await captureAttendancePlace();
+                              setLocal(() {
+                                lat = place.lat;
+                                lng = place.lng;
+                              });
+                            },
+                            child: Text(
+                              lat == null
+                                  ? 'Use current location'
+                                  : 'Location saved',
+                            ),
+                          ),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialog, false),
+                          child: const Text('Cancel'),
                         ),
-                        TextField(
-                          controller: address,
-                          maxLength: 200,
-                          decoration: const InputDecoration(
-                            labelText: 'Address',
-                          ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(dialog, true),
+                          child: const Text('Create'),
                         ),
                       ],
                     ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(dialog, false),
-                        child: const Text('Cancel'),
-                      ),
-                      FilledButton(
-                        onPressed: () => Navigator.pop(dialog, true),
-                        child: const Text('Create'),
-                      ),
-                    ],
                   ),
                 );
                 final branchName = name.text.trim();
                 final branchAddress = address.text.trim();
+                final branchCity = city.text.trim();
                 name.dispose();
                 address.dispose();
+                city.dispose();
                 if (accepted != true || branchName.isEmpty) return;
                 try {
                   final academy = await firestore
@@ -159,6 +188,10 @@ class AcademyBranchesTab extends StatelessWidget {
                   await branches.add({
                     'name': branchName,
                     'address': branchAddress,
+                    'city': branchCity,
+                    'lat': ?lat,
+                    'lng': ?lng,
+                    'classCount': 0,
                     'academyName': academy.data()?['name'] ?? 'Academy',
                     'createdAt': FieldValue.serverTimestamp(),
                   });
@@ -421,6 +454,10 @@ class _BranchClasses extends StatelessWidget {
                   'name': className,
                   'schedule': classSchedule,
                   'createdAt': FieldValue.serverTimestamp(),
+                });
+                final listed = await classes.get();
+                await classes.parent?.update({
+                  'classCount': listed.docs.length,
                 });
               } catch (error) {
                 if (context.mounted) {
