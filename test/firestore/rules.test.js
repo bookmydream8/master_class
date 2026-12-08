@@ -870,3 +870,55 @@ test('teacher rows and check-ins stay with the owner and that teacher', async ()
   await assertSucceeds(getDoc(doc(owner, `academies/a1/checkins/teacher_${bucket}_in`)));
   await assertSucceeds(getDoc(doc(teacher, `academies/a1/checkins/teacher_${bucket}_in`)));
 });
+
+test('learner tables stay with the owning master', async () => {
+  const owner = db('owner');
+  const stranger = db('stranger');
+  const teacher = db('teacher');
+  await assertSucceeds(setDoc(doc(owner, 'academies/a1'), { ownerId: 'owner', name: 'Academy' }));
+  await assertSucceeds(setDoc(doc(stranger, 'academies/other'), { ownerId: 'stranger', name: 'Other' }));
+  const columns = [{ id: 'c1', name: 'Instrument', type: 'dropdown', options: ['Vocals', 'Guitar'] }];
+  await assertFails(setDoc(doc(stranger, 'learnerTables/a1'), {
+    ownerId: 'stranger', academyId: 'a1', columns,
+  }));
+  await assertFails(setDoc(doc(owner, 'learnerTables/other'), {
+    ownerId: 'owner', academyId: 'other', columns: [],
+  }));
+  await assertFails(setDoc(doc(owner, 'learnerTables/a1'), {
+    ownerId: 'owner',
+    academyId: 'a1',
+    columns: [{ id: 'c1', name: 'Bad', type: 'video', options: [] }],
+  }));
+  await assertSucceeds(setDoc(doc(owner, 'learnerTables/a1'), {
+    ownerId: 'owner', academyId: 'a1', columns,
+  }));
+  await assertSucceeds(setDoc(doc(owner, 'learnerTables/owner'), {
+    ownerId: 'owner', academyId: '', columns: [],
+  }));
+  const row = {
+    mcId: 'LR-0001',
+    name: 'Ananya',
+    phone: '9845012345',
+    email: 'ananya@example.com',
+    feeAmount: 2500,
+    feePeriod: 'month',
+    className: 'Hindustani vocals',
+    groupName: 'Weekend music',
+    branchName: 'Jayanagar',
+    joinedAt: '2026-06-12',
+    feeStatus: 'paid',
+    amountPaid: 2500,
+    sourceKey: 'vocals:1',
+    custom: [{ id: 'c1', value: 'Vocals' }],
+  };
+  await assertFails(setDoc(doc(owner, 'learnerTables/a1/rows/bad'), { ...row, mcId: 'MC-0001' }));
+  await assertSucceeds(setDoc(doc(owner, 'learnerTables/a1/rows/LR-0001'), row));
+  await assertFails(getDoc(doc(stranger, 'learnerTables/a1')));
+  await assertFails(getDoc(doc(teacher, 'learnerTables/a1/rows/LR-0001')));
+  await assertFails(getDocs(collection(stranger, 'learnerTables/a1/rows')));
+  await assertSucceeds(getDoc(doc(owner, 'learnerTables/a1/rows/LR-0001')));
+  await assertFails(updateDoc(doc(teacher, 'learnerTables/a1'), { columns: [] }));
+  await assertFails(updateDoc(doc(owner, 'learnerTables/a1'), { ownerId: 'stranger' }));
+  await assertSucceeds(deleteDoc(doc(owner, 'learnerTables/a1/rows/LR-0001')));
+  await assertFails(getDoc(doc(stranger, 'learnerTables/owner')));
+});

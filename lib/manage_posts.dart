@@ -5,6 +5,7 @@ import 'academy.dart';
 import 'app_theme.dart';
 import 'auth_profile.dart' show renewOnlineListing, requireLogin;
 import 'class_groups.dart';
+import 'learner_table.dart';
 import 'class_roster.dart';
 import 'class_roster_pages.dart';
 import 'community_posts.dart';
@@ -1141,12 +1142,26 @@ class _Academies extends StatelessWidget {
           .snapshots(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
-        if (docs.isEmpty) return const SizedBox.shrink();
+        if (!snapshot.hasData) return const SizedBox.shrink();
+        if (docs.isEmpty) {
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => openLearnersTable(
+                context,
+                tableId: uid,
+                title: 'Learners',
+              ),
+              icon: const Icon(Icons.table_chart_outlined),
+              label: const Text('Learners table'),
+            ),
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Academy', style: Theme.of(context).textTheme.titleMedium),
-            for (final doc in docs)
+            for (final doc in docs) ...[
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text((doc.data()['name'] ?? 'Academy').toString()),
@@ -1158,6 +1173,19 @@ class _Academies extends StatelessWidget {
                   ),
                 ),
               ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => openLearnersTable(
+                    context,
+                    tableId: doc.id,
+                    title: 'Learners',
+                  ),
+                  icon: const Icon(Icons.table_chart_outlined),
+                  label: const Text('Learners table'),
+                ),
+              ),
+            ],
           ],
         );
       },
