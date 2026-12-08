@@ -790,3 +790,54 @@ test('branch admin manages only their branch and cannot promote a master', async
   await assertFails(updateDoc(doc(admin, 'academies/a1/branches/b1/members/master'), { role: 'admin' }));
   await assertSucceeds(setDoc(doc(owner, 'academies/a1/branches/b2/classes/c2'), { name: 'Yoga' }));
 });
+
+test('teacher rows and check-ins stay with the owner and that teacher', async () => {
+  const owner = db('owner');
+  const teacher = db('teacher');
+  const stranger = db('stranger');
+  await assertSucceeds(setDoc(doc(owner, 'academies/a1'), { ownerId: 'owner', name: 'Academy' }));
+  await assertSucceeds(setDoc(doc(owner, 'academies/a1/teachers/teacher'), {
+    userId: 'teacher',
+    name: 'Meera',
+    status: 'active',
+  }));
+  const row = {
+    mcId: 'MC-0001',
+    name: 'Meera',
+    salaryAmount: 15000,
+    branchId: 'b1',
+    branchName: 'Koramangala',
+    phone: '9845011122',
+    userId: 'teacher',
+  };
+  await assertSucceeds(setDoc(doc(owner, 'academies/a1/teacherRows/row1'), row));
+  await assertFails(setDoc(doc(teacher, 'academies/a1/teacherRows/row2'), { ...row, mcId: 'MC-0002', userId: 'teacher' }));
+  await assertFails(getDoc(doc(stranger, 'academies/a1/teacherRows/row1')));
+  await assertSucceeds(getDoc(doc(teacher, 'academies/a1/teacherRows/row1')));
+  await assertFails(updateDoc(doc(teacher, 'academies/a1/teacherRows/row1'), { salaryAmount: 1 }));
+
+  const bucket = Math.floor(Date.now() / 120000);
+  const checkin = {
+    teacherUid: 'teacher',
+    rowId: 'row1',
+    name: 'Meera',
+    branchId: 'b1',
+    branchName: 'Koramangala',
+    kind: 'in',
+    at: new Date().toISOString(),
+    month: '2026-12',
+    address: 'Koramangala, Bengaluru',
+    lat: 12.93,
+    lng: 77.62,
+    accuracy: 12,
+  };
+  await assertSucceeds(setDoc(doc(teacher, `academies/a1/checkins/teacher_${bucket}_in`), checkin));
+  await assertFails(setDoc(doc(teacher, `academies/a1/checkins/teacher_${bucket}_in`), checkin));
+  await assertFails(setDoc(doc(stranger, `academies/a1/checkins/stranger_${bucket}_in`), {
+    ...checkin,
+    teacherUid: 'stranger',
+  }));
+  await assertFails(getDoc(doc(stranger, `academies/a1/checkins/teacher_${bucket}_in`)));
+  await assertSucceeds(getDoc(doc(owner, `academies/a1/checkins/teacher_${bucket}_in`)));
+  await assertSucceeds(getDoc(doc(teacher, `academies/a1/checkins/teacher_${bucket}_in`)));
+});

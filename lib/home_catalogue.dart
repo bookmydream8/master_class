@@ -947,8 +947,11 @@ class _PhysicalWeekRail extends StatelessWidget {
     required this.items,
     required this.city,
     required this.onOpen,
+    // ignore: unused_element_parameter
     this.title = 'Physical classes this week',
+    // ignore: unused_element_parameter
     this.emptyMessage = 'No physical classes start this week in this city.',
+    // ignore: unused_element_parameter
     this.twoRowsHorizontal = false,
   });
 
@@ -1469,6 +1472,7 @@ class _DemoWeekCard extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _CompetitionMonth extends StatelessWidget {
   const _CompetitionMonth({
     required this.items,
@@ -1595,6 +1599,7 @@ class _CompetitionRow extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _EventWeekAgenda extends StatelessWidget {
   const _EventWeekAgenda({
     required this.items,
