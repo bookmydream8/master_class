@@ -408,6 +408,68 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function teacherRowShape() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['mcId', 'name', 'salaryAmount', 'branchId', 'branchName', 'phone', 'userId', 'hours'])
+        && data.mcId is string
+        && data.mcId.matches('^MC-[0-9]{4}$')
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && data.salaryAmount is int
+        && data.salaryAmount >= 0
+        && data.salaryAmount <= 10000000
+        && data.branchId is string
+        && data.branchId.size() <= 80
+        && data.branchName is string
+        && data.branchName.size() <= 120
+        && data.phone is string
+        && data.phone.size() <= 20
+        && data.userId is string
+        && data.userId.size() <= 128
+        && hoursShape(data.hours);
+    }
+
+    function hourOk(hours, day) {
+      return !(day in hours) || (hours[day] is int && hours[day] >= 1 && hours[day] <= 12);
+    }
+
+    function hoursShape(hours) {
+      return hours is map
+        && hours.size() <= 7
+        && hours.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+        && hourOk(hours, 'mon')
+        && hourOk(hours, 'tue')
+        && hourOk(hours, 'wed')
+        && hourOk(hours, 'thu')
+        && hourOk(hours, 'fri')
+        && hourOk(hours, 'sat')
+        && hourOk(hours, 'sun');
+    }
+
+    function checkinShape() {
+      let data = request.resource.data;
+      return data.teacherUid == request.auth.uid
+        && data.rowId is string
+        && data.rowId.size() > 0
+        && data.rowId.size() <= 80
+        && data.name is string
+        && data.name.size() <= 80
+        && data.branchId is string
+        && data.branchId.size() <= 80
+        && data.branchName is string
+        && data.branchName.size() <= 120
+        && data.kind in ['in', 'out']
+        && data.at is string
+        && data.at.size() <= 40
+        && data.month.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.address is string
+        && data.address.size() <= 300
+        && data.lat is number
+        && data.lng is number
+        && data.accuracy is number;
+    }
+
     function attendancePlaceShape() {
       let data = request.resource.data;
       return data.markedByUid == request.auth.uid
@@ -937,6 +999,30 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/academies/$(academyId)/batches/$(request.resource.data.batchId)).data.teacherUid == request.auth.uid
           )
           && attendancePlaceShape();
+        allow update, delete: if false;
+      }
+
+      match /teacherRows/{rowId} {
+        allow get: if isAcademyOwner(academyId)
+          || (signedIn() && resource.data.userId == request.auth.uid);
+        allow list: if isAcademyOwner(academyId)
+          || (signedIn() && resource.data.userId == request.auth.uid);
+        allow create, update: if isAcademyOwner(academyId) && teacherRowShape();
+        allow delete: if isAcademyOwner(academyId);
+      }
+
+      match /checkins/{checkinId} {
+        allow get: if isAcademyOwner(academyId)
+          || (signedIn() && resource.data.teacherUid == request.auth.uid);
+        allow list: if isAcademyOwner(academyId)
+          || (signedIn() && resource.data.teacherUid == request.auth.uid);
+        allow create: if signedIn()
+          && checkinShape()
+          && checkinId == request.auth.uid + '_' + string(int(request.time.toMillis() / 120000)) + '_' + request.resource.data.kind
+          && (
+            isAcademyTeacher(academyId)
+            || get(/databases/$(database)/documents/academies/$(academyId)/teacherRows/$(request.resource.data.rowId)).data.userId == request.auth.uid
+          );
         allow update, delete: if false;
       }
 

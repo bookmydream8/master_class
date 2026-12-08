@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import 'attendance_place.dart';
+import 'academy_staff.dart';
 import 'firestore_database.dart';
 
 Future<void> createIndependentAcademy(BuildContext context) async {
@@ -90,8 +90,14 @@ class AcademyBranchesTab extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.location_city_outlined),
                   title: Text((doc.data()['name'] ?? 'Branch').toString()),
-                  subtitle: Text((doc.data()['address'] ?? '').toString()),
-                  trailing: const Icon(Icons.chevron_right),
+                  subtitle: Text(branchSubtitle(doc.data())),
+                  trailing: owner
+                      ? IconButton(
+                          tooltip: 'Delete branch',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => doc.reference.delete(),
+                        )
+                      : const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -109,102 +115,7 @@ class AcademyBranchesTab extends StatelessWidget {
       ),
       floatingActionButton: owner
           ? FloatingActionButton.extended(
-              onPressed: () async {
-                final name = TextEditingController();
-                final address = TextEditingController();
-                final city = TextEditingController();
-                double? lat;
-                double? lng;
-                final accepted = await showDialog<bool>(
-                  context: context,
-                  builder: (dialog) => StatefulBuilder(
-                    builder: (dialogContext, setLocal) => AlertDialog(
-                      title: const Text('New branch'),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextField(
-                            controller: name,
-                            maxLength: 120,
-                            decoration: const InputDecoration(
-                              labelText: 'Branch name',
-                            ),
-                          ),
-                          TextField(
-                            controller: address,
-                            maxLength: 200,
-                            decoration: const InputDecoration(
-                              labelText: 'Address',
-                            ),
-                          ),
-                          TextField(
-                            controller: city,
-                            maxLength: 80,
-                            decoration: const InputDecoration(
-                              labelText: 'City',
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () async {
-                              final place = await captureAttendancePlace();
-                              setLocal(() {
-                                lat = place.lat;
-                                lng = place.lng;
-                              });
-                            },
-                            child: Text(
-                              lat == null
-                                  ? 'Use current location'
-                                  : 'Location saved',
-                            ),
-                          ),
-                        ],
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialog, false),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(dialog, true),
-                          child: const Text('Create'),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-                final branchName = name.text.trim();
-                final branchAddress = address.text.trim();
-                final branchCity = city.text.trim();
-                name.dispose();
-                address.dispose();
-                city.dispose();
-                if (accepted != true || branchName.isEmpty) return;
-                try {
-                  final academy = await firestore
-                      .collection('academies')
-                      .doc(academyId)
-                      .get();
-                  await branches.add({
-                    'name': branchName,
-                    'address': branchAddress,
-                    'city': branchCity,
-                    'lat': ?lat,
-                    'lng': ?lng,
-                    'classCount': 0,
-                    'academyName': academy.data()?['name'] ?? 'Academy',
-                    'createdAt': FieldValue.serverTimestamp(),
-                  });
-                } catch (error) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Could not create branch: $error'),
-                      ),
-                    );
-                  }
-                }
-              },
+              onPressed: () => openBranchEditor(context, academyId: academyId),
               icon: const Icon(Icons.add),
               label: const Text('Branch'),
             )
@@ -271,7 +182,15 @@ class AcademyBranchPage extends StatelessWidget {
                         IconButton(
                           tooltip: 'Edit branch',
                           icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => _editBranch(context, branch.data!),
+                          onPressed: () => owner
+                              ? openBranchEditor(
+                                  context,
+                                  academyId: academyId,
+                                  branchId: branchId,
+                                  initial: branchDraftFrom(branch.data?.data()),
+                                  canDelete: true,
+                                )
+                              : _editBranch(context, branch.data!),
                         ),
                     ],
                     bottom: const TabBar(
