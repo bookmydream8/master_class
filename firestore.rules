@@ -1294,6 +1294,154 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
     }
 
+    match /learnerTables/{tableId} {
+      function canOwnLearnerTable() {
+        return signedIn() && (
+          tableId == request.auth.uid
+          || (
+            exists(/databases/$(database)/documents/academies/$(tableId))
+            && get(/databases/$(database)/documents/academies/$(tableId)).data.ownerId == request.auth.uid
+          )
+        );
+      }
+
+      function learnerOptionOk(options, i) {
+        return i >= options.size()
+          || (options[i] is string && options[i].size() > 0 && options[i].size() <= 40);
+      }
+
+      function learnerColumnOk(col) {
+        return col.keys().hasOnly(['id', 'name', 'type', 'options'])
+          && col.id is string
+          && col.id.matches('^c[0-9]{1,4}$')
+          && col.name is string
+          && col.name.size() > 0
+          && col.name.size() <= 40
+          && col.type in ['text', 'number', 'date', 'bool', 'dropdown']
+          && col.options is list
+          && col.options.size() <= 8
+          && (col.type != 'dropdown' || col.options.size() > 0)
+          && learnerOptionOk(col.options, 0)
+          && learnerOptionOk(col.options, 1)
+          && learnerOptionOk(col.options, 2)
+          && learnerOptionOk(col.options, 3)
+          && learnerOptionOk(col.options, 4)
+          && learnerOptionOk(col.options, 5)
+          && learnerOptionOk(col.options, 6)
+          && learnerOptionOk(col.options, 7);
+      }
+
+      function learnerColumnAt(columns, i) {
+        return i >= columns.size() || learnerColumnOk(columns[i]);
+      }
+
+      function learnerColumnsOk(columns) {
+        return columns is list
+          && columns.size() <= 12
+          && learnerColumnAt(columns, 0)
+          && learnerColumnAt(columns, 1)
+          && learnerColumnAt(columns, 2)
+          && learnerColumnAt(columns, 3)
+          && learnerColumnAt(columns, 4)
+          && learnerColumnAt(columns, 5)
+          && learnerColumnAt(columns, 6)
+          && learnerColumnAt(columns, 7)
+          && learnerColumnAt(columns, 8)
+          && learnerColumnAt(columns, 9)
+          && learnerColumnAt(columns, 10)
+          && learnerColumnAt(columns, 11);
+      }
+
+      function learnerTableShape() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['ownerId', 'academyId', 'columns'])
+          && data.ownerId == request.auth.uid
+          && data.academyId is string
+          && data.academyId.size() <= 128
+          && learnerColumnsOk(data.columns);
+      }
+
+      function learnerCustomAt(items, i) {
+        return i >= items.size() || (
+          items[i].keys().hasOnly(['id', 'value'])
+          && items[i].id is string
+          && items[i].id.matches('^c[0-9]{1,4}$')
+          && items[i].value is string
+          && items[i].value.size() <= 80
+        );
+      }
+
+      function learnerRowShape() {
+        let data = request.resource.data;
+        return data.keys().hasOnly([
+            'mcId', 'name', 'phone', 'email', 'feeAmount', 'feePeriod',
+            'className', 'groupName', 'branchName', 'joinedAt', 'feeStatus',
+            'amountPaid', 'sourceKey', 'custom'
+          ])
+          && data.mcId is string
+          && data.mcId.matches('^LR-[0-9]{4}$')
+          && data.name is string
+          && data.name.size() > 0
+          && data.name.size() <= 80
+          && data.phone is string
+          && data.phone.size() <= 20
+          && data.email is string
+          && data.email.size() <= 120
+          && data.feeAmount is int
+          && data.feeAmount >= 0
+          && data.feeAmount <= 10000000
+          && data.feePeriod in ['month', 'course', 'session']
+          && data.className is string
+          && data.className.size() <= 120
+          && data.groupName is string
+          && data.groupName.size() <= 120
+          && data.branchName is string
+          && data.branchName.size() <= 120
+          && data.joinedAt is string
+          && data.joinedAt.size() <= 40
+          && data.feeStatus in ['paid', 'due']
+          && data.amountPaid is int
+          && data.amountPaid >= 0
+          && data.amountPaid <= 10000000
+          && data.sourceKey is string
+          && data.sourceKey.size() <= 160
+          && data.custom is list
+          && data.custom.size() <= 12
+          && learnerCustomAt(data.custom, 0)
+          && learnerCustomAt(data.custom, 1)
+          && learnerCustomAt(data.custom, 2)
+          && learnerCustomAt(data.custom, 3)
+          && learnerCustomAt(data.custom, 4)
+          && learnerCustomAt(data.custom, 5)
+          && learnerCustomAt(data.custom, 6)
+          && learnerCustomAt(data.custom, 7)
+          && learnerCustomAt(data.custom, 8)
+          && learnerCustomAt(data.custom, 9)
+          && learnerCustomAt(data.custom, 10)
+          && learnerCustomAt(data.custom, 11);
+      }
+
+      allow get: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow list: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if canOwnLearnerTable() && learnerTableShape();
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && learnerTableShape();
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /rows/{rowId} {
+        function ownsLearnerTable() {
+          return signedIn()
+            && get(/databases/$(database)/documents/learnerTables/$(tableId)).data.ownerId == request.auth.uid;
+        }
+
+        allow get, list: if ownsLearnerTable();
+        allow create, update: if ownsLearnerTable() && learnerRowShape();
+        allow delete: if ownsLearnerTable();
+      }
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn()
         && request.resource.data.reporterId == request.auth.uid

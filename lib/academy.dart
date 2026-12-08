@@ -9,6 +9,7 @@ import 'member_id.dart';
 import 'attendance_place.dart';
 import 'academy_branches.dart';
 import 'academy_staff.dart';
+import 'learner_table.dart';
 
 int feeTotal({
   required int unitAmount,
@@ -130,6 +131,15 @@ class _TeachersTab extends StatelessWidget {
                   OutlinedButton(
                     onPressed: () => _table(context),
                     child: const Text('Teacher table'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => openLearnersTable(
+                      context,
+                      tableId: academyId,
+                      title: 'Learners',
+                    ),
+                    icon: const Icon(Icons.table_chart_outlined),
+                    label: const Text('Learners table'),
                   ),
                 ],
               ),
