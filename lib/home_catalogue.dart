@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -1843,6 +1844,11 @@ class HomeHeaderStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    try {
+      Firebase.app();
+    } catch (_) {
+      return _stats(context, catalogueOrDemo(const []));
+    }
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: firestore.collection('listings').limit(40).snapshots(),
       builder: (context, snapshot) {
@@ -1850,7 +1856,13 @@ class HomeHeaderStats extends StatelessWidget {
             .map((doc) => {...doc.data(), 'id': doc.id})
             .toList();
         final source = catalogueOrDemo(live);
-        return Row(
+        return _stats(context, source);
+      },
+    );
+  }
+
+  Widget _stats(BuildContext context, List<Map<String, dynamic>> source) {
+    return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
@@ -1874,8 +1886,6 @@ class HomeHeaderStats extends StatelessWidget {
             ),
           ],
         );
-      },
-    );
   }
 }
 

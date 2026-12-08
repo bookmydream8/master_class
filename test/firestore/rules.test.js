@@ -791,6 +791,31 @@ test('branch admin manages only their branch and cannot promote a master', async
   await assertSucceeds(setDoc(doc(owner, 'academies/a1/branches/b2/classes/c2'), { name: 'Yoga' }));
 });
 
+test('academy locations are public and people records stay private', async () => {
+  const owner = db('owner');
+  const stranger = db('stranger');
+  await assertSucceeds(setDoc(doc(owner, 'academies/near1'), {
+    ownerId: 'owner',
+    name: 'Raga Academy',
+    city: 'Bangalore',
+    lat: 12.93,
+    lng: 77.62,
+  }));
+  await assertSucceeds(setDoc(doc(owner, 'academies/near1/branches/south'), {
+    name: 'Jayanagar',
+    city: 'Bangalore',
+    lat: 12.93,
+    lng: 77.58,
+    classCount: 4,
+  }));
+  await assertSucceeds(getDoc(doc(stranger, 'academies/near1')));
+  await assertSucceeds(getDocs(collection(stranger, 'academies')));
+  await assertSucceeds(getDoc(doc(stranger, 'academies/near1/branches/south')));
+  await assertFails(getDocs(collection(stranger, 'academies/near1/teachers')));
+  await assertFails(getDocs(collection(stranger, 'academies/near1/branches/south/members')));
+  await assertFails(updateDoc(doc(stranger, 'academies/near1'), { name: 'Taken' }));
+});
+
 test('teacher rows and check-ins stay with the owner and that teacher', async () => {
   const owner = db('owner');
   const teacher = db('teacher');

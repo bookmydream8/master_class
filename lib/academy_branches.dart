@@ -374,6 +374,10 @@ class _BranchClasses extends StatelessWidget {
                   'schedule': classSchedule,
                   'createdAt': FieldValue.serverTimestamp(),
                 });
+                final listed = await classes.get();
+                await classes.parent?.update({
+                  'classCount': listed.docs.length,
+                });
               } catch (error) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
