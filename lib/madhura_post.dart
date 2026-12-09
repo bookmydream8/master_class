@@ -64,10 +64,12 @@ class MasterClassPostForm extends StatefulWidget {
     this.existing,
     this.listingId,
     this.initialFormat,
+    this.initialDemo = false,
   });
   final Map<String, dynamic>? existing;
   final String? listingId;
   final String? initialFormat;
+  final bool initialDemo;
   @override
   State<MasterClassPostForm> createState() => _MasterClassPostFormState();
 }
@@ -118,6 +120,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     final data = widget.existing;
     if (data == null) {
       if (widget.initialFormat != null) format = widget.initialFormat!;
+      isDemo = widget.initialDemo;
       _loadProfileDefaults();
       return;
     }
@@ -470,7 +473,8 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       var imageRef = (widget.existing?['image_ref'] ?? '').toString();
       if (imageRef.isEmpty) imageRef = '';
       if (!acceptsPhoto) {
-        final existingType = (widget.existing?['listing_type'] ?? '').toString();
+        final existingType = (widget.existing?['listing_type'] ?? '')
+            .toString();
         if (existingType != format) {
           imageRef = '';
           clearPhoto = true;
@@ -679,7 +683,11 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      format == 'event' ? 'Post an event' : 'Post a class',
+                      format == 'event'
+                          ? 'Post an event'
+                          : isDemo
+                          ? 'Post a demo class'
+                          : 'Post a class',
                       style: text.headlineSmall,
                     ),
                   ],
@@ -935,65 +943,67 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
           ),
           if (format == 'online' || format == 'physical' || format == 'event')
             _FormCard(
-            format == 'event' ? 'EVENT PHOTO · OPTIONAL' : 'COVER PHOTO · OPTIONAL',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: choosingPhoto || saving ? null : choosePhoto,
-                  icon: choosingPhoto
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.photo_library_outlined),
-                  label: Text(
-                    choosingPhoto
-                        ? 'Preparing photo…'
-                        : selectedPhoto == null
-                        ? 'Add photo'
-                        : 'Change photo',
-                  ),
-                ),
-                if (selectedPhoto != null) ...[
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.file(
-                      File(selectedPhoto!.path),
-                      height: 120,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
+              format == 'event'
+                  ? 'EVENT PHOTO · OPTIONAL'
+                  : 'COVER PHOTO · OPTIONAL',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: choosingPhoto || saving ? null : choosePhoto,
+                    icon: choosingPhoto
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.photo_library_outlined),
+                    label: Text(
+                      choosingPhoto
+                          ? 'Preparing photo…'
+                          : selectedPhoto == null
+                          ? 'Add photo'
+                          : 'Change photo',
                     ),
                   ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Photo ready to publish',
-                    style: TextStyle(fontSize: 12),
-                  ),
+                  if (selectedPhoto != null) ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.file(
+                        File(selectedPhoto!.path),
+                        height: 120,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    const Text(
+                      'Photo ready to publish',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ],
+                  if (selectedPhoto != null ||
+                      (!clearPhoto &&
+                          ((widget.existing?['image_ref'] ?? '')
+                                  .toString()
+                                  .isNotEmpty ||
+                              (widget.existing?['image_base64'] ?? '')
+                                  .toString()
+                                  .isNotEmpty)))
+                    TextButton.icon(
+                      onPressed: saving
+                          ? null
+                          : () => setState(() {
+                              selectedPhoto = null;
+                              clearPhoto = true;
+                            }),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Remove photo'),
+                    ),
                 ],
-                if (selectedPhoto != null ||
-                    (!clearPhoto &&
-                        ((widget.existing?['image_ref'] ?? '')
-                                .toString()
-                                .isNotEmpty ||
-                            (widget.existing?['image_base64'] ?? '')
-                                .toString()
-                                .isNotEmpty)))
-                  TextButton.icon(
-                    onPressed: saving
-                        ? null
-                        : () => setState(() {
-                            selectedPhoto = null;
-                            clearPhoto = true;
-                          }),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Remove photo'),
-                  ),
-              ],
+              ),
             ),
-          ),
           _FormCard(
             'PREVIOUS CLASSES · OPTIONAL',
             TextField(

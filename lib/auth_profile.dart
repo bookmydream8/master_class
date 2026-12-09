@@ -1601,6 +1601,15 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.chat_bubble_outline),
+                title: const Text('Messages'),
+                subtitle: const Text('All learner and Master conversations'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MessagesPage()),
+                ),
+              ),
               const _ProfileLabel('ACCOUNT'),
               Card(
                 child: ListTile(

@@ -15,6 +15,7 @@ import 'catalogue_pages.dart';
 import 'home_directory_tabs.dart';
 import 'home_catalogue.dart';
 import 'home_illustrations.dart';
+import 'home_search_page.dart';
 import 'profile_photo.dart';
 import 'spark_pages.dart';
 import 'language_section.dart';
@@ -305,6 +306,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   String city = 'Bangalore';
   String area = '';
   String savedPhysicalCity = 'Bangalore';
+  String _homeDirectoryTab = 'Academy';
   String savedPhysicalArea = '';
   String savedEventCity = 'Bangalore';
   final selectedFormats = <String>{'online'};
@@ -999,7 +1001,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         2 => SafeArea(bottom: false, child: _buildCommunity(context)),
         _ => _buildProfileTab(context),
       },
-      floatingActionButton: _tab == 0 || _tab == 3
+      floatingActionButton: _tab == 3
           ? null
           : FloatingActionButton(
               onPressed: () => openPost(context),
@@ -1013,67 +1015,71 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   Widget _buildHome(BuildContext context) {
     final catalogue = _homeCatalogue();
     final feed = _homeFeedFrom(catalogue);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-      children: [
-        _homeHeader(context),
-        const SizedBox(height: 2),
-        _homeSearch(context),
-        if (search.text.trim().isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _homeSearchResults(context),
-        ],
-        const SizedBox(height: 16),
-        HomeDirectoryTabs(
-          listings: catalogue,
-          physicalCity: savedPhysicalCity,
-          eventCity: savedEventCity,
-          onOpenListing: (data) => showMasterClassDetails(context, data),
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(
+          fontFamily: theme.textTheme.titleSmall?.fontFamily,
         ),
-        const SizedBox(height: 14),
-        _homeDivider(context),
-        const SizedBox(height: 16),
-        HomeCompetitionsBand(
-          listings: catalogue,
-          city: savedPhysicalCity,
-          onOpen: (data) => showMasterClassDetails(context, data),
-          onViewAll: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => CompetitionsPage(
-                listings: catalogue,
-                initialCity: savedPhysicalCity,
+      ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+        children: [
+          _homeHeader(context),
+          const SizedBox(height: 2),
+          _homeSearch(context, catalogue),
+          const SizedBox(height: 16),
+          HomeDirectoryTabs(
+            listings: catalogue,
+            physicalCity: savedPhysicalCity,
+            eventCity: savedEventCity,
+            initialTab: _homeDirectoryTab,
+            onTabSelected: (tab) => _homeDirectoryTab = tab,
+            onOpenListing: (data) => showMasterClassDetails(context, data),
+          ),
+          const SizedBox(height: 14),
+          _homeDivider(context),
+          const SizedBox(height: 16),
+          HomeCompetitionsBand(
+            listings: catalogue,
+            city: savedPhysicalCity,
+            onOpen: (data) => showMasterClassDetails(context, data),
+            onViewAll: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CompetitionsPage(
+                  listings: catalogue,
+                  initialCity: savedPhysicalCity,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 14),
-        _homeDivider(context),
-        const SizedBox(height: 18),
-        _quickLink(
-          context,
-          art: 'curriculum',
-          title: 'My schedule',
-          subtitle: 'This week, with a calendar file to share',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => MySchedulePage(listings: _homeFeed()),
+          const SizedBox(height: 14),
+          _homeDivider(context),
+          const SizedBox(height: 18),
+          _quickLink(
+            context,
+            art: 'curriculum',
+            title: 'My schedule',
+            subtitle: 'This week, with a calendar file to share',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => MySchedulePage(listings: _homeFeed()),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 18),
-        _homeDivider(context),
-        const SizedBox(height: 18),
-        FollowingRail(
-          listings: feed,
-          onOpen: (data) => showMasterClassDetails(context, data),
-        ),
-        const SizedBox(height: 18),
-        _homeDivider(context),
-        const SizedBox(height: 18),
-        LanguageSection(listings: feed, onOpen: _openLanguage),
-        const SizedBox(height: 18),
-        _homeDivider(context),
-      ],
+          const SizedBox(height: 18),
+          _homeDivider(context),
+          const SizedBox(height: 18),
+          FollowingRail(
+            listings: feed,
+            onOpen: (data) => showMasterClassDetails(context, data),
+          ),
+          const SizedBox(height: 18),
+          LanguageSection(listings: feed, onOpen: _openLanguage),
+          const SizedBox(height: 18),
+          _homeDivider(context),
+        ],
+      ),
     );
   }
 
@@ -1095,6 +1101,17 @@ class _MasterClassBoardState extends State<MasterClassBoard>
                     height: 77,
                     fit: BoxFit.contain,
                   ),
+                ),
+              ),
+              Positioned(
+                right: 40,
+                top: 0,
+                child: IconButton(
+                  tooltip: 'Messages',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const MessagesPage()),
+                  ),
+                  icon: Icon(Icons.chat_bubble_outline, color: colors.ink),
                 ),
               ),
               Positioned(
@@ -1124,68 +1141,43 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     child: CustomPaint(painter: _HomePinkDividerPainter()),
   );
 
-  Widget _homeSearch(BuildContext context) {
+  Widget _homeSearch(
+    BuildContext context,
+    List<Map<String, dynamic>> catalogue,
+  ) {
     final colors = AppPalette.of(context);
     return Material(
       color: colors.card,
       borderRadius: BorderRadius.circular(16),
-      child: TextField(
-        controller: search,
-        onChanged: (_) => setState(() {}),
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: 'Search classes…',
-          border: InputBorder.none,
-          prefixIcon: Icon(Icons.search, color: colors.accent),
-          suffixIcon: search.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: 'Clear search',
-                  onPressed: () => setState(search.clear),
-                  icon: const Icon(Icons.close),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => HomeSearchPage(
+              listings: catalogue,
+              onOpen: (data) => showMasterClassDetails(context, data),
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Row(
+            children: [
+              Icon(Icons.search, color: colors.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Search classes, competitions, events…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: colors.muted),
                 ),
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _homeSearchResults(BuildContext context) {
-    final query = search.text.trim().toLowerCase();
-    final matches = _homeCatalogue()
-        .where((data) {
-          final format = listingFormat(data);
-          if (!{
-            'online',
-            'physical',
-            'competition',
-            'event',
-          }.contains(format)) {
-            return false;
-          }
-          final words =
-              '${data['title'] ?? ''} ${data['description'] ?? ''} ${data['topic'] ?? ''} ${data['category'] ?? ''} ${data['subcategory'] ?? ''} ${data['spoken_languages'] ?? ''} ${formats[format] ?? ''}'
-                  .toLowerCase();
-          return words.contains(query);
-        })
-        .take(8)
-        .toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Search results', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        if (matches.isEmpty)
-          const Text('No matching classes, competitions, or events.')
-        else
-          for (final data in matches)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: CourseCard(
-                data: data,
-                onTap: () => showMasterClassDetails(context, data),
-              ),
-            ),
-      ],
     );
   }
 
@@ -1323,7 +1315,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   void _selectTab(int index) {
-    if (index == 3) {
+    if (index == 2) {
       openMasterListing = showMasterClassDetails;
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => const MastersPage()));
@@ -1333,7 +1325,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
       _openBrowse('online');
       return;
     }
-    setState(() => _tab = index == 4 ? 3 : index);
+    setState(() => _tab = index);
   }
 
   void _openBrowse(String format, {String? focusCategory}) {
@@ -1570,7 +1562,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
 
   Widget _homeFooter(BuildContext context) {
     return NavigationBar(
-      selectedIndex: _tab == 3 ? 4 : _tab,
+      selectedIndex: _tab == 2 ? 0 : _tab,
       onDestinationSelected: _selectTab,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       destinations: const [
@@ -1583,11 +1575,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           icon: Icon(Icons.school_outlined),
           selectedIcon: Icon(Icons.school),
           label: 'Classes',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.groups_outlined),
-          selectedIcon: Icon(Icons.groups),
-          label: 'Community',
         ),
         NavigationDestination(
           icon: Icon(Icons.workspace_premium_outlined),
@@ -1797,12 +1784,12 @@ Future<void> openPost(BuildContext context) async {
                 },
               ),
               ListTile(
-                leading: leading(Icons.how_to_vote_outlined),
-                title: const Text('Demo class vote'),
-                subtitle: const Text('Let learners choose a demo'),
+                leading: leading(Icons.play_circle_outline),
+                title: const Text('Demo Class'),
+                subtitle: const Text('Master propose a demo class'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  openCommunityPost(context, 'demo_poll');
+                  showPostSheet(context, initialDemo: true);
                 },
               ),
             ],

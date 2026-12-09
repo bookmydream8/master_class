@@ -1854,45 +1854,56 @@ class HomeCatalogue extends StatelessWidget {
 }
 
 /// Live learner and master totals, designed for the Home header.
-class HomeHeaderStats extends StatelessWidget {
+class HomeHeaderStats extends StatefulWidget {
   const HomeHeaderStats({super.key, required this.logo});
 
   final Widget logo;
 
   @override
-  Widget build(BuildContext context) {
+  State<HomeHeaderStats> createState() => _HomeHeaderStatsState();
+}
+
+class _HomeHeaderStatsState extends State<HomeHeaderStats> {
+  late final Future<int?> masters = _loadMasterCount();
+
+  Future<int?> _loadMasterCount() async {
     try {
       Firebase.app();
+      final snapshot = await firestore.collection('master_profiles').count().get();
+      return snapshot.count;
     } catch (_) {
-      return _stats(context, catalogueOrDemo(const []));
+      return null;
     }
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: firestore.collection('listings').limit(40).snapshots(),
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<int?>(
+      future: masters,
       builder: (context, snapshot) {
-        final live = (snapshot.data?.docs ?? [])
-            .map((doc) => {...doc.data(), 'id': doc.id})
-            .toList();
-        final source = catalogueOrDemo(live);
-        return _stats(context, source);
+        return _stats(context, snapshot.data);
       },
     );
   }
 
-  Widget _stats(BuildContext context, List<Map<String, dynamic>> source) {
+  Widget _stats(BuildContext context, int? masterTotal) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: _HeaderStat(value: learnerCount(source), label: 'Learners'),
+            child: const _HeaderStat(value: '—', label: 'Learners'),
           ),
         ),
-        logo,
+        widget.logo,
         Expanded(
           child: Align(
             alignment: Alignment.centerRight,
-            child: _HeaderStat(value: masterCount(source), label: 'Masters'),
+            child: _HeaderStat(
+              value: masterTotal?.toString() ?? '—',
+              label: 'Masters',
+            ),
           ),
         ),
       ],
@@ -1903,7 +1914,7 @@ class HomeHeaderStats extends StatelessWidget {
 class _HeaderStat extends StatelessWidget {
   const _HeaderStat({required this.value, required this.label});
 
-  final int value;
+  final String value;
   final String label;
 
   @override
@@ -1913,7 +1924,7 @@ class _HeaderStat extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('$value', style: text.titleMedium?.copyWith(color: colors.ink)),
+        Text(value, style: text.titleMedium?.copyWith(color: colors.ink)),
         const SizedBox(height: 1),
         Text(label, style: text.labelSmall?.copyWith(color: colors.muted)),
       ],

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'firestore_database.dart';
+import 'home_catalogue.dart' show CourseCard;
 import 'madhura_board.dart' as board;
 import 'nearby_home.dart';
 import 'request_board.dart';
@@ -27,9 +28,7 @@ bool inHomeWindow(Map<String, dynamic> item) {
   return days >= 0 && days <= 15;
 }
 
-List<Map<String, dynamic>> onlineTabListings(
-  List<Map<String, dynamic>> items,
-) {
+List<Map<String, dynamic>> onlineTabListings(List<Map<String, dynamic>> items) {
   final rows = items.where((item) {
     if (isDemoListing(item) || isClassRequest(item)) return false;
     return board.listingFormat(item) == 'online' && inHomeWindow(item);
@@ -80,11 +79,11 @@ List<Map<String, dynamic>> eventTabListings(
 }
 
 const homeTabNames = [
+  'Academy',
   'Online',
+  'Physical',
   'Demo',
   'Request',
-  'Physical',
-  'Academy',
   'Events',
 ];
 
@@ -140,7 +139,7 @@ String pickStartingTab({
   return pool[random.nextInt(pool.length)];
 }
 
-/// Home discovery. Tabs are Online, Demo, Request, Physical, Academy, and Events.
+/// Home discovery tabs.
 class HomeDirectoryTabs extends StatefulWidget {
   const HomeDirectoryTabs({
     super.key,
@@ -149,6 +148,7 @@ class HomeDirectoryTabs extends StatefulWidget {
     required this.eventCity,
     required this.onOpenListing,
     this.initialTab,
+    this.onTabSelected,
     this.random,
     this.locate = true,
     this.previewAcademies,
@@ -161,6 +161,7 @@ class HomeDirectoryTabs extends StatefulWidget {
 
   /// When set, tests and screenshots open this tab instead of a random one.
   final String? initialTab;
+  final ValueChanged<String>? onTabSelected;
   final Random? random;
   final bool locate;
   final List<NearbyAcademy>? previewAcademies;
@@ -169,16 +170,18 @@ class HomeDirectoryTabs extends StatefulWidget {
   State<HomeDirectoryTabs> createState() => _HomeDirectoryTabsState();
 }
 
-class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
+class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
+    with AutomaticKeepAliveClientMixin {
   static const _tabs = homeTabNames;
   late int _selected = _startIndex();
-  bool _choseRandomly = false;
-  bool _locked = false;
   bool _expanded = false;
   GeoPointKm? _origin;
   Stream<QuerySnapshot<Map<String, dynamic>>>? _requests;
   late Future<List<NearbyAcademy>> _academies = _loadAcademies();
   final _tabKeys = List.generate(_tabs.length, (_) => GlobalKey());
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -196,30 +199,13 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
     if (requested != null && _tabs.contains(requested)) {
       return _tabs.indexOf(requested);
     }
-    _choseRandomly = true;
-    final academyKnown =
-        widget.previewAcademies != null || !directoryFirebaseReady();
-    final name = pickStartingTab(
-      random: widget.random ?? Random(),
-      listings: widget.listings,
-      physicalCity: widget.physicalCity,
-      eventCity: widget.eventCity,
-      academyHasItems:
-          academyKnown &&
-          (widget.previewAcademies?.isNotEmpty ??
-              sampleNearbyAcademies().isNotEmpty),
-    );
-    return _tabs.indexOf(name);
+    return _tabs.indexOf('Academy');
   }
 
   void _revealTab() {
     final context = _tabKeys[_selected].currentContext;
     if (context == null) return;
-    Scrollable.ensureVisible(
-      context,
-      alignment: 0.8,
-      duration: Duration.zero,
-    );
+    Scrollable.ensureVisible(context, alignment: 0.8, duration: Duration.zero);
   }
 
   @override
@@ -240,38 +226,15 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
           origin: cityCenter(widget.physicalCity),
           city: widget.physicalCity,
         );
-        final seen = <String>{};
-        return ranked.where((place) => seen.add(place.id)).toList();
+        return ranked;
       }
-      final origin = await deviceOrigin(widget.physicalCity);
       final places = await loadNearbyAcademies();
       final ranked = rankAcademies(
         places,
-        origin: origin,
+        origin: _origin ?? cityCenter(widget.physicalCity),
         city: widget.physicalCity,
       );
-      final seen = <String>{};
-      final placesWithLocation = ranked
-          .where((place) => seen.add(place.id))
-          .toList();
-      if (placesWithLocation.isNotEmpty &&
-          _choseRandomly &&
-          !_locked &&
-          !homeTabHasItems(
-            _tabs[_selected],
-            widget.listings,
-            physicalCity: widget.physicalCity,
-            eventCity: widget.eventCity,
-          )) {
-        _selected = _tabs.indexOf('Academy');
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            setState(() {});
-            _revealTab();
-          }
-        });
-      }
-      return placesWithLocation;
+      return ranked;
     } catch (_) {
       return const [];
     }
@@ -293,6 +256,7 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final scheme = Theme.of(context).colorScheme;
     final selected = _tabs[_selected];
     return Column(
@@ -306,21 +270,21 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
                 KeyedSubtree(
                   key: _tabKeys[index],
                   child: _TabButton(
-                  label: _tabs[index],
-                  selected: _selected == index,
-                  color: _tabTint(_tabs[index]),
-                  ink: _tabInk(_tabs[index]),
-                  onTap: () {
-                    _locked = true;
-                    setState(() {
-                      _selected = index;
-                      _expanded = false;
-                    });
-                    WidgetsBinding.instance.addPostFrameCallback(
-                      (_) => _revealTab(),
-                    );
-                  },
-                ),
+                    label: _tabs[index],
+                    selected: _selected == index,
+                    color: _tabTint(_tabs[index]),
+                    ink: _tabInk(_tabs[index]),
+                    onTap: () {
+                      setState(() {
+                        _selected = index;
+                        _expanded = false;
+                      });
+                      widget.onTabSelected?.call(_tabs[index]);
+                      WidgetsBinding.instance.addPostFrameCallback(
+                        (_) => _revealTab(),
+                      );
+                    },
+                  ),
                 ),
             ],
           ),
@@ -329,25 +293,16 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
         Divider(height: 1, color: scheme.outlineVariant),
         const SizedBox(height: 10),
         if (selected == 'Online')
-          _ClassCards(
+          _OnlineCards(
             items: onlineTabListings(widget.listings),
             expanded: _expanded,
-            tint: _tabTint('Online'),
-            emptyTitle: 'No online classes yet',
-            emptyMessage: 'Online sessions will show up here.',
-            icon: Icons.laptop_mac_outlined,
             onOpen: widget.onOpenListing,
             onToggle: () => setState(() => _expanded = !_expanded),
           )
         else if (selected == 'Demo')
-          _ClassCards(
+          _DemoCards(
             items: demoTabListings(widget.listings),
             expanded: _expanded,
-            tint: _tabTint('Demo'),
-            emptyTitle: 'No demo classes yet',
-            emptyMessage: 'Trial and demo sessions will show up here.',
-            icon: Icons.play_circle_outline,
-            badge: 'Demo',
             onOpen: widget.onOpenListing,
             onToggle: () => setState(() => _expanded = !_expanded),
           )
@@ -373,18 +328,14 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
         else if (selected == 'Academy')
           _AcademyTab(
             academies: _academies,
+            listings: widget.listings,
             expanded: _expanded,
             onToggle: () => setState(() => _expanded = !_expanded),
           )
         else
-          _ClassCards(
+          _EventRows(
             items: eventTabListings(widget.listings, widget.eventCity),
             expanded: _expanded,
-            tint: _tabTint('Events'),
-            emptyTitle: 'No events coming up',
-            emptyMessage: 'Events in this city will show up here.',
-            icon: Icons.event_outlined,
-            badge: 'Event',
             onOpen: widget.onOpenListing,
             onToggle: () => setState(() => _expanded = !_expanded),
           ),
@@ -414,12 +365,19 @@ class _TabButton extends StatelessWidget {
       padding: const EdgeInsets.only(right: 4),
       child: Material(
         color: selected ? color : Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected ? ink : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
             child: Text(
               label,
               style: TextStyle(
@@ -434,47 +392,181 @@ class _TabButton extends StatelessWidget {
   }
 }
 
-class _ClassCards extends StatelessWidget {
-  const _ClassCards({
+class _OnlineCards extends StatelessWidget {
+  const _OnlineCards({
     required this.items,
     required this.expanded,
-    required this.tint,
-    required this.emptyTitle,
-    required this.emptyMessage,
-    required this.icon,
     required this.onOpen,
     required this.onToggle,
-    this.badge,
   });
 
   final List<Map<String, dynamic>> items;
   final bool expanded;
-  final Color tint;
-  final String emptyTitle;
-  final String emptyMessage;
-  final IconData icon;
   final ValueChanged<Map<String, dynamic>> onOpen;
   final VoidCallback onToggle;
-  final String? badge;
 
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      return DirectoryEmpty(
-        title: emptyTitle,
-        message: emptyMessage,
-        tint: tint,
-        icon: icon,
+      return const DirectoryEmpty(
+        title: 'No online classes yet',
+        message: 'Online sessions will show up here.',
+        tint: Color(0xFFE9F1FF),
+        icon: Icons.laptop_mac_outlined,
+      );
+    }
+    final visible = expanded ? items : items.take(2);
+    return Column(
+      children: [
+        for (final item in visible)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: CourseCard(data: item, onTap: () => onOpen(item)),
+          ),
+        if (items.length > 2)
+          TextButton(
+            onPressed: onToggle,
+            child: Text(expanded ? 'Fewer' : 'More'),
+          ),
+      ],
+    );
+  }
+}
+
+class _DemoCards extends StatelessWidget {
+  const _DemoCards({
+    required this.items,
+    required this.expanded,
+    required this.onOpen,
+    required this.onToggle,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final bool expanded;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const DirectoryEmpty(
+        title: 'No demo classes yet',
+        message: 'Trial and demo sessions will show up here.',
+        tint: Color(0xFFE4D6FB),
+        icon: Icons.play_circle_outline,
+      );
+    }
+    final visible = expanded ? items : items.take(3);
+    final text = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        for (final item in visible)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: const Color(0xFFF1EBFC),
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => onOpen(item),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDED0F7),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Color(0xFF4526AA),
+                          size: 32,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              (item['title'] ?? 'Demo class').toString(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${board.listingFormat(item) == 'online' ? 'Online' : 'Physical'} demo · ${listingWhenLabel(item)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (items.length > 3)
+          TextButton(
+            onPressed: onToggle,
+            child: Text(expanded ? 'Fewer' : 'More'),
+          ),
+      ],
+    );
+  }
+}
+
+class _EventRows extends StatelessWidget {
+  const _EventRows({
+    required this.items,
+    required this.expanded,
+    required this.onOpen,
+    required this.onToggle,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final bool expanded;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const DirectoryEmpty(
+        title: 'No events coming up',
+        message: 'Events in this city will show up here.',
+        tint: Color(0xFFFFE8ED),
+        icon: Icons.event_outlined,
       );
     }
     final visible = expanded ? items : items.take(3);
     return Column(
       children: [
         for (final item in visible)
-          _PastelClassCard(
-            data: item,
-            tint: tint,
-            badge: badge,
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CardThumb(data: item, width: 72, height: 54),
+            title: Text(
+              (item['title'] ?? 'Event').toString(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              listingWhenLabel(item),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right),
             onTap: () => onOpen(item),
           ),
         if (items.length > 3)
@@ -513,44 +605,44 @@ class _PastelClassCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-              child: Row(
-                children: [
-                  CardThumb(data: data),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (badge != null)
-                          Text(
-                            badge!,
-                            style: text.labelSmall?.copyWith(
-                              color: AppPalette.of(context).onAccentSoft,
-                            ),
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              children: [
+                CardThumb(data: data),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (badge != null)
                         Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleSmall,
-                        ),
-                        Text(
-                          '$master · ${listingWhenLabel(data)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall?.copyWith(
-                            color: AppPalette.of(context).muted,
+                          badge!,
+                          style: text.labelSmall?.copyWith(
+                            color: AppPalette.of(context).onAccentSoft,
                           ),
                         ),
-                      ],
-                    ),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleSmall,
+                      ),
+                      Text(
+                        '$master · ${listingWhenLabel(data)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          color: AppPalette.of(context).muted,
+                        ),
+                      ),
+                    ],
                   ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
+                ),
+                const Icon(Icons.chevron_right),
+              ],
             ),
+          ),
         ),
       ),
     );
@@ -586,7 +678,8 @@ class _RequestTab extends StatelessWidget {
         onToggle: onToggle,
       );
     }
-    final stream = requests ??
+    final stream =
+        requests ??
         firestore
             .collection('listings')
             .where('listing_kind', isEqualTo: 'class_request')
@@ -606,8 +699,9 @@ class _RequestTab extends StatelessWidget {
           );
         }
         final remote = <Map<String, dynamic>>[
-          for (final doc in snapshot.data?.docs ??
-              const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+          for (final doc
+              in snapshot.data?.docs ??
+                  const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
             {...doc.data(), 'id': doc.id},
         ];
         return _RequestList(
@@ -633,17 +727,43 @@ class _RequestList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final intro = Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Classes requested by learners',
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Other learners can show interest, and Masters can start a requested class.',
+            style: text.bodySmall?.copyWith(
+              color: AppPalette.of(context).muted,
+            ),
+          ),
+        ],
+      ),
+    );
     if (items.isEmpty) {
-      return const DirectoryEmpty(
-        title: 'No class requests yet',
-        message: 'When learners ask for a class, it will show up here.',
-        tint: Color(0xFFFFF1D5),
-        icon: Icons.campaign_outlined,
+      return Column(
+        children: [
+          intro,
+          const DirectoryEmpty(
+            title: 'No class requests yet',
+            message: 'Learner requests will show up here.',
+            tint: Color(0xFFFFF1D5),
+            icon: Icons.campaign_outlined,
+          ),
+        ],
       );
     }
     final visible = expanded ? items : items.take(3);
     return Column(
       children: [
+        intro,
         for (final item in visible) RequestCard(data: item),
         if (items.length > 3)
           TextButton(
@@ -705,11 +825,13 @@ class _PhysicalTab extends StatelessWidget {
 class _AcademyTab extends StatelessWidget {
   const _AcademyTab({
     required this.academies,
+    required this.listings,
     required this.expanded,
     required this.onToggle,
   });
 
   final Future<List<NearbyAcademy>> academies;
+  final List<Map<String, dynamic>> listings;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -738,10 +860,10 @@ class _AcademyTab extends StatelessWidget {
             icon: Icons.account_balance_outlined,
           );
         }
-        final visible = expanded ? places : places.take(3).toList();
+        final visible = expanded ? places : places.take(4).toList();
         return Column(
           children: [
-            for (final place in visible)
+            for (final place in visible) ...[
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: CardThumb(
@@ -762,19 +884,35 @@ class _AcademyTab extends StatelessWidget {
                   [
                     if (place.branchName.isNotEmpty) place.branchName,
                     if (place.city.isNotEmpty) place.city,
+                    '${place.classCount} ${place.classCount == 1 ? 'class' : 'classes'}',
                     if (place.km != null) formatDistance(place.km!),
                   ].join(' · '),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => NearbyAcademyPreview(place: place),
+                    builder: (_) =>
+                        NearbyAcademyPreview(place: place, listings: listings),
                   ),
                 ),
               ),
-            if (places.length > 3)
+              for (final post in academyBranchPosts(listings, place).take(2))
+                Padding(
+                  padding: const EdgeInsets.only(left: 82, bottom: 5),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Class: ${post['title'] ?? 'Untitled'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+            ],
+            if (places.length > 4)
               TextButton(
                 onPressed: onToggle,
                 child: Text(expanded ? 'Fewer' : 'More'),
@@ -820,7 +958,9 @@ class DirectoryEmpty extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: text.bodySmall?.copyWith(color: AppPalette.of(context).muted),
+            style: text.bodySmall?.copyWith(
+              color: AppPalette.of(context).muted,
+            ),
           ),
         ],
       ),
@@ -910,8 +1050,8 @@ class CircleLabelButton extends StatelessWidget {
           onTap: onPressed,
           customBorder: const CircleBorder(),
           child: Container(
-            width: 84,
-            height: 84,
+            width: 59,
+            height: 59,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: color,
@@ -933,10 +1073,8 @@ class CircleLabelButton extends StatelessWidget {
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
             ),
           ),
         ),

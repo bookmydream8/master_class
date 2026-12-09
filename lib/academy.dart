@@ -9,6 +9,7 @@ import 'member_id.dart';
 import 'attendance_place.dart';
 import 'academy_branches.dart';
 import 'academy_staff.dart';
+import 'academy_broadcast.dart';
 import 'learner_table.dart';
 
 int feeTotal({
@@ -48,9 +49,30 @@ class AcademyPage extends StatelessWidget {
         final data = snapshot.data?.data();
         final name = (data?['name'] ?? 'Academy').toString();
         final user = FirebaseAuth.instance.currentUser;
-        final owner = user != null && data?['ownerId'] == user.uid;
-        if (owner && !teacherOnly) {
-          return AcademyDashboard(academyId: academyId, name: name);
+        final founderId = (data?['ownerId'] ?? '').toString();
+        if (!teacherOnly && user != null) {
+          if (founderId == user.uid) {
+            return AcademyDashboard(
+              academyId: academyId,
+              name: name,
+              founderId: founderId,
+            );
+          }
+          return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: firestore
+                .collection('academies')
+                .doc(academyId)
+                .collection('owners')
+                .doc(user.uid)
+                .snapshots(),
+            builder: (context, ownership) => ownership.data?.exists == true
+                ? AcademyDashboard(
+                    academyId: academyId,
+                    name: name,
+                    founderId: founderId,
+                  )
+                : TeacherAcademyView(academyId: academyId, name: name),
+          );
         }
         return TeacherAcademyView(academyId: academyId, name: name);
       },
@@ -63,10 +85,12 @@ class AcademyDashboard extends StatelessWidget {
     super.key,
     required this.academyId,
     required this.name,
+    required this.founderId,
   });
 
   final String academyId;
   final String name;
+  final String founderId;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +100,32 @@ class AcademyDashboard extends StatelessWidget {
         appBar: AppBar(
           title: Text(name),
           actions: [
+            IconButton(
+              tooltip: 'Broadcast message',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => AcademyBroadcastPage(
+                    academyId: academyId,
+                    academyName: name,
+                    owner: true,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.campaign_outlined),
+            ),
+            IconButton(
+              tooltip: 'Academy owners',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => AcademyOwnersPage(
+                    academyId: academyId,
+                    academyName: name,
+                    founderId: founderId,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+            ),
             IconButton(
               tooltip: 'Academy photo',
               onPressed: () => editAcademyPhoto(context, academyId),
@@ -1121,6 +1171,7 @@ class _AcademyInvitesSectionState extends State<AcademyInvitesSection> {
                 .snapshots(),
           ),
         BranchInvitesSection(email: email, mcId: mcId),
+        AcademyOwnerInvitesSection(email: email),
       ],
     );
   }

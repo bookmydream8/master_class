@@ -402,6 +402,12 @@ class FollowingRail extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 2,
+              width: double.infinity,
+              child: ColoredBox(color: AppPalette.of(context).accent),
+            ),
           ],
         );
       },

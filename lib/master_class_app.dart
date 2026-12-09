@@ -602,13 +602,17 @@ void showDetails(
 Future<bool?> showPostSheet(
   BuildContext context, {
   String initialFormat = 'physical',
+  bool initialDemo = false,
 }) => showModalBottomSheet<bool>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
   builder: (context) => FractionallySizedBox(
     heightFactor: .92,
-    child: MasterClassPostForm(initialFormat: initialFormat),
+    child: MasterClassPostForm(
+      initialFormat: initialFormat,
+      initialDemo: initialDemo,
+    ),
   ),
 );
 

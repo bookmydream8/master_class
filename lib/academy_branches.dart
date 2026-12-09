@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'academy_staff.dart';
+import 'academy_broadcast.dart';
 import 'firestore_database.dart';
 import 'image_store.dart';
 import 'photo_field.dart';
@@ -115,9 +116,9 @@ Future<void> editAcademyPhoto(BuildContext context, String academyId) async {
       await doc.update({'image_ref': imageId});
     }
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Academy photo updated.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Academy photo updated.')));
     }
   } catch (error) {
     if (context.mounted) {
@@ -251,6 +252,26 @@ class AcademyBranchPage extends StatelessWidget {
                       (branch.data?.data()?['name'] ?? 'Branch').toString(),
                     ),
                     actions: [
+                      if (admin)
+                        IconButton(
+                          tooltip: 'Broadcast to learners',
+                          icon: const Icon(Icons.campaign_outlined),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AcademyBroadcastPage(
+                                academyId: academyId,
+                                academyName:
+                                    (branch.data?.data()?['academyName'] ??
+                                            'Academy')
+                                        .toString(),
+                                branchId: branchId,
+                                branchName:
+                                    (branch.data?.data()?['name'] ?? 'Branch')
+                                        .toString(),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (admin)
                         IconButton(
                           tooltip: 'Edit branch',

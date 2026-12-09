@@ -273,3 +273,96 @@ exports.announce = onDocumentCreated('listings/{listingId}/announcements/{announ
     );
   }
 });
+
+// Resolve academy/branch recipients on the server so clients never read a
+// private learner roster to broadcast. The note ID makes retries idempotent.
+exports.academyBroadcast = onDocumentCreated({
+  document: 'academies/{academyId}/broadcasts/{broadcastId}',
+  timeoutSeconds: 540,
+  memory: '512MiB',
+}, async (event) => {
+  const data = event.data?.data();
+  if (!data) return;
+  const db = getFirestore();
+  const { academyId, broadcastId } = event.params;
+  const root = db.collection('academies').doc(academyId);
+  const academy = await root.get();
+  if (!academy.exists) return;
+  const authorId = String(data.authorId || '');
+  const branchId = String(data.branchId || '');
+  const classId = String(data.classId || '');
+  const audience = String(data.audience || '');
+  const owner = academy.get('ownerId') === authorId ||
+    (await root.collection('owners').doc(authorId).get()).exists;
+  const branch = branchId ? root.collection('branches').doc(branchId) : null;
+  const branchData = branch ? await branch.get() : null;
+  const admin = branchData?.exists &&
+    (await branch.collection('members').doc(authorId).get()).data()?.role === 'admin';
+  const authorized = owner || (admin && audience === 'learners');
+  if (!authorized || (classId && audience !== 'learners') ||
+      !['teachers', 'learners', 'both'].includes(audience) ||
+      (branch && !branchData.exists) || (classId && !branch)) {
+    await event.data.ref.update({ status: 'rejected', recipientCount: 0 });
+    return;
+  }
+  if (classId && !(await branch.collection('classes').doc(classId).get()).exists) {
+    await event.data.ref.update({ status: 'rejected', recipientCount: 0 });
+    return;
+  }
+  const branches = branch ? [branch] :
+    (await root.collection('branches').get()).docs.map((doc) => doc.ref);
+  const recipients = new Set();
+  const mcCache = new Map();
+  async function learnerUid(row, fallbackId) {
+    const direct = String(row.userId || row.uid || '');
+    if (direct) return direct;
+    const mcId = String(row.mcId || fallbackId || '');
+    if (!mcId.startsWith('MC')) return '';
+    if (!mcCache.has(mcId)) {
+      const profile = await db.collection('profiles').where('mcId', '==', mcId).limit(1).get();
+      mcCache.set(mcId, profile.docs[0]?.id || '');
+    }
+    return mcCache.get(mcId);
+  }
+  if (audience === 'teachers' || audience === 'both') {
+    for (const branchRef of branches) {
+      const members = await branchRef.collection('members').where('role', '==', 'master').get();
+      for (const member of members.docs) recipients.add(member.id);
+    }
+    if (!branch) {
+      const teachers = await root.collection('teachers').get();
+      for (const teacher of teachers.docs) recipients.add(teacher.id);
+    }
+  }
+  if (audience === 'learners' || audience === 'both') {
+    for (const branchRef of branches) {
+      const classes = classId ? [branchRef.collection('classes').doc(classId)] :
+        (await branchRef.collection('classes').get()).docs.map((doc) => doc.ref);
+      for (const classRef of classes) {
+        const learners = await classRef.collection('learners').get();
+        for (const learner of learners.docs) {
+          const uid = await learnerUid(learner.data(), learner.id);
+          if (uid) recipients.add(uid);
+        }
+      }
+    }
+    if (!branch) {
+      const students = await root.collection('students').get();
+      for (const student of students.docs) {
+        const uid = await learnerUid(student.data(), student.id);
+        if (uid) recipients.add(uid);
+      }
+    }
+  }
+  recipients.delete(authorId);
+  const ids = [...recipients].filter((id) => !id.startsWith('demo_'));
+  const title = String(data.title || academy.get('name') || 'Academy update');
+  const body = String(data.body || '');
+  const noteId = `academy_${academyId}_${broadcastId}`;
+  for (let index = 0; index < ids.length; index += 20) {
+    await Promise.all(ids.slice(index, index + 20).map((uid) =>
+      notifyUser(uid, title, body, 'announcement', noteId, false)));
+  }
+  await event.data.ref.update({ status: 'sent', recipientCount: ids.length,
+    sentAt: Timestamp.now() });
+});

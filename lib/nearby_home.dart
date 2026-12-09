@@ -21,6 +21,7 @@ class GeoPointKm {
 class NearbyAcademy {
   const NearbyAcademy({
     required this.id,
+    this.branchId = '',
     required this.name,
     required this.branchName,
     required this.city,
@@ -33,6 +34,7 @@ class NearbyAcademy {
   });
 
   final String id;
+  final String branchId;
   final String name;
   final String branchName;
   final String city;
@@ -45,6 +47,7 @@ class NearbyAcademy {
 
   NearbyAcademy copyWith({double? km}) => NearbyAcademy(
     id: id,
+    branchId: branchId,
     name: name,
     branchName: branchName,
     city: city,
@@ -56,6 +59,16 @@ class NearbyAcademy {
     imageUrl: imageUrl,
   );
 }
+
+List<Map<String, dynamic>> academyBranchPosts(
+  Iterable<Map<String, dynamic>> listings,
+  NearbyAcademy place,
+) => listings.where((item) {
+  if ((item['academyId'] ?? '').toString() != place.id) return false;
+  final branchId = (item['branchId'] ?? '').toString();
+  if (place.branchId.isNotEmpty) return branchId == place.branchId;
+  return branchId.isEmpty;
+}).toList();
 
 class NearbySession {
   const NearbySession({required this.data, required this.when, this.km});
@@ -114,7 +127,7 @@ List<NearbyAcademy> rankAcademies(
   final ranked = [
     for (final place in places)
       place.copyWith(
-        km: origin == null
+        km: origin == null || (place.lat == 0 && place.lng == 0)
             ? place.km
             : haversineKm(origin.lat, origin.lng, place.lat, place.lng),
       ),
@@ -264,17 +277,20 @@ Future<GeoPointKm?> deviceOrigin(String city) async {
 Future<List<NearbyAcademy>> loadNearbyAcademies() async {
   try {
     final academies = await firestore.collection('academies').limit(40).get();
+    final branchSnapshots = await Future.wait(
+      academies.docs.map(
+        (academy) => academy.reference.collection('branches').limit(12).get(),
+      ),
+    );
     final places = <NearbyAcademy>[];
-    for (final academy in academies.docs) {
+    for (var index = 0; index < academies.docs.length; index++) {
+      final academy = academies.docs[index];
       final data = academy.data();
-      final branches = await academy.reference
-          .collection('branches')
-          .limit(12)
-          .get();
+      final branches = branchSnapshots[index];
       if (branches.docs.isEmpty) {
-        final lat = (data['lat'] as num?)?.toDouble();
-        final lng = (data['lng'] as num?)?.toDouble();
-        if (lat == null || lng == null) continue;
+        final center = cityCenter((data['city'] ?? '').toString());
+        final lat = (data['lat'] as num?)?.toDouble() ?? center?.lat;
+        final lng = (data['lng'] as num?)?.toDouble() ?? center?.lng;
         places.add(
           NearbyAcademy(
             id: academy.id,
@@ -282,8 +298,8 @@ Future<List<NearbyAcademy>> loadNearbyAcademies() async {
             branchName: (data['city'] ?? '').toString(),
             city: (data['city'] ?? '').toString(),
             classCount: (data['classCount'] as num?)?.toInt() ?? 0,
-            lat: lat,
-            lng: lng,
+            lat: lat ?? 0,
+            lng: lng ?? 0,
             imageUrl: listingPhoto(data),
           ),
         );
@@ -291,18 +307,27 @@ Future<List<NearbyAcademy>> loadNearbyAcademies() async {
       }
       for (final branch in branches.docs) {
         final branchData = branch.data();
-        final lat = (branchData['lat'] as num?)?.toDouble();
-        final lng = (branchData['lng'] as num?)?.toDouble();
-        if (lat == null || lng == null) continue;
+        final center = cityCenter(
+          (branchData['city'] ?? data['city'] ?? '').toString(),
+        );
+        final lat =
+            (branchData['lat'] as num?)?.toDouble() ??
+            (data['lat'] as num?)?.toDouble() ??
+            center?.lat;
+        final lng =
+            (branchData['lng'] as num?)?.toDouble() ??
+            (data['lng'] as num?)?.toDouble() ??
+            center?.lng;
         places.add(
           NearbyAcademy(
             id: academy.id,
+            branchId: branch.id,
             name: (data['name'] ?? 'Academy').toString(),
             branchName: (branchData['name'] ?? 'Branch').toString(),
             city: (branchData['city'] ?? data['city'] ?? '').toString(),
             classCount: (branchData['classCount'] as num?)?.toInt() ?? 0,
-            lat: lat,
-            lng: lng,
+            lat: lat ?? 0,
+            lng: lng ?? 0,
             imageUrl: listingPhoto(branchData).isNotEmpty
                 ? listingPhoto(branchData)
                 : listingPhoto(data),
@@ -583,10 +608,7 @@ class PhysicalTicketList extends StatelessWidget {
     return Column(
       children: [
         for (final session in visible)
-          _SessionTicket(
-            session: session,
-            onTap: () => onOpen(session.data),
-          ),
+          _SessionTicket(session: session, onTap: () => onOpen(session.data)),
       ],
     );
   }
@@ -606,9 +628,14 @@ Widget academyPosterPhoto(NearbyAcademy place, {required double height}) {
 }
 
 class NearbyAcademyPreview extends StatelessWidget {
-  const NearbyAcademyPreview({super.key, required this.place});
+  const NearbyAcademyPreview({
+    super.key,
+    required this.place,
+    this.listings = const [],
+  });
 
   final NearbyAcademy place;
+  final List<Map<String, dynamic>> listings;
 
   @override
   Widget build(BuildContext context) {
@@ -626,6 +653,18 @@ class NearbyAcademyPreview extends StatelessWidget {
         Text(
           '${place.classCount} ${place.classCount == 1 ? 'class' : 'classes'}',
         ),
+        const SizedBox(height: 14),
+        Text(
+          'Classes posted for this branch',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        for (final post in academyBranchPosts(listings, place))
+          ListTile(
+            title: Text((post['title'] ?? 'Class').toString()),
+            subtitle: Text((post['start_date'] ?? '').toString()),
+          ),
+        if (academyBranchPosts(listings, place).isEmpty)
+          const Text('No public class posts linked to this branch yet.'),
       ],
     );
   }
@@ -1062,53 +1101,58 @@ class _SessionTicket extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                          Text(
-                            (data['title'] ?? 'Class').toString(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 11,
-                                backgroundColor: style.tint,
-                                child: Text(
-                                  initial,
-                                  style: text.labelSmall?.copyWith(
-                                    color: style.ink,
+                                Text(
+                                  (data['title'] ?? 'Class').toString(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.titleSmall,
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 11,
+                                      backgroundColor: style.tint,
+                                      child: Text(
+                                        initial,
+                                        style: text.labelSmall?.copyWith(
+                                          color: style.ink,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        master,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: text.bodySmall,
+                                      ),
+                                    ),
+                                    _PriceTag(
+                                      price: price,
+                                      free: price == 'Free',
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  [
+                                        (data['start_time'] ?? '').toString(),
+                                        venue,
+                                        if (session.km != null)
+                                          formatDistance(session.km!),
+                                      ]
+                                      .where((part) => part.isNotEmpty)
+                                      .join(' · '),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.bodySmall?.copyWith(
+                                    color: colors.muted,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  master,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: text.bodySmall,
-                                ),
-                              ),
-                              _PriceTag(price: price, free: price == 'Free'),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            [
-                              (data['start_time'] ?? '').toString(),
-                              venue,
-                              if (session.km != null)
-                                formatDistance(session.km!),
-                            ].where((part) => part.isNotEmpty).join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall?.copyWith(
-                              color: colors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          _SoftChip(_startsIn(session.when)),
+                                const SizedBox(height: 6),
+                                _SoftChip(_startsIn(session.when)),
                               ],
                             ),
                           ),

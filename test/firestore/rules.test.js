@@ -8,6 +8,8 @@ const {
 } = require('@firebase/rules-unit-testing');
 const {
   collection,
+  query,
+  where,
   deleteDoc,
   doc,
   getDoc,
@@ -54,6 +56,73 @@ async function seed(writer) {
 }
 
 const now = () => Timestamp.now();
+
+test('direct chat inbox is visible only to its members', async () => {
+  const learner = db('learner');
+  const master = db('master');
+  const stranger = db('stranger');
+  const chat = doc(learner, 'direct_chats/learner__master');
+  await assertSucceeds(setDoc(chat, {
+    members: ['learner', 'master'],
+    updatedAt: serverTimestamp(),
+    lastText: 'Hello',
+  }));
+  await assertSucceeds(getDocs(query(
+    collection(master, 'direct_chats'),
+    where('members', 'array-contains', 'master'),
+  )));
+  await assertFails(getDocs(query(
+    collection(stranger, 'direct_chats'),
+    where('members', 'array-contains', 'master'),
+  )));
+  await assertFails(getDocs(collection(master, 'direct_chats')));
+  await assertSucceeds(updateDoc(doc(master, 'direct_chats/learner__master'), {
+    updatedAt: serverTimestamp(),
+    lastText: 'Hi there',
+  }));
+  await assertSucceeds(setDoc(doc(master, 'direct_chats/learner__master/messages/m1'), {
+    authorId: 'master', text: 'Hi there', createdAt: serverTimestamp(),
+  }));
+});
+
+test('academy co-owners and branch admins have separate broadcast scopes', async () => {
+  await seed(async (adminDb) => {
+    await setDoc(doc(adminDb, 'academies/a1'), { ownerId: 'owner', name: 'Raga House' });
+    await setDoc(doc(adminDb, 'academies/a1/branches/b1'), { name: 'North' });
+    await setDoc(doc(adminDb, 'academies/a1/branches/b1/members/admin1'), {
+      userId: 'admin1', role: 'admin', name: 'Admin',
+    });
+  });
+  const payload = (authorId, audience, branchId = '', classId = '') => ({
+    authorId, audience, branchId, classId,
+    title: 'Class update', body: 'Please check the new schedule.',
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/a1/broadcasts/owner1'),
+    payload('owner', 'both')));
+  await assertSucceeds(setDoc(doc(db('admin1'), 'academies/a1/broadcasts/branch1'),
+    payload('admin1', 'learners', 'b1')));
+  await assertFails(setDoc(doc(db('admin1'), 'academies/a1/broadcasts/bad1'),
+    payload('admin1', 'teachers', 'b1')));
+  await assertFails(setDoc(doc(db('admin1'), 'academies/a1/broadcasts/bad2'),
+    payload('admin1', 'learners')));
+  await assertFails(setDoc(doc(db('stranger'), 'academies/a1/broadcasts/bad3'),
+    payload('stranger', 'learners', 'b1')));
+
+  const address = 'coowner@example.com';
+  const coowner = testEnv.authenticatedContext('coowner', { email: address }).firestore();
+  const invitePath = `academyOwnerInvitesByEmail/${address}/items/a1`;
+  await assertSucceeds(setDoc(doc(db('owner'), invitePath), {
+    academyId: 'a1', academyName: 'Raga House', email: address,
+    status: 'invited', invitedBy: 'owner', createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(coowner, invitePath), { status: 'accepted' }));
+  await assertSucceeds(setDoc(doc(coowner, 'academies/a1/owners/coowner'), {
+    userId: 'coowner', email: address, joinedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(coowner, 'academies/a1/broadcasts/coowner1'),
+    payload('coowner', 'teachers', 'b1')));
+});
 
 test('listings are public to read and only the owner can change them', async () => {
   await assertSucceeds(setDoc(doc(db('master'), 'listings/class1'), {

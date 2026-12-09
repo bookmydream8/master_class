@@ -76,9 +76,9 @@ PublicMaster publicMasterFromMap(String id, Map<String, dynamic> data) {
     area: (data['area'] ?? '').toString(),
     nearbyAreas: data['nearbyAreas'] is List
         ? (data['nearbyAreas'] as List)
-            .map((item) => item.toString())
-            .where((item) => item.isNotEmpty)
-            .toList()
+              .map((item) => item.toString())
+              .where((item) => item.isNotEmpty)
+              .toList()
         : const [],
     pictureUrl: (data['pictureUrl'] ?? '').toString(),
     experience: (data['experience'] ?? '').toString(),
@@ -309,7 +309,9 @@ Future<void> publishMasterProfile() async {
   if (user == null) return;
   final profile =
       (await firestore.collection('profiles').doc(user.uid).get()).data() ?? {};
-  if ((profile['role'] ?? '') != 'Master' && (profile['role'] ?? '') != 'Both') return;
+  if ((profile['role'] ?? '') != 'Master' && (profile['role'] ?? '') != 'Both') {
+    return;
+  }
   final interests = profile['topicInterests'];
   final skills = interests is List
       ? interests.map((item) => item.toString()).take(12).toList()
@@ -338,9 +340,9 @@ Future<void> publishMasterProfile() async {
     'area': (profile['preferredPhysicalArea'] ?? '').toString(),
     'nearbyAreas': profile['nearbyAreas'] is List
         ? (profile['nearbyAreas'] as List)
-            .map((item) => item.toString())
-            .where((item) => item.isNotEmpty)
-            .toList()
+              .map((item) => item.toString())
+              .where((item) => item.isNotEmpty)
+              .toList()
         : const [],
     'categoryId': categoryId,
     'skills': skills,
@@ -648,45 +650,14 @@ class MasterMessageButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    User? user;
-    try {
-      user = FirebaseAuth.instance.currentUser;
-    } catch (_) {
-      user = null;
-    }
-    final chatId = user == null ? '' : directChatId(user.uid, master.id);
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: chatId.isEmpty
-          ? null
-          : firestore.collection('direct_chats').doc(chatId).snapshots(),
-      builder: (context, chat) {
-        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: chatId.isEmpty || user == null
-              ? null
-              : firestore
-                    .collection('direct_chats')
-                    .doc(chatId)
-                    .collection('reads')
-                    .doc(user.uid)
-                    .snapshots(),
-          builder: (context, read) {
-            final updated = chat.data?.data()?['updatedAt'];
-            final seen = read.data?.data()?['at'];
-            final unread =
-                updated is Timestamp &&
-                (seen is! Timestamp || updated.compareTo(seen) > 0);
-            return TextButton.icon(
-              onPressed: () => openMasterMessage(context, master),
-              icon: Badge(
-                isLabelVisible: unread,
-                smallSize: 8,
-                child: const Icon(Icons.chat_bubble_outline),
-              ),
-              label: const Text('Message'),
-            );
-          },
-        );
-      },
+    return TextButton.icon(
+      onPressed: master.id.startsWith('demo_')
+          ? () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Sample Masters cannot receive messages.')),
+              )
+          : () => openMasterMessage(context, master),
+      icon: const Icon(Icons.chat_bubble_outline),
+      label: const Text('Message'),
     );
   }
 }
@@ -703,9 +674,18 @@ Future<void> openMasterMessage(
 }
 
 class DirectChatPage extends StatefulWidget {
-  const DirectChatPage({super.key, required this.master});
+  DirectChatPage({super.key, required PublicMaster master})
+    : peerId = master.id,
+      peerName = master.name;
 
-  final PublicMaster master;
+  const DirectChatPage.forPeer({
+    super.key,
+    required this.peerId,
+    required this.peerName,
+  });
+
+  final String peerId;
+  final String peerName;
 
   @override
   State<DirectChatPage> createState() => _DirectChatPageState();
@@ -713,6 +693,8 @@ class DirectChatPage extends StatefulWidget {
 
 class _DirectChatPageState extends State<DirectChatPage> {
   final text = TextEditingController();
+  bool sending = false;
+  String? error;
 
   @override
   void dispose() {
@@ -722,7 +704,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
 
   String get chatId {
     final user = FirebaseAuth.instance.currentUser;
-    return directChatId(user?.uid ?? '', widget.master.id);
+    return directChatId(user?.uid ?? '', widget.peerId);
   }
 
   DocumentReference<Map<String, dynamic>> get chat =>
@@ -731,28 +713,48 @@ class _DirectChatPageState extends State<DirectChatPage> {
   Future<void> send() async {
     final user = FirebaseAuth.instance.currentUser;
     final body = text.text.trim();
-    if (user == null || body.isEmpty) return;
-    await chat.set({
-      'members': [user.uid, widget.master.id],
-      'updatedAt': FieldValue.serverTimestamp(),
-      'lastText': body,
-    }, SetOptions(merge: true));
-    await chat.collection('messages').add({
-      'authorId': user.uid,
-      'text': body,
-      'createdAt': FieldValue.serverTimestamp(),
+    if (user == null || body.isEmpty || sending) return;
+    setState(() {
+      sending = true;
+      error = null;
     });
-    await chat.collection('reads').doc(user.uid).set({
-      'at': FieldValue.serverTimestamp(),
-    });
-    text.clear();
+    try {
+      final preview = {
+        'updatedAt': FieldValue.serverTimestamp(),
+        'lastText': body,
+      };
+      try {
+        await chat.update(preview);
+      } on FirebaseException catch (failure) {
+        if (failure.code != 'not-found' && failure.code != 'permission-denied') {
+          rethrow;
+        }
+        final members = [user.uid, widget.peerId]..sort();
+        await chat.set({...preview, 'members': members});
+      }
+      await chat.collection('messages').add({
+        'authorId': user.uid,
+        'text': body,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await chat.collection('reads').doc(user.uid).set({
+        'at': FieldValue.serverTimestamp(),
+      });
+      if (mounted) text.clear();
+    } on FirebaseException catch (failure) {
+      if (mounted) setState(() => error = failure.message ?? failure.code);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Could not send. Try again.');
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.master.name)),
+      appBar: AppBar(title: Text(widget.peerName)),
       body: Column(
         children: [
           Expanded(
@@ -763,6 +765,13 @@ class _DirectChatPageState extends State<DirectChatPage> {
                   .limit(30)
                   .snapshots(),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const Center(
+                    child: Text(
+                      'Messages will appear after the first message is sent.',
+                    ),
+                  );
+                }
                 final docs = snapshot.data?.docs ?? [];
                 if (docs.isEmpty) {
                   return const Center(child: Text('Say hello.'));
@@ -787,20 +796,128 @@ class _DirectChatPageState extends State<DirectChatPage> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Row(
+              child: Column(
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: text,
-                      decoration: const InputDecoration(hintText: 'Message'),
+                  if (error != null)
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: text,
+                          decoration: const InputDecoration(
+                            hintText: 'Message',
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: sending ? null : send,
+                        icon: const Icon(Icons.send),
+                      ),
+                    ],
                   ),
-                  IconButton(onPressed: send, icon: const Icon(Icons.send)),
                 ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One inbox for conversations started by learners or Masters.
+class MessagesPage extends StatelessWidget {
+  const MessagesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Messages')),
+        body: const Center(child: Text('Sign in to see your messages.')),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('Messages')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: firestore
+            .collection('direct_chats')
+            .where('members', arrayContains: user.uid)
+            .limit(80)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('Could not load messages. Try again later.'),
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final chats = snapshot.data!.docs.toList()
+            ..sort((a, b) {
+              final left = a.data()['updatedAt'];
+              final right = b.data()['updatedAt'];
+              if (left is Timestamp && right is Timestamp) {
+                return right.compareTo(left);
+              }
+              return 0;
+            });
+          if (chats.isEmpty) {
+            return const Center(
+              child: Text(
+                'No conversations yet. Message a Master to start one.',
+              ),
+            );
+          }
+          return ListView.builder(
+            itemCount: chats.length,
+            itemBuilder: (context, index) {
+              final chat = chats[index].data();
+              final members =
+                  (chat['members'] as List?)
+                      ?.map((id) => id.toString())
+                      .toList() ??
+                  [];
+              final peerId = members.where((id) => id != user.uid).firstOrNull;
+              if (peerId == null) return const SizedBox.shrink();
+              return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                future: firestore.collection('profiles').doc(peerId).get(),
+                builder: (context, profile) {
+                  final peerName = (profile.data?.data()?['name'] ?? 'Member')
+                      .toString();
+                  return ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.person_outline),
+                    ),
+                    title: Text(peerName),
+                    subtitle: Text(
+                      (chat['lastText'] ?? '').toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => DirectChatPage.forPeer(
+                          peerId: peerId,
+                          peerName: peerName,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
       ),
     );
   }
