@@ -33,6 +33,7 @@ void main() {
               HomeDirectoryTabs(
                 listings: listings,
                 physicalCity: 'Bangalore',
+                eventCity: 'Bangalore',
                 locate: false,
                 onOpenListing: (_) {},
               ),
@@ -52,6 +53,8 @@ void main() {
     expect(find.text('Demo'), findsOneWidget);
     expect(find.text('Request'), findsOneWidget);
     expect(find.text('Physical'), findsOneWidget);
+    expect(find.text('Academy'), findsOneWidget);
+    expect(find.text('Events'), findsOneWidget);
     expect(find.text('Competitions'), findsNothing);
     expect(find.text('Classes'), findsNothing);
     expect(find.text('Next 15 days'), findsNothing);
@@ -74,6 +77,18 @@ void main() {
     await tester.pump();
     expect(find.text('Tabla hands-on'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.text('Academy'));
+    await tester.tap(find.text('Academy'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Raga House'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Events'));
+    await tester.tap(find.text('Events'));
+    await tester.pump();
+    expect(find.text('Raag evening, Indiranagar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('an empty tab explains itself', (tester) async {
@@ -84,6 +99,7 @@ void main() {
           body: HomeDirectoryTabs(
             listings: const [],
             physicalCity: 'Bangalore',
+            eventCity: 'Bangalore',
             locate: false,
             onOpenListing: (_) {},
           ),

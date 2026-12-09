@@ -1027,8 +1027,11 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         HomeDirectoryTabs(
           listings: catalogue,
           physicalCity: savedPhysicalCity,
+          eventCity: savedEventCity,
           onOpenListing: (data) => showMasterClassDetails(context, data),
         ),
+        const SizedBox(height: 14),
+        _homeDivider(context),
         const SizedBox(height: 16),
         HomeCompetitionsBand(
           listings: catalogue,

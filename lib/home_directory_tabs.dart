@@ -61,12 +61,28 @@ List<Map<String, dynamic>> homeCompetitions(
   return rows;
 }
 
-/// Home discovery. Tabs are Online, Demo, Request, and Physical.
+List<Map<String, dynamic>> eventTabListings(
+  List<Map<String, dynamic>> items,
+  String city,
+) {
+  final rows = items.where((item) {
+    if (board.listingFormat(item) != 'event') return false;
+    final days = daysUntilStart(item);
+    if (days < 0 || days > 15) return false;
+    final listed = (item['city'] ?? '').toString();
+    return city.isEmpty || listed.isEmpty || sameCity(listed, city);
+  }).toList();
+  rows.sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
+  return rows;
+}
+
+/// Home discovery. Tabs are Online, Demo, Request, Physical, Academy, and Events.
 class HomeDirectoryTabs extends StatefulWidget {
   const HomeDirectoryTabs({
     super.key,
     required this.listings,
     required this.physicalCity,
+    required this.eventCity,
     required this.onOpenListing,
     this.initialTab = 'Online',
     this.locate = true,
@@ -74,6 +90,7 @@ class HomeDirectoryTabs extends StatefulWidget {
 
   final List<Map<String, dynamic>> listings;
   final String physicalCity;
+  final String eventCity;
   final ValueChanged<Map<String, dynamic>> onOpenListing;
   final String initialTab;
   final bool locate;
@@ -83,13 +100,22 @@ class HomeDirectoryTabs extends StatefulWidget {
 }
 
 class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
-  static const _tabs = ['Online', 'Demo', 'Request', 'Physical'];
+  static const _tabs = [
+    'Online',
+    'Demo',
+    'Request',
+    'Physical',
+    'Academy',
+    'Events',
+  ];
   late int _selected = _tabs.contains(widget.initialTab)
       ? _tabs.indexOf(widget.initialTab)
       : 0;
   bool _expanded = false;
   GeoPointKm? _origin;
   Stream<QuerySnapshot<Map<String, dynamic>>>? _requests;
+  late Future<List<NearbyAcademy>> _academies = _loadAcademies();
+  final _tabKeys = List.generate(_tabs.length, (_) => GlobalKey());
 
   @override
   void initState() {
@@ -98,6 +124,50 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
       deviceOrigin(widget.physicalCity).then((value) {
         if (mounted) setState(() => _origin = value);
       });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealTab());
+  }
+
+  void _revealTab() {
+    final context = _tabKeys[_selected].currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 0.8,
+      duration: Duration.zero,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeDirectoryTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.physicalCity != widget.physicalCity) {
+      _academies = _loadAcademies();
+    }
+  }
+
+  Future<List<NearbyAcademy>> _loadAcademies() async {
+    try {
+      if (!directoryFirebaseReady()) {
+        final ranked = rankAcademies(
+          sampleNearbyAcademies(),
+          origin: cityCenter(widget.physicalCity),
+          city: widget.physicalCity,
+        );
+        final seen = <String>{};
+        return ranked.where((place) => seen.add(place.id)).toList();
+      }
+      final origin = await deviceOrigin(widget.physicalCity);
+      final places = await loadNearbyAcademies();
+      final ranked = rankAcademies(
+        places,
+        origin: origin,
+        city: widget.physicalCity,
+      );
+      final seen = <String>{};
+      return ranked.where((place) => seen.add(place.id)).toList();
+    } catch (_) {
+      return const [];
     }
   }
 
@@ -127,7 +197,9 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
           child: Row(
             children: [
               for (var index = 0; index < _tabs.length; index++)
-                _TabButton(
+                KeyedSubtree(
+                  key: _tabKeys[index],
+                  child: _TabButton(
                   label: _tabs[index],
                   selected: _selected == index,
                   color: _tabTint(_tabs[index]),
@@ -135,7 +207,11 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
                   onTap: () => setState(() {
                     _selected = index;
                     _expanded = false;
+                    WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => _revealTab(),
+                    );
                   }),
+                ),
                 ),
             ],
           ),
@@ -176,12 +252,30 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
             onListen: (stream) => _requests = stream,
             merge: _mergedRequests,
           )
-        else
+        else if (selected == 'Physical')
           _PhysicalTab(
             listings: widget.listings,
             city: widget.physicalCity,
             origin: _origin,
             expanded: _expanded,
+            onOpen: widget.onOpenListing,
+            onToggle: () => setState(() => _expanded = !_expanded),
+          )
+        else if (selected == 'Academy')
+          _AcademyTab(
+            academies: _academies,
+            expanded: _expanded,
+            onToggle: () => setState(() => _expanded = !_expanded),
+          )
+        else
+          _ClassCards(
+            items: eventTabListings(widget.listings, widget.eventCity),
+            expanded: _expanded,
+            tint: _tabTint('Events'),
+            emptyTitle: 'No events coming up',
+            emptyMessage: 'Events in this city will show up here.',
+            icon: Icons.event_outlined,
+            badge: 'Event',
             onOpen: widget.onOpenListing,
             onToggle: () => setState(() => _expanded = !_expanded),
           ),
@@ -497,6 +591,82 @@ class _PhysicalTab extends StatelessWidget {
   }
 }
 
+class _AcademyTab extends StatelessWidget {
+  const _AcademyTab({
+    required this.academies,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final Future<List<NearbyAcademy>> academies;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<NearbyAcademy>>(
+      future: academies,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const DirectoryEmpty(
+            title: 'Could not load academies',
+            message: 'Try again in a moment.',
+            tint: Color(0xFFD3ECF8),
+            icon: Icons.account_balance_outlined,
+          );
+        }
+        if (!snapshot.hasData) {
+          return const LinearProgressIndicator(minHeight: 2);
+        }
+        final places = snapshot.data!;
+        if (places.isEmpty) {
+          return const DirectoryEmpty(
+            title: 'No nearby academies with a location yet',
+            message: 'Academies with a saved location will show up here.',
+            tint: Color(0xFFD3ECF8),
+            icon: Icons.account_balance_outlined,
+          );
+        }
+        final visible = expanded ? places : places.take(3).toList();
+        return Column(
+          children: [
+            for (final place in visible)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.account_balance_outlined),
+                title: Text(
+                  place.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  [
+                    if (place.branchName.isNotEmpty) place.branchName,
+                    if (place.city.isNotEmpty) place.city,
+                    if (place.km != null) formatDistance(place.km!),
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => NearbyAcademyPreview(place: place),
+                  ),
+                ),
+              ),
+            if (places.length > 3)
+              TextButton(
+                onPressed: onToggle,
+                child: Text(expanded ? 'Fewer' : 'More'),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class DirectoryEmpty extends StatelessWidget {
   const DirectoryEmpty({
     super.key,
@@ -660,6 +830,8 @@ Color _tabTint(String tab) => switch (tab) {
   'Demo' => const Color(0xFFE4D6FB),
   'Request' => const Color(0xFFFFF1D5),
   'Physical' => const Color(0xFFE7F6EF),
+  'Academy' => const Color(0xFFD3ECF8),
+  'Events' => const Color(0xFFFFE8ED),
   _ => const Color(0xFFE9F1FF),
 };
 
@@ -667,5 +839,7 @@ Color _tabInk(String tab) => switch (tab) {
   'Demo' => const Color(0xFF4526AA),
   'Request' => const Color(0xFF8A4B2F),
   'Physical' => const Color(0xFF1F6B45),
+  'Academy' => const Color(0xFF1D4E89),
+  'Events' => const Color(0xFF9A3D5C),
   _ => const Color(0xFF1D4E89),
 };

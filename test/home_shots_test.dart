@@ -101,7 +101,14 @@ void main() {
       await tester.pump();
     }
 
-    for (final tab in ['Online', 'Demo', 'Request', 'Physical']) {
+    for (final tab in [
+      'Online',
+      'Demo',
+      'Request',
+      'Physical',
+      'Academy',
+      'Events',
+    ]) {
       await show(
         Scaffold(
           body: ListView(
@@ -115,9 +122,16 @@ void main() {
                 key: ValueKey(tab),
                 listings: listings,
                 physicalCity: 'Bangalore',
+                eventCity: 'Bangalore',
                 initialTab: tab,
                 locate: false,
                 onOpenListing: (_) {},
+              ),
+              const SizedBox(height: 14),
+              const SizedBox(
+                width: double.infinity,
+                height: 2,
+                child: ColoredBox(color: Color(0xFF5B36D6)),
               ),
               const SizedBox(height: 16),
               HomeCompetitionsBand(
