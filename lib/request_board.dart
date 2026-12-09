@@ -264,12 +264,7 @@ class RequestCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CardThumb(
-                url: listingImageUrl(data),
-                categoryId: (data['category'] ?? '').toString(),
-                width: 64,
-                height: 64,
-              ),
+              CardThumb(data: data, width: 72, height: 54),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

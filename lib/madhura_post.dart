@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -7,7 +6,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firestore_database.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -18,6 +16,7 @@ import 'app_theme.dart';
 import 'class_reminders.dart';
 import 'listing_expiry.dart';
 import 'madhura_board.dart' as board;
+import 'image_store.dart';
 import 'profile_photo.dart';
 import 'spark_pages.dart';
 
@@ -94,6 +93,8 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   final spokenLanguages = <String>{};
   final customSpokenLanguage = TextEditingController();
   XFile? selectedPhoto;
+  bool clearPhoto = false;
+  bool isDemo = false;
   bool choosingPhoto = false;
   String profilePhone = '';
   final title = TextEditingController();
@@ -136,6 +137,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       city = '_custom';
     }
     isFree = data['is_free'] == true || data['priceType'] == 'free';
+    isDemo = data['is_demo'] == true;
     feePeriod = data['fee_period'] == 'course' ? 'course' : 'month';
     title.text = (data['title'] ?? '').toString();
     description.text = (data['description'] ?? '').toString();
@@ -257,7 +259,12 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
         }
         return;
       }
-      if (mounted) setState(() => selectedPhoto = prepared);
+      if (mounted) {
+        setState(() {
+          selectedPhoto = prepared;
+          clearPhoto = false;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => error = 'Could not prepare the photo: $e');
     } finally {
@@ -458,15 +465,28 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       if (user == null || user.isAnonymous) {
         throw StateError('Please sign in before publishing.');
       }
-      final photoBytes = selectedPhoto == null
-          ? null
-          : await selectedPhoto!.readAsBytes();
-      if (photoBytes != null && photoBytes.lengthInBytes > 600 * 1024) {
-        throw StateError('The photo is too large. Choose a smaller crop.');
+      final acceptsPhoto =
+          format == 'online' || format == 'physical' || format == 'event';
+      var imageRef = (widget.existing?['image_ref'] ?? '').toString();
+      if (imageRef.isEmpty) imageRef = '';
+      if (!acceptsPhoto) {
+        final existingType = (widget.existing?['listing_type'] ?? '').toString();
+        if (existingType != format) {
+          imageRef = '';
+          clearPhoto = true;
+        }
+      } else if (clearPhoto) {
+        if (imageRef.isNotEmpty && !imageRef.startsWith('asset:')) {
+          await imageStore.delete(imageRef);
+        }
+        imageRef = '';
+      } else if (selectedPhoto != null) {
+        final jpeg = compressForUpload(await selectedPhoto!.readAsBytes());
+        if (imageRef.isNotEmpty && !imageRef.startsWith('asset:')) {
+          await imageStore.delete(imageRef);
+        }
+        imageRef = await imageStore.save(jpeg: jpeg, ownerUid: user.uid);
       }
-      final encodedPhoto = photoBytes == null
-          ? null
-          : await compute(base64Encode, photoBytes);
       final legacyType = switch (format) {
         'physical' => 'offline_class',
         'online' => 'online_class',
@@ -508,11 +528,16 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             'title': title.text.trim(),
             'description': description.text.trim(),
             'about_master': aboutMaster.text.trim(),
-            'image_base64': ?encodedPhoto,
-            if (encodedPhoto == null &&
+            if (imageRef.isNotEmpty) 'image_ref': imageRef,
+            if ((format == 'online' || format == 'physical') && isDemo)
+              'is_demo': true,
+            if (!clearPhoto &&
+                selectedPhoto == null &&
                 widget.existing?['image_base64'] is String)
               'image_base64': widget.existing!['image_base64'],
-            if (encodedPhoto == null && widget.existing?['image_url'] is String)
+            if (!clearPhoto &&
+                selectedPhoto == null &&
+                widget.existing?['image_url'] is String)
               'image_url': widget.existing!['image_url'],
             'priceType': isFree ? 'free' : 'paid',
             'is_free': isFree,
@@ -606,7 +631,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
           name: title.text.trim(),
           address: address,
           ownerId: user.uid,
-          imageBase64: encodedPhoto,
+          imageRef: imageRef.isEmpty ? null : imageRef,
         );
       }
       if (mounted) Navigator.of(context, rootNavigator: true).pop(true);
@@ -721,6 +746,16 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                   value: makeupAllowed,
                   onChanged: (value) => setState(() => makeupAllowed = value),
                 ),
+                if (format == 'online' || format == 'physical')
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('This is a demo class'),
+                    subtitle: const Text(
+                      'Learners will find it on the Demo tab.',
+                    ),
+                    value: isDemo,
+                    onChanged: (value) => setState(() => isDemo = value),
+                  ),
               ],
             ),
           ),
@@ -898,8 +933,9 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
               ],
             ),
           ),
-          _FormCard(
-            'COVER PHOTO · OPTIONAL',
+          if (format == 'online' || format == 'physical' || format == 'event')
+            _FormCard(
+            format == 'event' ? 'EVENT PHOTO · OPTIONAL' : 'COVER PHOTO · OPTIONAL',
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -916,7 +952,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                     choosingPhoto
                         ? 'Preparing photo…'
                         : selectedPhoto == null
-                        ? 'Choose and crop photo'
+                        ? 'Add photo'
                         : 'Change photo',
                   ),
                 ),
@@ -937,6 +973,24 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                     style: TextStyle(fontSize: 12),
                   ),
                 ],
+                if (selectedPhoto != null ||
+                    (!clearPhoto &&
+                        ((widget.existing?['image_ref'] ?? '')
+                                .toString()
+                                .isNotEmpty ||
+                            (widget.existing?['image_base64'] ?? '')
+                                .toString()
+                                .isNotEmpty)))
+                  TextButton.icon(
+                    onPressed: saving
+                        ? null
+                        : () => setState(() {
+                            selectedPhoto = null;
+                            clearPhoto = true;
+                          }),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Remove photo'),
+                  ),
               ],
             ),
           ),

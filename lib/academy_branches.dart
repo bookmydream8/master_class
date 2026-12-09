@@ -1,22 +1,35 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'academy_staff.dart';
 import 'firestore_database.dart';
+import 'image_store.dart';
+import 'photo_field.dart';
 
 Future<void> createIndependentAcademy(BuildContext context) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null || user.isAnonymous) return;
   final name = TextEditingController();
+  Uint8List? photo;
   final accepted = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
       title: const Text('Create academy'),
-      content: TextField(
-        controller: name,
-        maxLength: 120,
-        decoration: const InputDecoration(labelText: 'Academy name'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              maxLength: 120,
+              decoration: const InputDecoration(labelText: 'Academy name'),
+            ),
+            PhotoPickerField(onChanged: (bytes) => photo = bytes),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -34,11 +47,15 @@ Future<void> createIndependentAcademy(BuildContext context) async {
   name.dispose();
   if (accepted != true || value.isEmpty) return;
   try {
-    await firestore.collection('academies').add({
+    final doc = await firestore.collection('academies').add({
       'name': value,
       'ownerId': user.uid,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    if (photo != null) {
+      final imageId = await imageStore.save(jpeg: photo!, ownerUid: user.uid);
+      await doc.update({'image_ref': imageId});
+    }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -50,6 +67,62 @@ Future<void> createIndependentAcademy(BuildContext context) async {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not create academy: $error')),
+      );
+    }
+  }
+}
+
+Future<void> editAcademyPhoto(BuildContext context, String academyId) async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null || user.isAnonymous) return;
+  Uint8List? photo;
+  var touched = false;
+  final accepted = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: const Text('Academy photo'),
+      content: SingleChildScrollView(
+        child: PhotoPickerField(
+          onChanged: (bytes) {
+            photo = bytes;
+            touched = true;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialog, true),
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
+  if (accepted != true || !touched) return;
+  try {
+    final doc = firestore.collection('academies').doc(academyId);
+    final existing = ((await doc.get()).data()?['image_ref'] ?? '').toString();
+    if (existing.isNotEmpty && !existing.startsWith('asset:')) {
+      await imageStore.delete(existing);
+    }
+    if (photo == null) {
+      await doc.update({'image_ref': FieldValue.delete()});
+    } else {
+      final imageId = await imageStore.save(jpeg: photo!, ownerUid: user.uid);
+      await doc.update({'image_ref': imageId});
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Academy photo updated.')),
+      );
+    }
+  } catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update the photo: $error')),
       );
     }
   }

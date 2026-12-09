@@ -75,6 +75,13 @@ class AcademyDashboard extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(name),
+          actions: [
+            IconButton(
+              tooltip: 'Academy photo',
+              onPressed: () => editAcademyPhoto(context, academyId),
+              icon: const Icon(Icons.add_a_photo_outlined),
+            ),
+          ],
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
@@ -1210,7 +1217,7 @@ Future<String> createAcademyForListing({
   required String name,
   required String address,
   required String ownerId,
-  String? imageBase64,
+  String? imageRef,
 }) async {
   final ref = firestore.collection('academies').doc();
   await ref.set({
@@ -1218,7 +1225,7 @@ Future<String> createAcademyForListing({
     'address': address,
     'ownerId': ownerId,
     'listingId': listingId,
-    'image_base64': ?imageBase64,
+    if (imageRef != null && imageRef.isNotEmpty) 'image_ref': imageRef,
     'createdAt': FieldValue.serverTimestamp(),
   });
   await firestore.collection('listings').doc(listingId).set({

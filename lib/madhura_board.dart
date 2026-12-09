@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -11,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 import 'class_reminders.dart';
+import 'card_thumb.dart';
 import 'catalogue_pages.dart';
 import 'home_directory_tabs.dart';
 import 'home_catalogue.dart';
@@ -1908,8 +1908,6 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final format = listingFormat(data);
-    final image = (data['image_url'] ?? '').toString();
-    final imageBase64 = (data['image_base64'] ?? '').toString();
     final title = (data['title'] ?? 'Untitled class').toString();
     final categoryName =
         categories.keys
@@ -1942,32 +1940,7 @@ class _Card extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    imageBase64.isNotEmpty
-                        ? Image.memory(
-                            base64Decode(imageBase64),
-                            fit: BoxFit.cover,
-                          )
-                        : image.isEmpty
-                        ? ColoredBox(
-                            color: colors.imageFallback,
-                            child: Icon(
-                              Icons.auto_stories_outlined,
-                              color: colors.accent,
-                              size: 48,
-                            ),
-                          )
-                        : Image.network(
-                            image,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stack) => ColoredBox(
-                              color: colors.imageFallback,
-                              child: Icon(
-                                Icons.auto_stories_outlined,
-                                color: colors.accent,
-                                size: 48,
-                              ),
-                            ),
-                          ),
+                    ListingBanner(data: data, height: 165),
                     Positioned(
                       left: 12,
                       top: 12,

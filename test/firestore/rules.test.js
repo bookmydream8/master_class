@@ -15,6 +15,7 @@ const {
   setDoc,
   updateDoc,
   Timestamp,
+  serverTimestamp,
   writeBatch,
 } = require('firebase/firestore');
 
@@ -921,4 +922,31 @@ test('learner tables stay with the owning master', async () => {
   await assertFails(updateDoc(doc(owner, 'learnerTables/a1'), { ownerId: 'stranger' }));
   await assertSucceeds(deleteDoc(doc(owner, 'learnerTables/a1/rows/LR-0001')));
   await assertFails(getDoc(doc(stranger, 'learnerTables/owner')));
+});
+
+test('uploaded photos stay in their own documents', async () => {
+  const owner = db('owner');
+  const stranger = db('stranger');
+  const guest = testEnv.unauthenticatedContext().firestore();
+  const image = {
+    data: 'a'.repeat(128),
+    ownerUid: 'owner',
+    createdAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(stranger, 'images/pic1'), image));
+  await assertSucceeds(setDoc(doc(stranger, 'images/mine'), {
+    ...image,
+    ownerUid: 'stranger',
+  }));
+  await assertSucceeds(setDoc(doc(owner, 'images/pic1'), image));
+  await assertSucceeds(getDoc(doc(stranger, 'images/pic1')));
+  await assertFails(getDoc(doc(guest, 'images/pic1')));
+  await assertFails(getDocs(collection(owner, 'images')));
+  await assertFails(setDoc(doc(owner, 'images/huge'), {
+    ...image,
+    data: 'a'.repeat(210001),
+  }));
+  await assertFails(updateDoc(doc(owner, 'images/pic1'), { data: 'bbbb' }));
+  await assertFails(deleteDoc(doc(stranger, 'images/pic1')));
+  await assertSucceeds(deleteDoc(doc(owner, 'images/pic1')));
 });

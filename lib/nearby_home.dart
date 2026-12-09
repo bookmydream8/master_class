@@ -7,6 +7,7 @@ import 'academy.dart';
 import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'category_style.dart';
+import 'category_photos.dart';
 import 'firestore_database.dart';
 import 'madhura_board.dart' show listingFormat, listingPrice;
 import 'pinned_logo_header.dart';
@@ -182,7 +183,7 @@ List<NearbySession> rankPhysicalSessions(
   return sessions;
 }
 
-List<NearbyAcademy> sampleNearbyAcademies() => const [
+List<NearbyAcademy> sampleNearbyAcademies() => [
   NearbyAcademy(
     id: 'demo_raga',
     name: 'Raga House',
@@ -192,6 +193,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     lat: 12.9308,
     lng: 77.5838,
     rating: 4.8,
+    imageUrl: assetImageRef(categoryPhotoAssets['academy']!),
   ),
   NearbyAcademy(
     id: 'demo_koramangala',
@@ -202,6 +204,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     lat: 12.9352,
     lng: 77.6245,
     rating: 4.6,
+    imageUrl: assetImageRef(categoryPhotoAssets['classroom']!),
   ),
   NearbyAcademy(
     id: 'demo_indiranagar',
@@ -212,6 +215,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     lat: 12.9784,
     lng: 77.6408,
     rating: 4.9,
+    imageUrl: assetImageRef(categoryPhotoAssets['dance']!),
   ),
   NearbyAcademy(
     id: 'demo_malleswaram',
@@ -222,6 +226,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     lat: 13.0035,
     lng: 77.5690,
     rating: 4.7,
+    imageUrl: assetImageRef(categoryPhotoAssets['vocals']!),
   ),
   NearbyAcademy(
     id: 'demo_whitefield',
@@ -232,6 +237,7 @@ List<NearbyAcademy> sampleNearbyAcademies() => const [
     lat: 12.9698,
     lng: 77.7499,
     rating: 4.5,
+    imageUrl: assetImageRef(categoryPhotoAssets['classroom']!),
   ),
 ];
 
@@ -278,7 +284,7 @@ Future<List<NearbyAcademy>> loadNearbyAcademies() async {
             classCount: (data['classCount'] as num?)?.toInt() ?? 0,
             lat: lat,
             lng: lng,
-            imageUrl: listingImageUrl(data),
+            imageUrl: listingPhoto(data),
           ),
         );
         continue;
@@ -297,9 +303,9 @@ Future<List<NearbyAcademy>> loadNearbyAcademies() async {
             classCount: (branchData['classCount'] as num?)?.toInt() ?? 0,
             lat: lat,
             lng: lng,
-            imageUrl: listingImageUrl(branchData).isNotEmpty
-                ? listingImageUrl(branchData)
-                : listingImageUrl(data),
+            imageUrl: listingPhoto(branchData).isNotEmpty
+                ? listingPhoto(branchData)
+                : listingPhoto(data),
           ),
         );
       }
@@ -586,6 +592,19 @@ class PhysicalTicketList extends StatelessWidget {
   }
 }
 
+Widget academyPosterPhoto(NearbyAcademy place, {required double height}) {
+  final url = place.imageUrl;
+  final remote = url.startsWith('http://') || url.startsWith('https://');
+  return ListingBanner(
+    data: {
+      if (url.isNotEmpty && !remote) 'image_ref': url,
+      if (remote) 'image_url': url,
+      'category': 'academy',
+    },
+    height: height,
+  );
+}
+
 class NearbyAcademyPreview extends StatelessWidget {
   const NearbyAcademyPreview({super.key, required this.place});
 
@@ -595,6 +614,11 @@ class NearbyAcademyPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     return PinnedLogoPage(
       children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: academyPosterPhoto(place, height: 160),
+        ),
+        const SizedBox(height: 12),
         Text(place.name, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 6),
         Text('${place.branchName} · ${place.city}'),
@@ -726,13 +750,6 @@ class _AcademyPoster extends StatelessWidget {
     final initial = place.name.isEmpty
         ? 'A'
         : place.name.substring(0, 1).toUpperCase();
-    final gradients = [
-      const [Color(0xFFE4D6FB), Color(0xFFF6F1FF)],
-      const [Color(0xFFD3F0E4), Color(0xFFF3FBF7)],
-      const [Color(0xFFFCE0D4), Color(0xFFFFF6F1)],
-      const [Color(0xFFD3ECF8), Color(0xFFF3FAFD)],
-    ];
-    final wash = gradients[place.name.hashCode.abs() % gradients.length];
     final openNow =
         place.km != null &&
         place.km! <= 5 &&
@@ -758,8 +775,8 @@ class _AcademyPoster extends StatelessWidget {
             ],
           ),
           child: wide
-              ? _wide(context, text, colors, initial, wash, openNow)
-              : _tall(context, text, colors, initial, wash, openNow),
+              ? _wide(context, text, colors, initial, openNow)
+              : _tall(context, text, colors, initial, openNow),
         ),
       ),
     );
@@ -770,7 +787,6 @@ class _AcademyPoster extends StatelessWidget {
     TextTheme text,
     AppPalette colors,
     String initial,
-    List<Color> wash,
     bool openNow,
   ) {
     return Column(
@@ -781,13 +797,11 @@ class _AcademyPoster extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(20),
-                  ),
-                  gradient: LinearGradient(colors: wash),
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
                 ),
+                child: academyPosterPhoto(place, height: 78),
               ),
               if (place.km != null)
                 Positioned(top: 8, right: 8, child: _DistancePill(place.km!)),
@@ -849,7 +863,6 @@ class _AcademyPoster extends StatelessWidget {
     TextTheme text,
     AppPalette colors,
     String initial,
-    List<Color> wash,
     bool openNow,
   ) {
     return Padding(
@@ -862,13 +875,11 @@ class _AcademyPoster extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(20),
-                    ),
-                    gradient: LinearGradient(colors: wash),
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
                   ),
+                  child: academyPosterPhoto(place, height: 72),
                 ),
                 if (place.km != null)
                   Positioned(top: 8, right: 8, child: _DistancePill(place.km!)),
@@ -1045,13 +1056,7 @@ class _SessionTicket extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          CardThumb(
-                            url: listingImageUrl(data),
-                            categoryId: (data['category'] ?? 'physical')
-                                .toString(),
-                            width: 56,
-                            height: 72,
-                          ),
+                          CardThumb(data: data, width: 72, height: 54),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(

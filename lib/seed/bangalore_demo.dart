@@ -1,6 +1,8 @@
 // Demo catalogue for Bangalore. Shown only when Firestore has no listings,
 // so the board is not blank before real posts exist. Not written to Firestore.
 
+import '../category_photos.dart';
+
 int enrolledCount(Map<String, dynamic> data) {
   final value = data['enrolled_count'];
   if (value is int) return value;
@@ -94,8 +96,6 @@ List<Map<String, dynamic>> bangaloreDemoListings() {
       'event' => 'event',
       _ => 'competition',
     };
-    final photo =
-        _photos[spec.categoryId]![index % _photos[spec.categoryId]!.length];
     final spoken = _spokenLanguage(spec);
     listings.add({
       'id': 'demo_${spec.format}_$index',
@@ -126,8 +126,9 @@ List<Map<String, dynamic>> bangaloreDemoListings() {
       'fee_period': spec.price >= 1400 ? 'course' : 'month',
       if (spec.demo) 'is_demo': true,
       if (spec.live) 'is_live': true,
-      'image_url':
-          'https://images.unsplash.com/$photo?auto=format&fit=crop&w=900&q=70',
+      'image_ref': assetImageRef(
+        categoryPhotoAsset(spec.categoryId, spec.subcategory),
+      ),
     });
   }
   listings.addAll(_classRequests(today));
@@ -225,8 +226,9 @@ List<Map<String, dynamic>> _classRequests(DateTime today) {
         'preferredTiming': rows[index].$5,
         'vote_count': rows[index].$6,
         'start_date': _date(today.add(const Duration(days: 3))),
-        'image_url':
-            'https://images.unsplash.com/${_photos[rows[index].$2]!.first}?auto=format&fit=crop&w=600&q=70',
+        'image_ref': assetImageRef(
+          categoryPhotoAsset(rows[index].$2, rows[index].$3),
+        ),
         'createdAt': today.subtract(Duration(days: index)).toIso8601String(),
         'updatedAt': today.toIso8601String(),
       },
@@ -386,75 +388,6 @@ String listingWhenLabel(Map<String, dynamic> data) {
   final date = '${start.day} ${months[start.month - 1]}';
   return clock.isEmpty ? date : '$date · $clock';
 }
-
-const _photos = <String, List<String>>{
-  'music': [
-    'photo-1511379938547-c1f69419868d',
-    'photo-1510915361894-db8b60106cb1',
-    'photo-1514320291840-2e0a9bf2a9ae',
-    'photo-1493225457124-a3eb161ffa5f',
-    'photo-1508700115892-45ecd05ae2ad',
-  ],
-  'language': [
-    'photo-1456513080880-7d93d27a8a77',
-    'photo-1481627834876-b7833e8f5570',
-    'photo-1524995997946-a1c2e315a42f',
-  ],
-  'foreign_languages': [
-    'photo-1434030216411-0b793f4b4173',
-    'photo-1457369804613-52c61a468e7d',
-    'photo-1503676260728-1c00da094a0b',
-    'photo-1522202176988-66273c2fd55f',
-  ],
-  'yoga': [
-    'photo-1544367567-0f2fcb009e0b',
-    'photo-1545389336-cf090694435e',
-    'photo-1599901860904-17e6ed7083a0',
-    'photo-1552196563-55cd4e45efb3',
-  ],
-  'meditation': [
-    'photo-1506126613408-eca07ce68773',
-    'photo-1474418397713-7ede21d49118',
-  ],
-  'arts': [
-    'photo-1460661419201-fd4cecdf8a8b',
-    'photo-1513364776144-60967b0f800f',
-    'photo-1579783902614-a3fb3927b6a5',
-  ],
-  'sports': [
-    'photo-1531415074968-036ba1b575da',
-    'photo-1461896836934-ffeaf3157c77',
-    'photo-1574629810360-7efbbe195018',
-    'photo-1517649763962-0c623066027b',
-  ],
-  'curriculum': [
-    'photo-1434030216411-0b793f4b4173',
-    'photo-1509062522246-3755977927d7',
-    'photo-1427504494785-3a9ca7044f45',
-  ],
-  'ai_tools': [
-    'photo-1515879218367-8466d910aaa4',
-    'photo-1498050108023-c5249f4df085',
-    'photo-1517694712202-14dd9538aa97',
-  ],
-  'trading': [
-    'photo-1611974789855-9c2a0a7236a3',
-    'photo-1590283603385-17ffb3a7f29f',
-  ],
-  'bhagavat_geeta': [
-    'photo-1544947950-fa07a98d237f',
-    'photo-1519682337058-a94d519337bc',
-  ],
-  'workshop': [
-    'photo-1551836022-d5d88e9218df',
-    'photo-1475721027785-f74eccf877e2',
-  ],
-  'adult': [
-    'photo-1554224155-6726b3ff858f',
-    'photo-1517248135467-4c7edcad34c4',
-    'photo-1476703993599-0035a21b17a9',
-  ],
-};
 
 const _specs = <_Spec>[
   // 25 online classes. First rows are today and yesterday.
