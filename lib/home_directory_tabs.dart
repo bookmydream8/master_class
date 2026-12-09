@@ -517,12 +517,7 @@ class _PastelClassCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Row(
                 children: [
-                  CardThumb(
-                    url: listingImageUrl(data),
-                    categoryId: (data['category'] ?? '').toString(),
-                    width: 64,
-                    height: 64,
-                  ),
+                  CardThumb(data: data),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -750,11 +745,13 @@ class _AcademyTab extends StatelessWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: CardThumb(
-                  url: place.imageUrl,
-                  categoryId: 'masters',
-                  width: 48,
-                  height: 48,
-                  radius: 10,
+                  imageRef: place.imageUrl.startsWith('http')
+                      ? ''
+                      : place.imageUrl,
+                  url: place.imageUrl.startsWith('http') ? place.imageUrl : '',
+                  categoryId: 'academy',
+                  width: 72,
+                  height: 54,
                 ),
                 title: Text(
                   place.name,

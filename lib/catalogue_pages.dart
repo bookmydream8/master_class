@@ -448,12 +448,7 @@ class _DatedRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
-                  CardThumb(
-                    url: listingImageUrl(data),
-                    categoryId: (data['category'] ?? '').toString(),
-                    width: 56,
-                    height: 56,
-                  ),
+                  CardThumb(data: data, width: 72, height: 54),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

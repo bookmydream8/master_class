@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'card_thumb.dart';
 import 'catalogue_pages.dart';
-import 'home_illustrations.dart';
 import 'madhura_board.dart' as board;
 import 'madhura_detail.dart';
 import 'pinned_logo_header.dart';
@@ -150,7 +150,7 @@ class _EventRow extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                const HomeIllustration('event', size: 44),
+                CardThumb(data: data, width: 72, height: 54),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

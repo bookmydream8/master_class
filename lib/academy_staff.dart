@@ -20,6 +20,7 @@ class BranchDraft {
     this.teacherNames = const [],
     this.classIds = const [],
     this.classNames = const [],
+    this.imageRef = '',
   });
 
   final String name;
@@ -32,6 +33,7 @@ class BranchDraft {
   final List<String> teacherNames;
   final List<String> classIds;
   final List<String> classNames;
+  final String imageRef;
 
   Map<String, dynamic> toMap() => {
     'name': name,
@@ -44,6 +46,7 @@ class BranchDraft {
     'teacherNames': teacherNames,
     'classIds': classIds,
     'classNames': classNames,
+    if (imageRef.isNotEmpty) 'image_ref': imageRef,
   };
 }
 
@@ -390,6 +393,7 @@ BranchDraft branchDraftFrom(Map<String, dynamic>? data) {
     teacherNames: strings('teacherNames'),
     classIds: strings('classIds'),
     classNames: strings('classNames'),
+    imageRef: (source['image_ref'] ?? '').toString(),
   );
 }
 
@@ -522,6 +526,7 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
       teacherNames: teacherNames,
       classIds: classIds.toList(),
       classNames: classNames,
+      imageRef: widget.initial?.imageRef ?? '',
     );
   }
 
@@ -552,11 +557,11 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
   }
 
   Future<void> _save() async {
-    final value = draft();
-    if (value.name.isEmpty) return;
+    final saved = draft();
+    if (saved.name.isEmpty) return;
     final academyId = widget.academyId;
     if (academyId == null) {
-      Navigator.pop(context, value);
+      Navigator.pop(context, saved);
       return;
     }
     try {
@@ -567,18 +572,18 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
       final docRef = widget.branchId == null
           ? ref.doc()
           : ref.doc(widget.branchId);
-      await docRef.set(value.toMap(), SetOptions(merge: true));
+      await docRef.set(saved.toMap(), SetOptions(merge: true));
       final teachers = firestore
           .collection('academies')
           .doc(academyId)
           .collection('teachers');
-      for (final id in value.teacherIds) {
+      for (final id in saved.teacherIds) {
         await teachers.doc(id).set({
           'branchId': docRef.id,
-          'branchName': value.name,
+          'branchName': saved.name,
         }, SetOptions(merge: true));
       }
-      if (mounted) Navigator.pop(context, value);
+      if (mounted) Navigator.pop(context, saved);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

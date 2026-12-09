@@ -6,9 +6,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/app_theme.dart';
-import 'package:master_class_mc/catalogue_pages.dart';
+import 'package:master_class_mc/category_photos.dart';
 import 'package:master_class_mc/home_directory_tabs.dart';
 import 'package:master_class_mc/nearby_home.dart';
+import 'package:master_class_mc/photo_field.dart';
 import 'package:master_class_mc/seed/bangalore_demo.dart';
 
 ThemeData _shotTheme() {
@@ -57,64 +58,20 @@ void main() {
   testWidgets('capture home tab screenshots', (tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await _loadShotFonts();
-    final thumbs = Directory('/tmp/home-thumbs');
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    server.listen((request) async {
-      final name = request.uri.pathSegments.isEmpty
-          ? '0.jpg'
-          : request.uri.pathSegments.last;
-      final file = File('${thumbs.path}/$name');
-      final bytes = file.existsSync()
-          ? await file.readAsBytes()
-          : await File('${thumbs.path}/0.jpg').readAsBytes();
-      request.response.headers.contentType = ContentType('image', 'jpeg');
-      request.response.add(bytes);
-      await request.response.close();
-    });
-    final base = 'http://127.0.0.1:${server.port}';
-    await HttpOverrides.runZoned(
-      () async {
-        await _capture(tester, base);
-      },
-      createHttpClient: (context) => _OpenHttp().createHttpClient(context),
-    );
+    await _capture(tester);
   }, skip: Platform.environment['HOME_SHOTS'] != '1', timeout: const Timeout(Duration(minutes: 3)));
 }
 
-class _OpenHttp extends HttpOverrides {
-  @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    final client = super.createHttpClient(context);
-    client.connectionTimeout = const Duration(seconds: 2);
-    return client;
-  }
-}
-
-Future<void> _capture(WidgetTester tester, String base) async {
+Future<void> _capture(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final raw = bangaloreDemoListings();
-    final listings = [
-      for (var index = 0; index < raw.length; index++)
-        {...raw[index], 'image_url': '$base/${index % 4}.jpg'},
-    ];
-    final academies = [
-      for (var index = 0; index < sampleNearbyAcademies().length; index++)
-        NearbyAcademy(
-          id: sampleNearbyAcademies()[index].id,
-          name: sampleNearbyAcademies()[index].name,
-          branchName: sampleNearbyAcademies()[index].branchName,
-          city: sampleNearbyAcademies()[index].city,
-          classCount: sampleNearbyAcademies()[index].classCount,
-          lat: sampleNearbyAcademies()[index].lat,
-          lng: sampleNearbyAcademies()[index].lng,
-          rating: sampleNearbyAcademies()[index].rating,
-          imageUrl: '$base/${index % 4}.jpg',
-        ),
-    ];
+    final listings = bangaloreDemoListings();
+    final academies = sampleNearbyAcademies();
 
     Future<void> save(String name) async {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
+      );
       await tester.pump();
       final element = tester.element(find.byKey(const Key('home-shot')));
       var renderObject = element.renderObject!;
@@ -146,18 +103,16 @@ Future<void> _capture(WidgetTester tester, String base) async {
           ),
         ),
       );
-      await tester.runAsync(
-        () => precacheImage(
-          const AssetImage('logo_jna.png'),
-          tester.element(find.byType(MaterialApp)),
-        ),
-      );
+      final context = tester.element(find.byType(MaterialApp));
+      await tester.runAsync(() async {
+        await precacheImage(const AssetImage('logo_jna.png'), context);
+        for (final path in categoryPhotoAssets.values) {
+          await precacheImage(AssetImage(path), context);
+        }
+      });
       await tester.pump();
-      for (var i = 0; i < 6; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 80)),
-        );
-        await tester.pump();
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
       }
     }
 
@@ -232,8 +187,55 @@ Future<void> _capture(WidgetTester tester, String base) async {
     }
 
     await show(
-      CompetitionsPage(listings: listings, initialCity: 'Bangalore'),
+      NearbyAcademiesPage(
+        places: academies,
+        city: 'Bangalore',
+        origin: const GeoPointKm(12.9716, 77.5946),
+      ),
     );
-    await save('competitions-view-all.png');
-    await tester.pump(const Duration(seconds: 16));
+    await save('nearby-academies.png');
+
+    Future<void> form(String title, String blurb, Uint8List bytes, String file) async {
+      await show(
+        Scaffold(
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 24, 18, 24),
+            children: [
+              Text(title, style: _shotTheme().textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text(blurb),
+              const SizedBox(height: 16),
+              PhotoPickerField(
+                key: ValueKey(title),
+                initialBytes: bytes,
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+      await save(file);
+    }
+
+    final classPhoto = File('assets/images/vocals.jpg').readAsBytesSync();
+    final eventPhoto = File('assets/images/dance.jpg').readAsBytesSync();
+    final academyPhoto = File('assets/images/academy.jpg').readAsBytesSync();
+    await form(
+      'Post a class',
+      'Camera or gallery. The photo is compressed before it is saved.',
+      classPhoto,
+      'post-photo-preview.png',
+    );
+    await form(
+      'Post an event',
+      'Add a photo for this event.',
+      eventPhoto,
+      'event-photo-preview.png',
+    );
+    await form(
+      'Create academy',
+      'This photo shows on academy cards and nearby posters.',
+      academyPhoto,
+      'academy-photo-preview.png',
+    );
 }

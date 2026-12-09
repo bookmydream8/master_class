@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'admin_moderation.dart';
 import 'app_theme.dart';
+import 'card_thumb.dart';
 import 'category_style.dart';
 import 'class_announcements.dart';
 import 'class_batches.dart';
@@ -64,8 +63,6 @@ class MasterClassDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final format = board.listingFormat(data);
-    final image = (data['image_url'] ?? '').toString();
-    final imageBase64 = (data['image_base64'] ?? '').toString();
     final title = (data['title'] ?? 'Class details').toString();
     final category =
         board.categories.keys
@@ -141,40 +138,7 @@ class MasterClassDetailPage extends StatelessWidget {
               child: SizedBox(
                 height: 245,
                 width: double.infinity,
-                child: imageBase64.isNotEmpty
-                    ? Image.memory(
-                        base64Decode(imageBase64),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => ColoredBox(
-                          color: colors.imageFallback,
-                          child: Icon(
-                            Icons.auto_stories_outlined,
-                            size: 64,
-                            color: colors.accent,
-                          ),
-                        ),
-                      )
-                    : image.isEmpty
-                    ? ColoredBox(
-                        color: colors.imageFallback,
-                        child: Icon(
-                          Icons.auto_stories_outlined,
-                          size: 64,
-                          color: colors.accent,
-                        ),
-                      )
-                    : Image.network(
-                        image,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => ColoredBox(
-                          color: colors.imageFallback,
-                          child: Icon(
-                            Icons.auto_stories_outlined,
-                            size: 64,
-                            color: colors.accent,
-                          ),
-                        ),
-                      ),
+                child: ListingBanner(data: data, height: 245),
               ),
             ),
           ),

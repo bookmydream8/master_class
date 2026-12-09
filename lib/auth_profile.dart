@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -15,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'academy.dart';
 import 'academy_branches.dart';
 import 'app_theme.dart';
+import 'card_thumb.dart';
 import 'class_reminders.dart';
 import 'listing_expiry.dart';
 import 'spark_logic.dart';
@@ -1678,10 +1678,6 @@ class _PostedClassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final format = board.listingFormat(data);
-    final imageBase64 = (data['image_base64'] ?? '').toString();
-    final imageUrl =
-        (data['image_url'] ?? data['imageUrl'] ?? data['photoUrl'] ?? '')
-            .toString();
     final title = (data['title'] ?? 'Untitled class').toString();
     final categoryId = (data['category'] ?? '').toString();
     var category = categoryId.isEmpty ? 'Class' : categoryId;
@@ -1698,25 +1694,6 @@ class _PostedClassCard extends StatelessWidget {
             (data['area'] ?? '').toString(),
             (data['city'] ?? '').toString(),
           ].where((value) => value.trim().isNotEmpty).join(', ');
-
-    Widget imageHeader() {
-      if (imageBase64.isNotEmpty) {
-        try {
-          return Image.memory(base64Decode(imageBase64), fit: BoxFit.cover);
-        } on FormatException {
-          // Fall through to the remote image or a neutral placeholder.
-        }
-      }
-      if (imageUrl.isNotEmpty) {
-        return Image.network(
-          imageUrl,
-          fit: BoxFit.cover,
-          errorBuilder: (_, error, stackTrace) =>
-              const _PostedClassImagePlaceholder(),
-        );
-      }
-      return const _PostedClassImagePlaceholder();
-    }
 
     final colors = AppPalette.of(context);
     return Material(
@@ -1738,7 +1715,7 @@ class _PostedClassCard extends StatelessWidget {
               child: SizedBox(
                 width: double.infinity,
                 height: 112,
-                child: imageHeader(),
+                child: ListingBanner(data: data, height: 112),
               ),
             ),
             Expanded(
@@ -1923,21 +1900,6 @@ Future<void> renewOnlineListing(Map<String, dynamic> data) async {
     title: (data['title'] ?? 'Online class').toString(),
     expiresAt: expires,
   );
-}
-
-class _PostedClassImagePlaceholder extends StatelessWidget {
-  const _PostedClassImagePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppPalette.of(context);
-    return ColoredBox(
-      color: colors.imageFallback,
-      child: Center(
-        child: Icon(Icons.auto_stories_outlined, color: colors.accent),
-      ),
-    );
-  }
 }
 
 class _ProfileInfoRow extends StatelessWidget {
