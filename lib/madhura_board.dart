@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -12,11 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 import 'class_reminders.dart';
-import 'catalogue_pages.dart';
-import 'events_page.dart';
-import 'home_actions.dart';
+import 'home_directory_tabs.dart';
 import 'home_catalogue.dart';
-import 'nearby_home.dart';
 import 'home_illustrations.dart';
 import 'profile_photo.dart';
 import 'spark_pages.dart';
@@ -303,12 +299,9 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     with WidgetsBindingObserver {
   final search = TextEditingController();
   String? category, focus, spokenLanguage;
-  bool exploreExpanded = false;
-  int _filterShuffleSeed = Random().nextInt(1 << 30);
   bool freeOnly = false;
   String? _browseFormat;
   String city = 'Bangalore';
-  String homeClassKind = 'online';
   String area = '';
   String savedPhysicalCity = 'Bangalore';
   String savedPhysicalArea = '';
@@ -365,7 +358,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           offerMissingProfilePhoto(context);
         }
         _refreshMemberId();
-        setState(() => _filterShuffleSeed = Random().nextInt(1 << 30));
+        setState(() {});
       }, onError: (_) {});
     } catch (_) {}
   }
@@ -672,28 +665,14 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     if (!matches(item, ignoreFormat: true)) return false;
     final format = listingFormat(item);
     if (format != 'online' && format != 'physical') return false;
-    if (homeClassKind == 'demo') return isDemoListing(item);
-    if (homeClassKind == 'online') return format == 'online';
-    if (homeClassKind == 'physical') return format == 'physical';
     return true;
   }).toList();
-
-  /// Category and city still apply. Class type does not, because each
-  /// spotlight section is already one kind of listing.
-  List<Map<String, dynamic>> _spotlightListingsFrom(
-    List<Map<String, dynamic>> catalogue,
-  ) => catalogue.where((item) => matches(item, ignoreFormat: true)).toList();
 
   String _cityLabel() {
     if (city.isEmpty) return 'All cities';
     if (city.toLowerCase() == 'bangalore') return 'Bengaluru';
     return city;
   }
-
-  String _homeFormatLabel() => switch (homeClassKind) {
-    'physical' => 'Physical',
-    _ => 'Online',
-  };
 
   String _formatLabel() {
     if (selectedFormats.length != 1) return 'Classes';
@@ -704,82 +683,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
       _ => 'Online',
     };
   }
-
-  void _openCategoryPage(ExploreCategory tile) {
-    if (tile.format == 'event') {
-      _openEvents();
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => CategoryClassPage(
-          title: tile.label,
-          listings: _homeCatalogue(),
-          category: tile.category,
-          focus: tile.focus,
-        ),
-      ),
-    );
-  }
-
-  void _openAllClasses() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            AllClassesPage(listings: _homeCatalogue(), initialCity: city),
-      ),
-    );
-  }
-
-  void _openEvents() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => EventsPage(listings: _homeCatalogue(), city: city),
-      ),
-    );
-  }
-
-  void _openCompetitions() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            CompetitionsPage(listings: _homeCatalogue(), initialCity: city),
-      ),
-    );
-  }
-
-  void openHomeClassPicker() => showModalBottomSheet(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final entry in const [
-              ('online', 'Online'),
-              ('physical', 'Physical'),
-            ])
-              ChoiceChip(
-                label: Text(entry.$2),
-                selected: homeClassKind == entry.$1,
-                onSelected: (_) {
-                  setState(() {
-                    homeClassKind = entry.$1;
-                    if (homeClassKind == 'physical' && city.isEmpty) {
-                      city = savedPhysicalCity;
-                    }
-                  });
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                },
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
 
   void openFormatPicker() => showModalBottomSheet(
     context: context,
@@ -1095,7 +998,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         2 => SafeArea(bottom: false, child: _buildCommunity(context)),
         _ => _buildProfileTab(context),
       },
-      floatingActionButton: _tab == 3
+      floatingActionButton: _tab == 0 || _tab == 3
           ? null
           : FloatingActionButton(
               onPressed: () => openPost(context),
@@ -1109,7 +1012,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   Widget _buildHome(BuildContext context) {
     final catalogue = _homeCatalogue();
     final feed = _homeFeedFrom(catalogue);
-    final spotlight = _spotlightListingsFrom(catalogue);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
       children: [
@@ -1121,82 +1023,14 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           _homeSearchResults(context),
         ],
         const SizedBox(height: 16),
-        HomeWeeklyListingRail(
+        HomeDirectoryTabs(
           listings: catalogue,
-          format: 'competition',
-          title: 'Competitions starting this week',
-          city: savedPhysicalCity,
-          onOpen: (data) => showMasterClassDetails(context, data),
-          onViewAll: _openCompetitions,
-        ),
-        const SizedBox(height: 14),
-        _homeDivider(context),
-        const SizedBox(height: 16),
-        HomeActionTriangle(
-          onClasses: _openAllClasses,
-          onCompetitions: _openCompetitions,
-          onEvents: _openEvents,
+          physicalCity: savedPhysicalCity,
+          eventCity: savedEventCity,
+          onOpenListing: (data) => showMasterClassDetails(context, data),
         ),
         const SizedBox(height: 10),
         _pinkDivider(context),
-        const SizedBox(height: 16),
-        HomeWeeklyListingRail(
-          listings: catalogue,
-          format: 'event',
-          title: 'Event classes starting this week',
-          city: savedEventCity,
-          onOpen: (data) => showMasterClassDetails(context, data),
-          onViewAll: _openEvents,
-        ),
-        const SizedBox(height: 14),
-        _homeDivider(context),
-        const SizedBox(height: 16),
-        Text(
-          'Explore Categories',
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        HomeFormatCityBar(
-          cityLabel: _cityLabel(),
-          formatLabel: _homeFormatLabel(),
-          onCity: () =>
-              openCityPicker(requireCity: homeClassKind == 'physical'),
-          onFormat: openHomeClassPicker,
-        ),
-        const SizedBox(height: 12),
-        ExploreCategories(
-          selectedCategory: null,
-          selectedFocus: null,
-          selectedFormats: const {},
-          expanded: exploreExpanded,
-          onToggleExpanded: () =>
-              setState(() => exploreExpanded = !exploreExpanded),
-          onSelect: _openCategoryPage,
-          tiles: _homeExploreCategories(catalogue),
-          showHeading: false,
-        ),
-        const SizedBox(height: 14),
-        _pinkDivider(context),
-        const SizedBox(height: 18),
-        HomeNearbySections(
-          listings: catalogue,
-          city: city,
-          onOpenClass: (data) => showMasterClassDetails(context, data),
-          onChangeCity: () =>
-              openCityPicker(requireCity: homeClassKind == 'physical'),
-        ),
-        const SizedBox(height: 16),
-        _homeDivider(context),
-        const SizedBox(height: 18),
-        HomeOnlineWeekSection(
-          listings: spotlight,
-          onOpen: (data) => showMasterClassDetails(context, data),
-        ),
-        const SizedBox(height: 14),
-        _homeDivider(context),
         const SizedBox(height: 18),
         _quickLink(
           context,
@@ -1212,11 +1046,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         const SizedBox(height: 18),
         _homeDivider(context),
         const SizedBox(height: 18),
-        HomeDiscoveries(
-          listings: spotlight,
-          onOpen: (data) => showMasterClassDetails(context, data),
-        ),
-        const SizedBox(height: 18),
         FollowingRail(
           listings: feed,
           onOpen: (data) => showMasterClassDetails(context, data),
@@ -1229,62 +1058,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         _homeDivider(context),
       ],
     );
-  }
-
-  /// Built-in and posted custom categories are combined before each Home view.
-  /// The session seed changes their compact three-row order on each app login.
-  List<ExploreCategory> _homeExploreCategories(
-    List<Map<String, dynamic>> catalogue,
-  ) {
-    String canonical(String value) {
-      final normalized = value.trim().toLowerCase();
-      return normalized == 'art' ? 'arts' : normalized;
-    }
-
-    final known = <String>{
-      ...exploreCategories
-          .map((tile) => tile.category)
-          .whereType<String>()
-          .map(canonical),
-    };
-    final dynamic = <ExploreCategory>[];
-    const fallbackPictograms = [
-      'art',
-      'music',
-      'dance',
-      'tuition',
-      'chess',
-      'yoga',
-      'coding',
-      'sports',
-      'drama',
-      'cooking',
-      'events',
-      'language',
-      'meditation',
-      'workshop',
-      'adult',
-      'trading',
-    ];
-    for (final item in catalogue) {
-      final value = (item['category'] ?? '').toString().trim();
-      if (value.isEmpty || known.contains(canonical(value))) continue;
-      known.add(canonical(value));
-      dynamic.add(
-        ExploreCategory(
-          label: value,
-          pictogram:
-              fallbackPictograms[dynamic.length % fallbackPictograms.length],
-          category: value,
-        ),
-      );
-    }
-    final tiles = [...exploreCategories, ...dynamic];
-    tiles.sort(
-      (a, b) => ((a.label.hashCode ^ _filterShuffleSeed) & 0x7fffffff)
-          .compareTo((b.label.hashCode ^ _filterShuffleSeed) & 0x7fffffff),
-    );
-    return tiles;
   }
 
   Widget _homeHeader(BuildContext context) {

@@ -58,49 +58,52 @@ void main() {
     expect(ranked.single.km, isNotNull);
   });
 
-  testWidgets('poster cards and tickets fit a 360 phone', (tester) async {
-    tester.view.physicalSize = const Size(360, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(
-          body: ListView(
-            children: [
-              HomeNearbySections(
-                listings: [
-                  {
-                    'listing_type': 'offline_class',
-                    'title': 'Hatha yoga, Jayanagar',
-                    'creatorName': 'Lakshmi Bhat',
-                    'start_date': '2026-12-10',
-                    'start_time': '7:00',
-                    'city': 'Bangalore',
-                    'area': 'Jayanagar',
-                    'category': 'yoga',
-                    'price': 700,
-                    'lat': 12.93,
-                    'lng': 77.58,
-                  },
-                ],
-                city: 'Bangalore',
-                previewPlaces: sampleNearbyAcademies(),
-                previewOrigin: const GeoPointKm(12.9716, 77.5946),
-                onOpenClass: _noop,
-              ),
-            ],
+  testWidgets(
+    'nearby session tickets fit a 360 phone without academy posters',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: ListView(
+              children: [
+                HomeNearbySections(
+                  listings: [
+                    {
+                      'listing_type': 'offline_class',
+                      'title': 'Hatha yoga, Jayanagar',
+                      'creatorName': 'Lakshmi Bhat',
+                      'start_date': '2026-12-10',
+                      'start_time': '7:00',
+                      'city': 'Bangalore',
+                      'area': 'Jayanagar',
+                      'category': 'yoga',
+                      'price': 700,
+                      'lat': 12.93,
+                      'lng': 77.58,
+                    },
+                  ],
+                  city: 'Bangalore',
+                  previewPlaces: sampleNearbyAcademies(),
+                  previewOrigin: const GeoPointKm(12.9716, 77.5946),
+                  onOpenClass: _noop,
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.takeException(), isNull);
-    expect(find.text('Nearby academies'), findsOneWidget);
-    expect(find.text('Upcoming sessions near you'), findsOneWidget);
-  });
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Nearby academies'), findsNothing);
+      expect(find.text('Upcoming sessions near you'), findsOneWidget);
+    },
+  );
 }
 
 void _noop(Map<String, dynamic> data) {}

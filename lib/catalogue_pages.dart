@@ -29,7 +29,57 @@ bool listingInCategory(Map<String, dynamic> data, String? category) {
   if (category == null || category.isEmpty || category == 'All') return true;
   final id = (board.categoryIds[category] ?? category).toLowerCase();
   final listed = (data['category'] ?? '').toString().toLowerCase();
-  return listed == id || listed == category.toLowerCase();
+  return listed == id ||
+      listed == category.toLowerCase() ||
+      (id == 'arts' && listed == 'art');
+}
+
+List<ExploreCategory> onlineExploreTiles(List<Map<String, dynamic>> listings) {
+  String canonical(String value) {
+    final normalized = value.trim().toLowerCase();
+    if (normalized == 'art') return 'arts';
+    for (final entry in board.categoryIds.entries) {
+      if (entry.key.toLowerCase() == normalized) return entry.value;
+    }
+    return normalized;
+  }
+
+  final builtIn = exploreCategories
+      .where((tile) => tile.format == null)
+      .toList();
+  final known = <String>{
+    for (final tile in builtIn) canonical(tile.category ?? tile.label),
+  };
+  const pictograms = [
+    'art',
+    'music',
+    'dance',
+    'tuition',
+    'chess',
+    'yoga',
+    'coding',
+    'sports',
+    'drama',
+    'cooking',
+    'language',
+    'meditation',
+    'workshop',
+    'adult',
+  ];
+  final custom = <ExploreCategory>[];
+  for (final item in listings) {
+    if (board.listingFormat(item) != 'online') continue;
+    final value = (item['category'] ?? '').toString().trim();
+    if (value.isEmpty || !known.add(canonical(value))) continue;
+    custom.add(
+      ExploreCategory(
+        label: value,
+        pictogram: pictograms[custom.length % pictograms.length],
+        category: value,
+      ),
+    );
+  }
+  return [...builtIn, ...custom];
 }
 
 bool listingInFocus(Map<String, dynamic> data, String? focus) {
@@ -122,11 +172,13 @@ class AllClassesPage extends StatefulWidget {
     required this.listings,
     this.initialCity = '',
     this.initialCategory,
+    this.initialClassType = 'All',
   });
 
   final List<Map<String, dynamic>> listings;
   final String initialCity;
   final String? initialCategory;
+  final String initialClassType;
 
   @override
   State<AllClassesPage> createState() => _AllClassesPageState();
@@ -135,9 +187,10 @@ class AllClassesPage extends StatefulWidget {
 class _AllClassesPageState extends State<AllClassesPage> {
   late String city = widget.initialCity;
   late String category = widget.initialCategory ?? 'All';
-  String classType = 'All';
+  late String classType = widget.initialClassType;
   String focus = 'All';
   int shown = cataloguePageSize;
+  bool exploreExpanded = false;
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +202,7 @@ class _AllClassesPageState extends State<AllClassesPage> {
       if (classType != 'All' && board.listingFormat(item) != classType) {
         return false;
       }
-      if (!listingInCity(item, city)) return false;
+      if (!listingInCity(item, classType == 'online' ? '' : city)) return false;
       if (!listingInCategory(item, category)) return false;
       return listingInFocus(item, focus);
     }).toList()..sort(compareUpcoming);
@@ -157,7 +210,10 @@ class _AllClassesPageState extends State<AllClassesPage> {
     final names = ['All', ...board.categories.keys, 'Custom'];
     return PinnedLogoPage(
       children: [
-        Text('All classes', style: text.headlineSmall),
+        Text(
+          classType == 'online' ? 'Online classes' : 'All classes',
+          style: text.headlineSmall,
+        ),
         const SizedBox(height: 12),
         Text('Class type', style: text.labelLarge),
         const SizedBox(height: 6),
@@ -180,31 +236,50 @@ class _AllClassesPageState extends State<AllClassesPage> {
           ],
         ),
         const SizedBox(height: 12),
-        CityMenu(
-          city: city,
-          onChanged: (value) => setState(() {
-            city = value;
-            shown = cataloguePageSize;
-          }),
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          initialValue: names.contains(category) ? category : 'All',
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Category'),
-          items: [
-            for (final name in names)
-              DropdownMenuItem(
-                value: name,
-                child: Text(name, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (value) => setState(() {
-            category = value ?? 'All';
-            focus = 'All';
-            shown = cataloguePageSize;
-          }),
-        ),
+        if (classType != 'online') ...[
+          CityMenu(
+            city: city,
+            onChanged: (value) => setState(() {
+              city = value;
+              shown = cataloguePageSize;
+            }),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (classType == 'online') ...[
+          ExploreCategories(
+            selectedCategory: category == 'All' ? null : category,
+            selectedFocus: focus == 'All' ? null : focus,
+            selectedFormats: const {'online'},
+            expanded: exploreExpanded,
+            onToggleExpanded: () =>
+                setState(() => exploreExpanded = !exploreExpanded),
+            onSelect: (tile) => setState(() {
+              category = tile.category ?? 'All';
+              focus = tile.focus ?? 'All';
+              shown = cataloguePageSize;
+            }),
+            tiles: onlineExploreTiles(widget.listings),
+          ),
+          const SizedBox(height: 12),
+        ] else
+          DropdownButtonFormField<String>(
+            initialValue: names.contains(category) ? category : 'All',
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Category'),
+            items: [
+              for (final name in names)
+                DropdownMenuItem(
+                  value: name,
+                  child: Text(name, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) => setState(() {
+              category = value ?? 'All';
+              focus = 'All';
+              shown = cataloguePageSize;
+            }),
+          ),
         if (subs.isNotEmpty) ...[
           const SizedBox(height: 12),
           SizedBox(

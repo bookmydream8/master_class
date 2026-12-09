@@ -326,15 +326,7 @@ class HomeNearbySections extends StatefulWidget {
 
 class _HomeNearbySectionsState extends State<HomeNearbySections> {
   GeoPointKm? origin;
-  List<NearbyAcademy> places = const [];
   var ready = false;
-  final _posters = PageController(viewportFraction: 0.62);
-
-  @override
-  void dispose() {
-    _posters.dispose();
-    super.dispose();
-  }
 
   @override
   void initState() {
@@ -345,36 +337,20 @@ class _HomeNearbySectionsState extends State<HomeNearbySections> {
   Future<void> _load() async {
     if (widget.previewPlaces != null) {
       origin = widget.previewOrigin ?? cityCenter(widget.city);
-      places = widget.previewPlaces!;
       ready = true;
       if (mounted) setState(() {});
       return;
     }
     final located = await deviceOrigin(widget.city);
-    final loaded = await loadNearbyAcademies();
     if (!mounted) return;
     setState(() {
       origin = located;
-      places = loaded;
       ready = true;
     });
   }
 
-  void _openAcademy(NearbyAcademy place) {
-    if (place.id.startsWith('demo_')) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => NearbyAcademyPreview(place: place)),
-      );
-      return;
-    }
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => AcademyPage(academyId: place.id)));
-  }
-
   @override
   Widget build(BuildContext context) {
-    final academies = rankAcademies(places, origin: origin, city: widget.city);
     final sessions = rankPhysicalSessions(
       widget.listings,
       today: DateTime.now(),
@@ -386,52 +362,8 @@ class _HomeNearbySectionsState extends State<HomeNearbySections> {
         : widget.city;
     return Column(
       children: [
-        _NearbyHeading(
-          title: 'Nearby academies',
-          subtitle: ready
-              ? 'Closest branches${cityLabel.isEmpty ? '' : ' · $cityLabel'}'
-              : 'Finding branches near you',
-          onViewAll: academies.isEmpty
-              ? null
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => NearbyAcademiesPage(
-                      places: places,
-                      origin: origin,
-                      city: widget.city,
-                    ),
-                  ),
-                ),
-        ),
-        const SizedBox(height: 8),
         _AreaStrip(city: cityLabel, onChange: widget.onChangeCity),
         const SizedBox(height: 10),
-        if (!ready)
-          const LinearProgressIndicator(minHeight: 2)
-        else if (academies.isEmpty)
-          const _EmptyLine('No academies with a location yet.')
-        else
-          SizedBox(
-            height: 214,
-            child: PageView.builder(
-              controller: _posters,
-              padEnds: false,
-              itemCount: math.min(academies.length, 8),
-              itemBuilder: (context, index) => Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: _RiseIn(
-                  delay: index * 40,
-                  child: _AcademyPoster(
-                    place: academies[index],
-                    onTap: () => _openAcademy(academies[index]),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        const SizedBox(height: 16),
-        const _SectionLine(),
-        const SizedBox(height: 16),
         _NearbyHeading(
           title: 'Upcoming sessions near you',
           subtitle: 'Physical classes in the next 15 days',
@@ -449,7 +381,9 @@ class _HomeNearbySectionsState extends State<HomeNearbySections> {
                 ),
         ),
         const SizedBox(height: 4),
-        if (sessions.isEmpty)
+        if (!ready)
+          const LinearProgressIndicator(minHeight: 2)
+        else if (sessions.isEmpty)
           const _EmptyLine('No physical classes start in the next 15 days.')
         else
           for (var index = 0; index < math.min(sessions.length, 4); index++)
@@ -1258,17 +1192,6 @@ class _PriceTag extends StatelessWidget {
       child: Text(price, style: Theme.of(context).textTheme.labelSmall),
     );
   }
-}
-
-class _SectionLine extends StatelessWidget {
-  const _SectionLine();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    width: double.infinity,
-    height: 2,
-    child: ColoredBox(color: Color(0xFFE66A95)),
-  );
 }
 
 class _EmptyLine extends StatelessWidget {

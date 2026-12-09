@@ -849,7 +849,8 @@ class HomeWeeklyListingRail extends StatelessWidget {
           title: title,
           onViewAll: onViewAll,
           centerViewAll: isCompetition,
-          headingSizeIncrease: isCompetition ? 1 : 0,
+          headingSizeIncrease: 1,
+          iconOnlyViewAll: true,
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
@@ -859,7 +860,7 @@ class HomeWeeklyListingRail extends StatelessWidget {
         else
           LayoutBuilder(
             builder: (context, constraints) => SizedBox(
-              height: 232,
+              height: isCompetition ? 148 : 232,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: items.length,
@@ -1224,6 +1225,7 @@ class _WeekSectionHeader extends StatelessWidget {
     this.onViewAll,
     this.centerViewAll = false,
     this.headingSizeIncrease = 0,
+    this.iconOnlyViewAll = false,
   });
 
   final String title;
@@ -1231,6 +1233,7 @@ class _WeekSectionHeader extends StatelessWidget {
   final VoidCallback? onViewAll;
   final bool centerViewAll;
   final double headingSizeIncrease;
+  final bool iconOnlyViewAll;
 
   @override
   Widget build(BuildContext context) {
@@ -1266,7 +1269,12 @@ class _WeekSectionHeader extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text('View all'),
+                child: iconOnlyViewAll
+                    ? const Icon(
+                        Icons.arrow_forward_rounded,
+                        semanticLabel: 'View all',
+                      )
+                    : const Text('View all'),
               ),
             ),
         ],
@@ -1425,41 +1433,46 @@ class _DemoWeekCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: compactTitle ? 30 : 0,
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: true,
+                      style: text.titleSmall?.copyWith(
+                        height: 1.15,
+                        fontSize: compactTitle ? 12 : null,
                       ),
-                      child: Text(
-                        title,
-                        maxLines: 2,
+                    ),
+                    if (!compactTitle) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        listingWhenLabel(data),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        softWrap: true,
-                        style: text.titleSmall?.copyWith(
-                          height: 1.15,
-                          fontSize: compactTitle ? 12 : null,
-                        ),
+                        style: text.bodySmall?.copyWith(color: colors.muted),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      listingWhenLabel(data),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(color: colors.muted),
-                    ),
-                    Text(
-                      homePlaceLabel(data),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(color: colors.muted),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      board.listingPrice(data),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.labelLarge?.copyWith(color: style.ink),
-                    ),
+                      Text(
+                        homePlaceLabel(data),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: colors.muted),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        board.listingPrice(data),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelLarge?.copyWith(color: style.ink),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${listingWhenLabel(data)} · ${(data['city'] ?? '').toString().trim()} · ${board.listingPrice(data)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: colors.muted),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1469,7 +1482,11 @@ class _DemoWeekCard extends StatelessWidget {
       ),
     );
     if (width == null) return card;
-    return SizedBox(width: width, height: 232, child: card);
+    return SizedBox(
+      width: width,
+      height: compactTitle ? 148 : 232,
+      child: card,
+    );
   }
 }
 
@@ -1863,29 +1880,23 @@ class HomeHeaderStats extends StatelessWidget {
 
   Widget _stats(BuildContext context, List<Map<String, dynamic>> source) {
     return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _HeaderStat(
-                  value: learnerCount(source),
-                  label: 'Learners',
-                ),
-              ),
-            ),
-            logo,
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: _HeaderStat(
-                  value: masterCount(source),
-                  label: 'Masters',
-                ),
-              ),
-            ),
-          ],
-        );
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _HeaderStat(value: learnerCount(source), label: 'Learners'),
+          ),
+        ),
+        logo,
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: _HeaderStat(value: masterCount(source), label: 'Masters'),
+          ),
+        ),
+      ],
+    );
   }
 }
 
