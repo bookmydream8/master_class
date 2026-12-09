@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'card_thumb.dart';
 import 'home_catalogue.dart';
 import 'madhura_board.dart' as board;
 import 'madhura_detail.dart';
@@ -447,6 +448,13 @@ class _DatedRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
+                  CardThumb(
+                    url: listingImageUrl(data),
+                    categoryId: (data['category'] ?? '').toString(),
+                    width: 56,
+                    height: 56,
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

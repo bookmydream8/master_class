@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 import 'auth_profile.dart' show requireLogin;
+import 'card_thumb.dart';
 import 'catalogue_pages.dart';
 import 'class_reminders.dart';
 import 'firestore_database.dart';
@@ -260,9 +261,20 @@ class RequestCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              CardThumb(
+                url: listingImageUrl(data),
+                categoryId: (data['category'] ?? '').toString(),
+                width: 64,
+                height: 64,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               Text(
                 title,
                 maxLines: 2,
@@ -290,6 +302,9 @@ class RequestCard extends StatelessWidget {
                   RequestVoteButton(listingId: id, count: voteCountOf(data)),
                   ResponseCount(listingId: id),
                 ],
+              ),
+                  ],
+                ),
               ),
             ],
           ),

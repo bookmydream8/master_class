@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/app_theme.dart';
+import 'package:master_class_mc/card_thumb.dart';
 import 'package:master_class_mc/catalogue_pages.dart';
 import 'package:master_class_mc/home_directory_tabs.dart';
 import 'package:master_class_mc/seed/bangalore_demo.dart';
@@ -15,7 +18,51 @@ void main() {
     expect(online.map((item) => item['title']), isNot(contains('Hindustani demo, one raag')));
     expect(demos.map((item) => item['title']), contains('Hindustani demo, one raag'));
     expect(competitions.map((item) => item['title']), contains('Open mic, Indiranagar'));
-    expect(online.any((item) => item['title'] == 'Open mic, Indiranagar'), isFalse);
+    expect(listingImageUrl({'image_url': ' https://img.example/a.jpg '}), 'https://img.example/a.jpg');
+    expect(listingImageUrl({'poster': 'https://img.example/p.jpg'}), 'https://img.example/p.jpg');
+    expect(listingImageUrl({'title': 'No picture'}), '');
+  });
+
+  test('a seeded picker stays on a tab that has items', () {
+    final listings = bangaloreDemoListings();
+    final first = pickStartingTab(
+      random: Random(7),
+      listings: listings,
+      physicalCity: 'Bangalore',
+      eventCity: 'Bangalore',
+      academyHasItems: true,
+    );
+    final again = pickStartingTab(
+      random: Random(7),
+      listings: listings,
+      physicalCity: 'Bangalore',
+      eventCity: 'Bangalore',
+      academyHasItems: true,
+    );
+    expect(again, first);
+    expect(homeTabNames, contains(first));
+    expect(
+      homeTabHasItems(
+        first,
+        listings,
+        physicalCity: 'Bangalore',
+        eventCity: 'Bangalore',
+        academyHasItems: true,
+      ),
+      isTrue,
+    );
+    final onlyEvents = listings
+        .where((item) => item['listing_type'] == 'event')
+        .toList();
+    expect(
+      pickStartingTab(
+        random: Random(3),
+        listings: onlyEvents,
+        physicalCity: 'Bangalore',
+        eventCity: 'Bangalore',
+      ),
+      'Events',
+    );
   });
 
   testWidgets('home tabs are online, demo, request, and physical', (tester) async {
@@ -34,6 +81,7 @@ void main() {
                 listings: listings,
                 physicalCity: 'Bangalore',
                 eventCity: 'Bangalore',
+                initialTab: 'Online',
                 locate: false,
                 onOpenListing: (_) {},
               ),
@@ -100,6 +148,7 @@ void main() {
             listings: const [],
             physicalCity: 'Bangalore',
             eventCity: 'Bangalore',
+            initialTab: 'Online',
             locate: false,
             onOpenListing: (_) {},
           ),

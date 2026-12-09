@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/app_theme.dart';
 import 'package:master_class_mc/catalogue_pages.dart';
 import 'package:master_class_mc/home_directory_tabs.dart';
+import 'package:master_class_mc/nearby_home.dart';
 import 'package:master_class_mc/seed/bangalore_demo.dart';
 
 ThemeData _shotTheme() {
@@ -56,9 +57,62 @@ void main() {
   testWidgets('capture home tab screenshots', (tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await _loadShotFonts();
+    final thumbs = Directory('/tmp/home-thumbs');
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      final name = request.uri.pathSegments.isEmpty
+          ? '0.jpg'
+          : request.uri.pathSegments.last;
+      final file = File('${thumbs.path}/$name');
+      final bytes = file.existsSync()
+          ? await file.readAsBytes()
+          : await File('${thumbs.path}/0.jpg').readAsBytes();
+      request.response.headers.contentType = ContentType('image', 'jpeg');
+      request.response.add(bytes);
+      await request.response.close();
+    });
+    final base = 'http://127.0.0.1:${server.port}';
+    await HttpOverrides.runZoned(
+      () async {
+        await _capture(tester, base);
+      },
+      createHttpClient: (context) => _OpenHttp().createHttpClient(context),
+    );
+  }, skip: Platform.environment['HOME_SHOTS'] != '1', timeout: const Timeout(Duration(minutes: 3)));
+}
+
+class _OpenHttp extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = super.createHttpClient(context);
+    client.connectionTimeout = const Duration(seconds: 2);
+    return client;
+  }
+}
+
+Future<void> _capture(WidgetTester tester, String base) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final listings = bangaloreDemoListings();
+    final raw = bangaloreDemoListings();
+    final listings = [
+      for (var index = 0; index < raw.length; index++)
+        {...raw[index], 'image_url': '$base/${index % 4}.jpg'},
+    ];
+    final academies = [
+      for (var index = 0; index < sampleNearbyAcademies().length; index++)
+        NearbyAcademy(
+          id: sampleNearbyAcademies()[index].id,
+          name: sampleNearbyAcademies()[index].name,
+          branchName: sampleNearbyAcademies()[index].branchName,
+          city: sampleNearbyAcademies()[index].city,
+          classCount: sampleNearbyAcademies()[index].classCount,
+          lat: sampleNearbyAcademies()[index].lat,
+          lng: sampleNearbyAcademies()[index].lng,
+          rating: sampleNearbyAcademies()[index].rating,
+          imageUrl: '$base/${index % 4}.jpg',
+        ),
+    ];
 
     Future<void> save(String name) async {
       await tester.pump();
@@ -99,7 +153,36 @@ void main() {
         ),
       );
       await tester.pump();
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 80)),
+        );
+        await tester.pump();
+      }
     }
+
+    Widget pageFor(String tab) => Scaffold(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: [
+          Center(
+            child: Image.asset('logo_jna.png', height: 48, fit: BoxFit.contain),
+          ),
+          const SizedBox(height: 12),
+          HomeDirectoryTabs(
+            key: ValueKey('warm-$tab'),
+            listings: listings,
+            physicalCity: 'Bangalore',
+            eventCity: 'Bangalore',
+            initialTab: tab,
+            locate: false,
+            previewAcademies: academies,
+            onOpenListing: (_) {},
+          ),
+        ],
+      ),
+    );
+    await show(pageFor('Online'));
 
     for (final tab in [
       'Online',
@@ -125,6 +208,7 @@ void main() {
                 eventCity: 'Bangalore',
                 initialTab: tab,
                 locate: false,
+                previewAcademies: academies,
                 onOpenListing: (_) {},
               ),
               const SizedBox(height: 14),
@@ -151,5 +235,5 @@ void main() {
       CompetitionsPage(listings: listings, initialCity: 'Bangalore'),
     );
     await save('competitions-view-all.png');
-  }, skip: Platform.environment['HOME_SHOTS'] != '1', timeout: const Timeout(Duration(minutes: 2)));
+    await tester.pump(const Duration(seconds: 16));
 }

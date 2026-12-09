@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'card_thumb.dart';
 import 'firestore_database.dart';
 import 'madhura_board.dart' as board;
 import 'nearby_home.dart';
@@ -76,6 +79,67 @@ List<Map<String, dynamic>> eventTabListings(
   return rows;
 }
 
+const homeTabNames = [
+  'Online',
+  'Demo',
+  'Request',
+  'Physical',
+  'Academy',
+  'Events',
+];
+
+bool homeTabHasItems(
+  String tab,
+  List<Map<String, dynamic>> listings, {
+  required String physicalCity,
+  required String eventCity,
+  bool academyHasItems = false,
+}) {
+  switch (tab) {
+    case 'Online':
+      return onlineTabListings(listings).isNotEmpty;
+    case 'Demo':
+      return demoTabListings(listings).isNotEmpty;
+    case 'Request':
+      return requestListings(listings, city: physicalCity).isNotEmpty;
+    case 'Physical':
+      return rankPhysicalSessions(
+        listings.where((item) => !isDemoListing(item)).toList(),
+        today: DateTime.now(),
+        city: physicalCity,
+      ).isNotEmpty;
+    case 'Events':
+      return eventTabListings(listings, eventCity).isNotEmpty;
+    case 'Academy':
+      return academyHasItems;
+    default:
+      return false;
+  }
+}
+
+/// Picks a Home tab, preferring one that already has something to show.
+String pickStartingTab({
+  required Random random,
+  required List<Map<String, dynamic>> listings,
+  required String physicalCity,
+  required String eventCity,
+  bool academyHasItems = false,
+}) {
+  final filled = [
+    for (final tab in homeTabNames)
+      if (homeTabHasItems(
+        tab,
+        listings,
+        physicalCity: physicalCity,
+        eventCity: eventCity,
+        academyHasItems: academyHasItems,
+      ))
+        tab,
+  ];
+  final pool = filled.isEmpty ? homeTabNames : filled;
+  return pool[random.nextInt(pool.length)];
+}
+
 /// Home discovery. Tabs are Online, Demo, Request, Physical, Academy, and Events.
 class HomeDirectoryTabs extends StatefulWidget {
   const HomeDirectoryTabs({
@@ -84,33 +148,32 @@ class HomeDirectoryTabs extends StatefulWidget {
     required this.physicalCity,
     required this.eventCity,
     required this.onOpenListing,
-    this.initialTab = 'Online',
+    this.initialTab,
+    this.random,
     this.locate = true,
+    this.previewAcademies,
   });
 
   final List<Map<String, dynamic>> listings;
   final String physicalCity;
   final String eventCity;
   final ValueChanged<Map<String, dynamic>> onOpenListing;
-  final String initialTab;
+
+  /// When set, tests and screenshots open this tab instead of a random one.
+  final String? initialTab;
+  final Random? random;
   final bool locate;
+  final List<NearbyAcademy>? previewAcademies;
 
   @override
   State<HomeDirectoryTabs> createState() => _HomeDirectoryTabsState();
 }
 
 class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
-  static const _tabs = [
-    'Online',
-    'Demo',
-    'Request',
-    'Physical',
-    'Academy',
-    'Events',
-  ];
-  late int _selected = _tabs.contains(widget.initialTab)
-      ? _tabs.indexOf(widget.initialTab)
-      : 0;
+  static const _tabs = homeTabNames;
+  late int _selected = _startIndex();
+  bool _choseRandomly = false;
+  bool _locked = false;
   bool _expanded = false;
   GeoPointKm? _origin;
   Stream<QuerySnapshot<Map<String, dynamic>>>? _requests;
@@ -126,6 +189,27 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _revealTab());
+  }
+
+  int _startIndex() {
+    final requested = widget.initialTab;
+    if (requested != null && _tabs.contains(requested)) {
+      return _tabs.indexOf(requested);
+    }
+    _choseRandomly = true;
+    final academyKnown =
+        widget.previewAcademies != null || !directoryFirebaseReady();
+    final name = pickStartingTab(
+      random: widget.random ?? Random(),
+      listings: widget.listings,
+      physicalCity: widget.physicalCity,
+      eventCity: widget.eventCity,
+      academyHasItems:
+          academyKnown &&
+          (widget.previewAcademies?.isNotEmpty ??
+              sampleNearbyAcademies().isNotEmpty),
+    );
+    return _tabs.indexOf(name);
   }
 
   void _revealTab() {
@@ -147,6 +231,8 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
   }
 
   Future<List<NearbyAcademy>> _loadAcademies() async {
+    final preview = widget.previewAcademies;
+    if (preview != null) return preview;
     try {
       if (!directoryFirebaseReady()) {
         final ranked = rankAcademies(
@@ -165,7 +251,27 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
         city: widget.physicalCity,
       );
       final seen = <String>{};
-      return ranked.where((place) => seen.add(place.id)).toList();
+      final placesWithLocation = ranked
+          .where((place) => seen.add(place.id))
+          .toList();
+      if (placesWithLocation.isNotEmpty &&
+          _choseRandomly &&
+          !_locked &&
+          !homeTabHasItems(
+            _tabs[_selected],
+            widget.listings,
+            physicalCity: widget.physicalCity,
+            eventCity: widget.eventCity,
+          )) {
+        _selected = _tabs.indexOf('Academy');
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            setState(() {});
+            _revealTab();
+          }
+        });
+      }
+      return placesWithLocation;
     } catch (_) {
       return const [];
     }
@@ -204,13 +310,16 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs> {
                   selected: _selected == index,
                   color: _tabTint(_tabs[index]),
                   ink: _tabInk(_tabs[index]),
-                  onTap: () => setState(() {
-                    _selected = index;
-                    _expanded = false;
+                  onTap: () {
+                    _locked = true;
+                    setState(() {
+                      _selected = index;
+                      _expanded = false;
+                    });
                     WidgetsBinding.instance.addPostFrameCallback(
                       (_) => _revealTab(),
                     );
-                  }),
+                  },
                 ),
                 ),
             ],
@@ -404,42 +513,49 @@ class _PastelClassCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (badge != null)
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Row(
+                children: [
+                  CardThumb(
+                    url: listingImageUrl(data),
+                    categoryId: (data['category'] ?? '').toString(),
+                    width: 64,
+                    height: 64,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (badge != null)
+                          Text(
+                            badge!,
+                            style: text.labelSmall?.copyWith(
+                              color: AppPalette.of(context).onAccentSoft,
+                            ),
+                          ),
                         Text(
-                          badge!,
-                          style: text.labelSmall?.copyWith(
-                            color: AppPalette.of(context).onAccentSoft,
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall,
+                        ),
+                        Text(
+                          '$master · ${listingWhenLabel(data)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(
+                            color: AppPalette.of(context).muted,
                           ),
                         ),
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall,
-                      ),
-                      Text(
-                        '$master · ${listingWhenLabel(data)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(
-                          color: AppPalette.of(context).muted,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const Icon(Icons.chevron_right),
-              ],
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
             ),
-          ),
         ),
       ),
     );
@@ -633,7 +749,13 @@ class _AcademyTab extends StatelessWidget {
             for (final place in visible)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.account_balance_outlined),
+                leading: CardThumb(
+                  url: place.imageUrl,
+                  categoryId: 'masters',
+                  width: 48,
+                  height: 48,
+                  radius: 10,
+                ),
                 title: Text(
                   place.name,
                   maxLines: 1,
