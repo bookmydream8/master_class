@@ -550,6 +550,34 @@ class _UpcomingPhysicalPageState extends State<UpcomingPhysicalPage> {
   }
 }
 
+/// Ticket cards for physical sessions. Home's Physical tab uses the same shape.
+class PhysicalTicketList extends StatelessWidget {
+  const PhysicalTicketList({
+    super.key,
+    required this.sessions,
+    required this.onOpen,
+    this.limit,
+  });
+
+  final List<NearbySession> sessions;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final int? limit;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = limit == null ? sessions : sessions.take(limit!).toList();
+    return Column(
+      children: [
+        for (final session in visible)
+          _SessionTicket(
+            session: session,
+            onTap: () => onOpen(session.data),
+          ),
+      ],
+    );
+  }
+}
+
 class NearbyAcademyPreview extends StatelessWidget {
   const NearbyAcademyPreview({super.key, required this.place});
 
