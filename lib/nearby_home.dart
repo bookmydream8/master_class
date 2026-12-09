@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'academy.dart';
 import 'app_theme.dart';
+import 'card_thumb.dart';
 import 'category_style.dart';
 import 'firestore_database.dart';
 import 'madhura_board.dart' show listingFormat, listingPrice;
@@ -27,6 +28,7 @@ class NearbyAcademy {
     required this.lng,
     this.km,
     this.rating,
+    this.imageUrl = '',
   });
 
   final String id;
@@ -38,6 +40,7 @@ class NearbyAcademy {
   final double lng;
   final double? km;
   final double? rating;
+  final String imageUrl;
 
   NearbyAcademy copyWith({double? km}) => NearbyAcademy(
     id: id,
@@ -49,6 +52,7 @@ class NearbyAcademy {
     lng: lng,
     km: km ?? this.km,
     rating: rating,
+    imageUrl: imageUrl,
   );
 }
 
@@ -274,6 +278,7 @@ Future<List<NearbyAcademy>> loadNearbyAcademies() async {
             classCount: (data['classCount'] as num?)?.toInt() ?? 0,
             lat: lat,
             lng: lng,
+            imageUrl: listingImageUrl(data),
           ),
         );
         continue;
@@ -292,6 +297,9 @@ Future<List<NearbyAcademy>> loadNearbyAcademies() async {
             classCount: (branchData['classCount'] as num?)?.toInt() ?? 0,
             lat: lat,
             lng: lng,
+            imageUrl: listingImageUrl(branchData).isNotEmpty
+                ? listingImageUrl(branchData)
+                : listingImageUrl(data),
           ),
         );
       }
@@ -1034,9 +1042,21 @@ class _SessionTicket extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
-                      child: Column(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          CardThumb(
+                            url: listingImageUrl(data),
+                            categoryId: (data['category'] ?? 'physical')
+                                .toString(),
+                            width: 56,
+                            height: 72,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                           Text(
                             (data['title'] ?? 'Class').toString(),
                             maxLines: 2,
@@ -1084,6 +1104,9 @@ class _SessionTicket extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           _SoftChip(_startsIn(session.when)),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),

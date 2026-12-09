@@ -225,6 +225,8 @@ List<Map<String, dynamic>> _classRequests(DateTime today) {
         'preferredTiming': rows[index].$5,
         'vote_count': rows[index].$6,
         'start_date': _date(today.add(const Duration(days: 3))),
+        'image_url':
+            'https://images.unsplash.com/${_photos[rows[index].$2]!.first}?auto=format&fit=crop&w=600&q=70',
         'createdAt': today.subtract(Duration(days: index)).toIso8601String(),
         'updatedAt': today.toIso8601String(),
       },
