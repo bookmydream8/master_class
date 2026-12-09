@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 import 'class_reminders.dart';
+import 'catalogue_pages.dart';
 import 'home_directory_tabs.dart';
 import 'home_catalogue.dart';
 import 'home_illustrations.dart';
@@ -1026,11 +1027,24 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         HomeDirectoryTabs(
           listings: catalogue,
           physicalCity: savedPhysicalCity,
-          eventCity: savedEventCity,
           onOpenListing: (data) => showMasterClassDetails(context, data),
         ),
-        const SizedBox(height: 10),
-        _pinkDivider(context),
+        const SizedBox(height: 16),
+        HomeCompetitionsBand(
+          listings: catalogue,
+          city: savedPhysicalCity,
+          onOpen: (data) => showMasterClassDetails(context, data),
+          onViewAll: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => CompetitionsPage(
+                listings: catalogue,
+                initialCity: savedPhysicalCity,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        _homeDivider(context),
         const SizedBox(height: 18),
         _quickLink(
           context,

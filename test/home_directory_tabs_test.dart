@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:master_class_mc/app_theme.dart';
+import 'package:master_class_mc/catalogue_pages.dart';
+import 'package:master_class_mc/home_directory_tabs.dart';
+import 'package:master_class_mc/seed/bangalore_demo.dart';
+
+void main() {
+  test('home tabs keep online, demo, and competitions apart', () {
+    final listings = bangaloreDemoListings();
+    final online = onlineTabListings(listings);
+    final demos = demoTabListings(listings);
+    final competitions = homeCompetitions(listings, 'Bangalore');
+    expect(online.map((item) => item['title']), contains('Hindustani vocals for beginners'));
+    expect(online.map((item) => item['title']), isNot(contains('Hindustani demo, one raag')));
+    expect(demos.map((item) => item['title']), contains('Hindustani demo, one raag'));
+    expect(competitions.map((item) => item['title']), contains('Open mic, Indiranagar'));
+    expect(online.any((item) => item['title'] == 'Open mic, Indiranagar'), isFalse);
+  });
+
+  testWidgets('home tabs are online, demo, request, and physical', (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final listings = bangaloreDemoListings();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: ListView(
+            children: [
+              HomeDirectoryTabs(
+                listings: listings,
+                physicalCity: 'Bangalore',
+                locate: false,
+                onOpenListing: (_) {},
+              ),
+              HomeCompetitionsBand(
+                listings: listings,
+                city: 'Bangalore',
+                onOpen: (_) {},
+                onViewAll: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Demo'), findsOneWidget);
+    expect(find.text('Request'), findsOneWidget);
+    expect(find.text('Physical'), findsOneWidget);
+    expect(find.text('Competitions'), findsNothing);
+    expect(find.text('Classes'), findsNothing);
+    expect(find.text('Next 15 days'), findsNothing);
+    expect(find.text('Hindustani vocals for beginners'), findsOneWidget);
+    expect(find.text('Upcoming competitions'), findsOneWidget);
+    expect(find.text('View all'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Demo'));
+    await tester.pump();
+    expect(find.text('Hindustani demo, one raag'), findsOneWidget);
+    expect(find.text('No demo classes yet'), findsNothing);
+
+    await tester.tap(find.text('Request'));
+    await tester.pump();
+    expect(find.text('Hindustani evening batch'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Physical'));
+    await tester.tap(find.text('Physical'));
+    await tester.pump();
+    expect(find.text('Tabla hands-on'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an empty tab explains itself', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: HomeDirectoryTabs(
+            listings: const [],
+            physicalCity: 'Bangalore',
+            locate: false,
+            onOpenListing: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('No online classes yet'), findsOneWidget);
+    await tester.tap(find.text('Demo'));
+    await tester.pump();
+    expect(find.text('No demo classes yet'), findsOneWidget);
+    await tester.ensureVisible(find.text('Physical'));
+    await tester.tap(find.text('Physical'));
+    await tester.pump();
+    expect(find.text('No physical classes nearby'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('view all opens the competitions list', (tester) async {
+    final listings = bangaloreDemoListings();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: HomeCompetitionsBand(
+            listings: listings,
+            city: 'Bangalore',
+            onOpen: (_) {},
+            onViewAll: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Open mic, Indiranagar'), findsOneWidget);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: CompetitionsPage(listings: listings, initialCity: 'Bangalore'),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Competitions'), findsOneWidget);
+    expect(find.text('Open mic, Indiranagar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

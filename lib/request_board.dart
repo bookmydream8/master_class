@@ -282,10 +282,12 @@ class RequestCard extends StatelessWidget {
                 style: text.bodySmall?.copyWith(color: colors.muted),
               ),
               const SizedBox(height: 8),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   RequestVoteButton(listingId: id, count: voteCountOf(data)),
-                  const Spacer(),
                   ResponseCount(listingId: id),
                 ],
               ),
