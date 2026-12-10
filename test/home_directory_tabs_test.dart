@@ -21,6 +21,15 @@ void main() {
     expect(listingImageUrl({'image_url': ' https://img.example/a.jpg '}), 'https://img.example/a.jpg');
     expect(listingImageUrl({'poster': 'https://img.example/p.jpg'}), 'https://img.example/p.jpg');
     expect(listingImageUrl({'title': 'No picture'}), '');
+    expect(
+      listingThumb({'thumb_ref': 'thumb-id', 'image_ref': 'full-id'}),
+      'thumb-id',
+    );
+    expect(listingThumb({'image_ref': 'full-id'}), 'full-id');
+    expect(
+      listingPhoto({'thumb_ref': 'thumb-id', 'image_ref': 'full-id'}),
+      'full-id',
+    );
   });
 
   test('a seeded picker stays on a tab that has items', () {
@@ -107,15 +116,27 @@ void main() {
     expect(find.text('Classes'), findsNothing);
     expect(find.text('Next 15 days'), findsNothing);
     expect(find.text('Hindustani vocals for beginners'), findsOneWidget);
+    for (var step = 0; step < 6; step++) {
+      final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pump();
+      await tester.pump();
+    }
     expect(find.text('Upcoming competitions'), findsOneWidget);
     expect(find.text('View all'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Demo'));
     await tester.tap(find.text('Demo'));
     await tester.pump();
     expect(find.text('Hindustani demo, one raag'), findsOneWidget);
     expect(find.text('No demo classes yet'), findsNothing);
 
+    await tester.ensureVisible(find.text('Request'));
     await tester.tap(find.text('Request'));
     await tester.pump();
     expect(find.text('Hindustani evening batch'), findsOneWidget);
@@ -193,6 +214,59 @@ void main() {
     await tester.pump();
     expect(find.text('Competitions'), findsOneWidget);
     expect(find.text('Open mic, Indiranagar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('scrolling a tab loads the next page once', (tester) async {
+    tester.view.physicalSize = const Size(390, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final listings = [
+      for (var index = 0; index < 25; index++)
+        {
+          'id': 'page_$index',
+          'listing_type': 'online',
+          'type': 'online_class',
+          'title': 'Paged class ${index + 1}',
+          'category': 'music',
+          'creatorName': 'Ada',
+          'start_date': '2026-12-10',
+          'thumb_ref': 'asset:assets/images/guitar.jpg',
+          'image_ref': 'asset:assets/images/vocals.jpg',
+        },
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: ListView(
+            children: [
+              HomeDirectoryTabs(
+                listings: listings,
+                physicalCity: 'Bangalore',
+                eventCity: 'Bangalore',
+                initialTab: 'Online',
+                locate: false,
+                onOpenListing: (_) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Paged class 1'), findsOneWidget);
+    expect(find.text('Paged class 21'), findsNothing);
+    for (var step = 0; step < 4; step++) {
+      final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pump();
+    }
+    expect(find.text('Paged class 21'), findsOneWidget);
+    expect(find.text('Paged class 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

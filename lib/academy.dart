@@ -1269,6 +1269,7 @@ Future<String> createAcademyForListing({
   required String address,
   required String ownerId,
   String? imageRef,
+  String? thumbRef,
 }) async {
   final ref = firestore.collection('academies').doc();
   await ref.set({
@@ -1277,6 +1278,7 @@ Future<String> createAcademyForListing({
     'ownerId': ownerId,
     'listingId': listingId,
     if (imageRef != null && imageRef.isNotEmpty) 'image_ref': imageRef,
+    if (thumbRef != null && thumbRef.isNotEmpty) 'thumb_ref': thumbRef,
     'createdAt': FieldValue.serverTimestamp(),
   });
   await firestore.collection('listings').doc(listingId).set({

@@ -60,6 +60,85 @@ void main() {
     await _loadShotFonts();
     await _capture(tester);
   }, skip: Platform.environment['HOME_SHOTS'] != '1', timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('capture a paged tab and a thumbnail card', (tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _loadShotFonts();
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final listings = [
+      for (var index = 0; index < 25; index++)
+        {
+          'id': 'page_$index',
+          'listing_type': 'online',
+          'type': 'online_class',
+          'title': 'Online class ${index + 1}',
+          'category': 'music',
+          'creatorName': 'Ada',
+          'start_date': '2026-12-10',
+          'thumb_ref': 'asset:assets/images/guitar.jpg',
+          'image_ref': 'asset:assets/images/vocals.jpg',
+        },
+    ];
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const Key('home-shot'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: _shotTheme(),
+          home: Scaffold(
+            body: ListView(
+              children: [
+                HomeDirectoryTabs(
+                  listings: listings,
+                  physicalCity: 'Bangalore',
+                  eventCity: 'Bangalore',
+                  initialTab: 'Online',
+                  locate: false,
+                  onOpenListing: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    for (var step = 0; step < 4; step++) {
+      final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('Online class 21'));
+    await tester.pump();
+    expect(find.text('Online class 21'), findsOneWidget);
+    expect(find.text('Online class 1'), findsOneWidget);
+    final context = tester.element(find.byType(MaterialApp));
+    await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/images/guitar.jpg'),
+        context,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.text('Online class 1'), findsOneWidget);
+    final element = tester.element(find.byKey(const Key('home-shot')));
+    var renderObject = element.renderObject!;
+    while (!renderObject.isRepaintBoundary) {
+      renderObject = renderObject.parent!;
+    }
+    final image = (renderObject as RenderRepaintBoundary).toImageSync();
+    final bytes = await tester.runAsync(
+      () => image.toByteData(format: ui.ImageByteFormat.png),
+    );
+    final png = bytes!.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+    final file = File('docs/screenshots/home-tab-page-two.png');
+    file.parent.createSync(recursive: true);
+    file.writeAsBytesSync(png, flush: true);
+  }, skip: Platform.environment['HOME_SHOTS'] != '1', timeout: const Timeout(Duration(minutes: 2)));
 }
 
 Future<void> _capture(WidgetTester tester) async {

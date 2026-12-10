@@ -471,25 +471,40 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       final acceptsPhoto =
           format == 'online' || format == 'physical' || format == 'event';
       var imageRef = (widget.existing?['image_ref'] ?? '').toString();
+      var thumbRef = (widget.existing?['thumb_ref'] ?? '').toString();
       if (imageRef.isEmpty) imageRef = '';
+      if (thumbRef.isEmpty) thumbRef = '';
       if (!acceptsPhoto) {
         final existingType = (widget.existing?['listing_type'] ?? '')
             .toString();
         if (existingType != format) {
           imageRef = '';
+          thumbRef = '';
           clearPhoto = true;
         }
       } else if (clearPhoto) {
         if (imageRef.isNotEmpty && !imageRef.startsWith('asset:')) {
           await imageStore.delete(imageRef);
         }
+        if (thumbRef.isNotEmpty && !thumbRef.startsWith('asset:')) {
+          await imageStore.delete(thumbRef);
+        }
         imageRef = '';
+        thumbRef = '';
       } else if (selectedPhoto != null) {
-        final jpeg = compressForUpload(await selectedPhoto!.readAsBytes());
+        final raw = await selectedPhoto!.readAsBytes();
         if (imageRef.isNotEmpty && !imageRef.startsWith('asset:')) {
           await imageStore.delete(imageRef);
         }
-        imageRef = await imageStore.save(jpeg: jpeg, ownerUid: user.uid);
+        if (thumbRef.isNotEmpty && !thumbRef.startsWith('asset:')) {
+          await imageStore.delete(thumbRef);
+        }
+        final stored = await imageStore.saveWithThumbnail(
+          jpeg: raw,
+          ownerUid: user.uid,
+        );
+        imageRef = stored.imageId;
+        thumbRef = stored.thumbId;
       }
       final legacyType = switch (format) {
         'physical' => 'offline_class',
@@ -533,6 +548,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             'description': description.text.trim(),
             'about_master': aboutMaster.text.trim(),
             if (imageRef.isNotEmpty) 'image_ref': imageRef,
+            if (thumbRef.isNotEmpty) 'thumb_ref': thumbRef,
             if ((format == 'online' || format == 'physical') && isDemo)
               'is_demo': true,
             if (!clearPhoto &&
@@ -636,6 +652,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
           address: address,
           ownerId: user.uid,
           imageRef: imageRef.isEmpty ? null : imageRef,
+          thumbRef: thumbRef.isEmpty ? null : thumbRef,
         );
       }
       if (mounted) Navigator.of(context, rootNavigator: true).pop(true);

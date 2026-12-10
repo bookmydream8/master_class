@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'home_catalogue.dart';
+import 'listing_pages.dart';
 import 'madhura_board.dart' as board;
 import 'madhura_detail.dart';
 import 'pinned_logo_header.dart';
@@ -348,73 +349,55 @@ class CompetitionsPage extends StatefulWidget {
 
 class _CompetitionsPageState extends State<CompetitionsPage> {
   late String city = widget.initialCity;
-  int shown = cataloguePageSize;
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = AppPalette.of(context);
     final items = widget.listings.where((item) {
       if (board.listingFormat(item) != 'competition') return false;
       return listingInCity(item, city);
     }).toList()..sort(compareUpcoming);
-    return _DatedCatalogue(
-      title: 'Competitions',
-      empty: 'No competitions for this city.',
-      city: city,
-      items: items,
-      shown: shown,
-      onCity: (value) => setState(() {
-        city = value;
-        shown = cataloguePageSize;
-      }),
-      onMore: () => setState(() => shown += cataloguePageSize),
-    );
-  }
-}
-
-class _DatedCatalogue extends StatelessWidget {
-  const _DatedCatalogue({
-    required this.title,
-    required this.empty,
-    required this.city,
-    required this.items,
-    required this.shown,
-    required this.onCity,
-    required this.onMore,
-  });
-
-  final String title;
-  final String empty;
-  final String city;
-  final List<Map<String, dynamic>> items;
-  final int shown;
-  final ValueChanged<String> onCity;
-  final VoidCallback onMore;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    final visible = items.take(shown).toList();
     return PinnedLogoPage(
       children: [
-        Text(title, style: text.headlineSmall),
-        const SizedBox(height: 4),
-        Text(
-          'Upcoming first, soonest first',
-          style: text.bodySmall?.copyWith(color: colors.muted),
+        PageWindow<Map<String, dynamic>>(
+          key: ValueKey(city),
+          localItems: items,
+          remote: listingFirebaseReady(),
+          loadRemote: (cursor) => fetchListingPage(
+            listingsByType('competition'),
+            cursor,
+            include: (item) =>
+                board.listingFormat(item) == 'competition' &&
+                listingInCity(item, city),
+          ),
+          idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Competitions', style: text.headlineSmall),
+              const SizedBox(height: 4),
+              Text(
+                'Upcoming first, soonest first',
+                style: text.bodySmall?.copyWith(color: colors.muted),
+              ),
+              const SizedBox(height: 12),
+              CityMenu(
+                city: city,
+                onChanged: (value) => setState(() => city = value),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+          empty: Text(
+            'No competitions for this city.',
+            style: text.bodyMedium?.copyWith(color: colors.muted),
+          ),
+          itemBuilder: (data) => _DatedRow(
+            data: data,
+            onOpen: () => showMasterClassDetails(context, data),
+          ),
         ),
-        const SizedBox(height: 12),
-        CityMenu(city: city, onChanged: onCity),
-        const SizedBox(height: 12),
-        if (visible.isEmpty)
-          Text(empty, style: text.bodyMedium?.copyWith(color: colors.muted))
-        else
-          for (final data in visible)
-            _DatedRow(
-              data: data,
-              onOpen: () => showMasterClassDetails(context, data),
-            ),
-        if (visible.length < items.length) ShowMoreButton(onPressed: onMore),
       ],
     );
   }
