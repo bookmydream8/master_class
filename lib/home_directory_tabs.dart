@@ -1,13 +1,12 @@
 import 'dart:math';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'card_thumb.dart';
-import 'firestore_database.dart';
 import 'home_catalogue.dart' show CourseCard;
+import 'listing_pages.dart';
 import 'madhura_board.dart' as board;
 import 'nearby_home.dart';
 import 'request_board.dart';
@@ -174,10 +173,7 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
     with AutomaticKeepAliveClientMixin {
   static const _tabs = homeTabNames;
   late int _selected = _startIndex();
-  bool _expanded = false;
   GeoPointKm? _origin;
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _requests;
-  late Future<List<NearbyAcademy>> _academies = _loadAcademies();
   final _tabKeys = List.generate(_tabs.length, (_) => GlobalKey());
 
   @override
@@ -209,52 +205,6 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
   }
 
   @override
-  void didUpdateWidget(covariant HomeDirectoryTabs oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.physicalCity != widget.physicalCity) {
-      _academies = _loadAcademies();
-    }
-  }
-
-  Future<List<NearbyAcademy>> _loadAcademies() async {
-    final preview = widget.previewAcademies;
-    if (preview != null) return preview;
-    try {
-      if (!directoryFirebaseReady()) {
-        final ranked = rankAcademies(
-          sampleNearbyAcademies(),
-          origin: cityCenter(widget.physicalCity),
-          city: widget.physicalCity,
-        );
-        return ranked;
-      }
-      final places = await loadNearbyAcademies();
-      final ranked = rankAcademies(
-        places,
-        origin: _origin ?? cityCenter(widget.physicalCity),
-        city: widget.physicalCity,
-      );
-      return ranked;
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  List<Map<String, dynamic>> _mergedRequests(
-    List<Map<String, dynamic>> remote,
-  ) {
-    final byId = <String, Map<String, dynamic>>{};
-    for (final item in widget.listings.where(isClassRequest)) {
-      final id = (item['id'] ?? item['title'] ?? '').toString();
-      byId[id] = item;
-    }
-    for (final item in remote) {
-      byId[(item['id'] ?? '').toString()] = item;
-    }
-    return requestListings(byId.values, city: widget.physicalCity);
-  }
-
-  @override
   Widget build(BuildContext context) {
     super.build(context);
     final scheme = Theme.of(context).colorScheme;
@@ -275,10 +225,7 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
                     color: _tabTint(_tabs[index]),
                     ink: _tabInk(_tabs[index]),
                     onTap: () {
-                      setState(() {
-                        _selected = index;
-                        _expanded = false;
-                      });
+                      setState(() => _selected = index);
                       widget.onTabSelected?.call(_tabs[index]);
                       WidgetsBinding.instance.addPostFrameCallback(
                         (_) => _revealTab(),
@@ -295,49 +242,34 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
         if (selected == 'Online')
           _OnlineCards(
             items: onlineTabListings(widget.listings),
-            expanded: _expanded,
             onOpen: widget.onOpenListing,
-            onToggle: () => setState(() => _expanded = !_expanded),
           )
         else if (selected == 'Demo')
           _DemoCards(
             items: demoTabListings(widget.listings),
-            expanded: _expanded,
             onOpen: widget.onOpenListing,
-            onToggle: () => setState(() => _expanded = !_expanded),
           )
         else if (selected == 'Request')
-          _RequestTab(
-            listings: widget.listings,
-            city: widget.physicalCity,
-            expanded: _expanded,
-            onToggle: () => setState(() => _expanded = !_expanded),
-            requests: _requests,
-            onListen: (stream) => _requests = stream,
-            merge: _mergedRequests,
-          )
+          _RequestTab(listings: widget.listings, city: widget.physicalCity)
         else if (selected == 'Physical')
           _PhysicalTab(
             listings: widget.listings,
             city: widget.physicalCity,
             origin: _origin,
-            expanded: _expanded,
             onOpen: widget.onOpenListing,
-            onToggle: () => setState(() => _expanded = !_expanded),
           )
         else if (selected == 'Academy')
           _AcademyTab(
-            academies: _academies,
             listings: widget.listings,
-            expanded: _expanded,
-            onToggle: () => setState(() => _expanded = !_expanded),
+            city: widget.physicalCity,
+            origin: _origin,
+            preview: widget.previewAcademies,
           )
         else
           _EventRows(
             items: eventTabListings(widget.listings, widget.eventCity),
-            expanded: _expanded,
+            city: widget.eventCity,
             onOpen: widget.onOpenListing,
-            onToggle: () => setState(() => _expanded = !_expanded),
           ),
       ],
     );
@@ -393,135 +325,103 @@ class _TabButton extends StatelessWidget {
 }
 
 class _OnlineCards extends StatelessWidget {
-  const _OnlineCards({
-    required this.items,
-    required this.expanded,
-    required this.onOpen,
-    required this.onToggle,
-  });
+  const _OnlineCards({required this.items, required this.onOpen});
 
   final List<Map<String, dynamic>> items;
-  final bool expanded;
   final ValueChanged<Map<String, dynamic>> onOpen;
-  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return const DirectoryEmpty(
+    return PageWindow<Map<String, dynamic>>(
+      localItems: items,
+      remote: listingFirebaseReady(),
+      loadRemote: (cursor) => fetchListingPage(
+        listingsByType('online'),
+        cursor,
+        include: (item) => onlineTabListings([item]).isNotEmpty,
+      ),
+      idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
+      empty: const DirectoryEmpty(
         title: 'No online classes yet',
         message: 'Online sessions will show up here.',
         tint: Color(0xFFE9F1FF),
         icon: Icons.laptop_mac_outlined,
-      );
-    }
-    final visible = expanded ? items : items.take(2);
-    return Column(
-      children: [
-        for (final item in visible)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: CourseCard(data: item, onTap: () => onOpen(item)),
-          ),
-        if (items.length > 2)
-          TextButton(
-            onPressed: onToggle,
-            child: Text(expanded ? 'Fewer' : 'More'),
-          ),
-      ],
+      ),
+      itemBuilder: (item) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: CourseCard(data: item, onTap: () => onOpen(item)),
+      ),
     );
   }
 }
 
 class _DemoCards extends StatelessWidget {
-  const _DemoCards({
-    required this.items,
-    required this.expanded,
-    required this.onOpen,
-    required this.onToggle,
-  });
+  const _DemoCards({required this.items, required this.onOpen});
 
   final List<Map<String, dynamic>> items;
-  final bool expanded;
   final ValueChanged<Map<String, dynamic>> onOpen;
-  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return const DirectoryEmpty(
+    final text = Theme.of(context).textTheme;
+    return PageWindow<Map<String, dynamic>>(
+      localItems: items,
+      remote: listingFirebaseReady(),
+      loadRemote: (cursor) => fetchListingPage(
+        demoListingsQuery(),
+        cursor,
+        include: (item) => demoTabListings([item]).isNotEmpty,
+      ),
+      idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
+      empty: const DirectoryEmpty(
         title: 'No demo classes yet',
         message: 'Trial and demo sessions will show up here.',
         tint: Color(0xFFE4D6FB),
         icon: Icons.play_circle_outline,
-      );
-    }
-    final visible = expanded ? items : items.take(3);
-    final text = Theme.of(context).textTheme;
-    return Column(
-      children: [
-        for (final item in visible)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: const Color(0xFFF1EBFC),
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => onOpen(item),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDED0F7),
-                          borderRadius: BorderRadius.circular(14),
+      ),
+      itemBuilder: (item) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: const Color(0xFFF1EBFC),
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => onOpen(item),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  CardThumb(data: item, width: 58, height: 58),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (item['title'] ?? 'Demo class').toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          color: Color(0xFF4526AA),
-                          size: 32,
+                        const SizedBox(height: 4),
+                        Text(
+                          '${board.listingFormat(item) == 'online' ? 'Online' : 'Physical'} demo · ${listingWhenLabel(item)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall,
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              (item['title'] ?? 'Demo class').toString(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${board.listingFormat(item) == 'online' ? 'Online' : 'Physical'} demo · ${listingWhenLabel(item)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                ],
               ),
             ),
           ),
-        if (items.length > 3)
-          TextButton(
-            onPressed: onToggle,
-            child: Text(expanded ? 'Fewer' : 'More'),
-          ),
-      ],
+        ),
+      ),
     );
   }
 }
@@ -529,52 +429,47 @@ class _DemoCards extends StatelessWidget {
 class _EventRows extends StatelessWidget {
   const _EventRows({
     required this.items,
-    required this.expanded,
+    required this.city,
     required this.onOpen,
-    required this.onToggle,
   });
 
   final List<Map<String, dynamic>> items;
-  final bool expanded;
+  final String city;
   final ValueChanged<Map<String, dynamic>> onOpen;
-  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return const DirectoryEmpty(
+    return PageWindow<Map<String, dynamic>>(
+      localItems: items,
+      remote: listingFirebaseReady(),
+      loadRemote: (cursor) => fetchListingPage(
+        listingsByType('event'),
+        cursor,
+        include: (item) => eventTabListings([item], city).isNotEmpty,
+      ),
+      idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
+      empty: const DirectoryEmpty(
         title: 'No events coming up',
         message: 'Events in this city will show up here.',
         tint: Color(0xFFFFE8ED),
         icon: Icons.event_outlined,
-      );
-    }
-    final visible = expanded ? items : items.take(3);
-    return Column(
-      children: [
-        for (final item in visible)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: CardThumb(data: item, width: 72, height: 54),
-            title: Text(
-              (item['title'] ?? 'Event').toString(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              listingWhenLabel(item),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => onOpen(item),
-          ),
-        if (items.length > 3)
-          TextButton(
-            onPressed: onToggle,
-            child: Text(expanded ? 'Fewer' : 'More'),
-          ),
-      ],
+      ),
+      itemBuilder: (item) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: CardThumb(data: item, width: 72, height: 54),
+        title: Text(
+          (item['title'] ?? 'Event').toString(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          listingWhenLabel(item),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => onOpen(item),
+      ),
     );
   }
 }
@@ -650,80 +545,10 @@ class _PastelClassCard extends StatelessWidget {
 }
 
 class _RequestTab extends StatelessWidget {
-  const _RequestTab({
-    required this.listings,
-    required this.city,
-    required this.expanded,
-    required this.onToggle,
-    required this.requests,
-    required this.onListen,
-    required this.merge,
-  });
+  const _RequestTab({required this.listings, required this.city});
 
   final List<Map<String, dynamic>> listings;
   final String city;
-  final bool expanded;
-  final VoidCallback onToggle;
-  final Stream<QuerySnapshot<Map<String, dynamic>>>? requests;
-  final ValueChanged<Stream<QuerySnapshot<Map<String, dynamic>>>> onListen;
-  final List<Map<String, dynamic>> Function(List<Map<String, dynamic>> remote)
-  merge;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!directoryFirebaseReady()) {
-      return _RequestList(
-        items: merge(const []),
-        expanded: expanded,
-        onToggle: onToggle,
-      );
-    }
-    final stream =
-        requests ??
-        firestore
-            .collection('listings')
-            .where('listing_kind', isEqualTo: 'class_request')
-            .limit(80)
-            .snapshots();
-    if (requests == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => onListen(stream));
-    }
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: stream,
-      builder: (context, snapshot) {
-        if (snapshot.hasError && !snapshot.hasData) {
-          return _RequestList(
-            items: merge(const []),
-            expanded: expanded,
-            onToggle: onToggle,
-          );
-        }
-        final remote = <Map<String, dynamic>>[
-          for (final doc
-              in snapshot.data?.docs ??
-                  const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
-            {...doc.data(), 'id': doc.id},
-        ];
-        return _RequestList(
-          items: merge(remote),
-          expanded: expanded,
-          onToggle: onToggle,
-        );
-      },
-    );
-  }
-}
-
-class _RequestList extends StatelessWidget {
-  const _RequestList({
-    required this.items,
-    required this.expanded,
-    required this.onToggle,
-  });
-
-  final List<Map<String, dynamic>> items;
-  final bool expanded;
-  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -747,30 +572,23 @@ class _RequestList extends StatelessWidget {
         ],
       ),
     );
-    if (items.isEmpty) {
-      return Column(
-        children: [
-          intro,
-          const DirectoryEmpty(
-            title: 'No class requests yet',
-            message: 'Learner requests will show up here.',
-            tint: Color(0xFFFFF1D5),
-            icon: Icons.campaign_outlined,
-          ),
-        ],
-      );
-    }
-    final visible = expanded ? items : items.take(3);
-    return Column(
-      children: [
-        intro,
-        for (final item in visible) RequestCard(data: item),
-        if (items.length > 3)
-          TextButton(
-            onPressed: onToggle,
-            child: Text(expanded ? 'Fewer' : 'More'),
-          ),
-      ],
+    return PageWindow<Map<String, dynamic>>(
+      localItems: requestListings(listings, city: city),
+      remote: listingFirebaseReady(),
+      loadRemote: (cursor) => fetchListingPage(
+        requestListingsQuery(),
+        cursor,
+        include: (item) => requestListings([item], city: city).isNotEmpty,
+      ),
+      idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
+      header: intro,
+      empty: const DirectoryEmpty(
+        title: 'No class requests yet',
+        message: 'Learner requests will show up here.',
+        tint: Color(0xFFFFF1D5),
+        icon: Icons.campaign_outlined,
+      ),
+      itemBuilder: (item) => RequestCard(data: item),
     );
   }
 }
@@ -780,142 +598,155 @@ class _PhysicalTab extends StatelessWidget {
     required this.listings,
     required this.city,
     required this.origin,
-    required this.expanded,
     required this.onOpen,
-    required this.onToggle,
   });
 
   final List<Map<String, dynamic>> listings;
   final String city;
   final GeoPointKm? origin;
-  final bool expanded;
   final ValueChanged<Map<String, dynamic>> onOpen;
-  final VoidCallback onToggle;
 
-  @override
-  Widget build(BuildContext context) {
-    final sessions = rankPhysicalSessions(
+  List<Map<String, dynamic>> _local() => [
+    for (final session in rankPhysicalSessions(
       listings.where((item) => !isDemoListing(item)).toList(),
       today: DateTime.now(),
       origin: origin,
       city: city,
-    );
-    if (sessions.isEmpty) {
-      return const DirectoryEmpty(
+    ))
+      session.data,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return PageWindow<Map<String, dynamic>>(
+      localItems: _local(),
+      remote: listingFirebaseReady(),
+      loadRemote: (cursor) => fetchListingPage(
+        listingsByType('physical'),
+        cursor,
+        include: (item) =>
+            !isDemoListing(item) &&
+            rankPhysicalSessions(
+              [item],
+              today: DateTime.now(),
+              origin: origin,
+              city: city,
+            ).isNotEmpty,
+      ),
+      idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
+      empty: const DirectoryEmpty(
         title: 'No physical classes nearby',
         message: 'In-person sessions near you will show up here.',
         tint: Color(0xFFE7F6EF),
         icon: Icons.place_outlined,
-      );
-    }
-    final visible = expanded ? sessions : sessions.take(3).toList();
-    return Column(
-      children: [
-        PhysicalTicketList(sessions: visible, onOpen: onOpen),
-        if (sessions.length > 3)
-          TextButton(
-            onPressed: onToggle,
-            child: Text(expanded ? 'Fewer' : 'More'),
-          ),
-      ],
+      ),
+      itemBuilder: (item) {
+        final ranked = rankPhysicalSessions(
+          [item],
+          today: DateTime.now(),
+          origin: origin,
+          city: city,
+        );
+        if (ranked.isEmpty) return const SizedBox.shrink();
+        return PhysicalTicketList(sessions: ranked, onOpen: onOpen);
+      },
     );
   }
 }
 
 class _AcademyTab extends StatelessWidget {
   const _AcademyTab({
-    required this.academies,
     required this.listings,
-    required this.expanded,
-    required this.onToggle,
+    required this.city,
+    required this.origin,
+    this.preview,
   });
 
-  final Future<List<NearbyAcademy>> academies;
   final List<Map<String, dynamic>> listings;
-  final bool expanded;
-  final VoidCallback onToggle;
+  final String city;
+  final GeoPointKm? origin;
+  final List<NearbyAcademy>? preview;
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<NearbyAcademy>>(
-      future: academies,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const DirectoryEmpty(
-            title: 'Could not load academies',
-            message: 'Try again in a moment.',
-            tint: Color(0xFFD3ECF8),
-            icon: Icons.account_balance_outlined,
-          );
-        }
-        if (!snapshot.hasData) {
-          return const LinearProgressIndicator(minHeight: 2);
-        }
-        final places = snapshot.data!;
-        if (places.isEmpty) {
-          return const DirectoryEmpty(
-            title: 'No nearby academies with a location yet',
-            message: 'Academies with a saved location will show up here.',
-            tint: Color(0xFFD3ECF8),
-            icon: Icons.account_balance_outlined,
-          );
-        }
-        final visible = expanded ? places : places.take(4).toList();
+    final rankedPreview = rankAcademies(
+      preview ?? sampleNearbyAcademies(),
+      origin: origin ?? cityCenter(city),
+      city: city,
+    );
+    final remote = preview == null && listingFirebaseReady();
+    return PageWindow<NearbyAcademy>(
+      localItems: remote ? const [] : rankedPreview,
+      remote: remote,
+      loadRemote: (cursor) async {
+        final page = await loadNearbyAcademyPage(startAfter: cursor);
+        final ranked = rankAcademies(
+          page.places,
+          origin: origin ?? cityCenter(city),
+          city: city,
+        );
+        return RemotePage(
+          items: ranked,
+          cursor: page.cursor,
+          hasMore: page.hasMore,
+        );
+      },
+      idOf: (place) => '${place.id}|${place.branchId}',
+      empty: const DirectoryEmpty(
+        title: 'No nearby academies with a location yet',
+        message: 'Academies with a saved location will show up here.',
+        tint: Color(0xFFD3ECF8),
+        icon: Icons.account_balance_outlined,
+      ),
+      itemBuilder: (place) {
+        final photo = place.thumbUrl.isNotEmpty ? place.thumbUrl : place.imageUrl;
+        final remotePhoto = photo.startsWith('http');
         return Column(
           children: [
-            for (final place in visible) ...[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CardThumb(
-                  imageRef: place.imageUrl.startsWith('http')
-                      ? ''
-                      : place.imageUrl,
-                  url: place.imageUrl.startsWith('http') ? place.imageUrl : '',
-                  categoryId: 'academy',
-                  width: 72,
-                  height: 54,
-                ),
-                title: Text(
-                  place.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  [
-                    if (place.branchName.isNotEmpty) place.branchName,
-                    if (place.city.isNotEmpty) place.city,
-                    '${place.classCount} ${place.classCount == 1 ? 'class' : 'classes'}',
-                    if (place.km != null) formatDistance(place.km!),
-                  ].join(' · '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        NearbyAcademyPreview(place: place, listings: listings),
-                  ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CardThumb(
+                imageRef: remotePhoto ? '' : photo,
+                url: remotePhoto ? photo : '',
+                categoryId: 'academy',
+                width: 72,
+                height: 54,
+              ),
+              title: Text(
+                place.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                [
+                  if (place.branchName.isNotEmpty) place.branchName,
+                  if (place.city.isNotEmpty) place.city,
+                  '${place.classCount} ${place.classCount == 1 ? 'class' : 'classes'}',
+                  if (place.km != null) formatDistance(place.km!),
+                ].join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      NearbyAcademyPreview(place: place, listings: listings),
                 ),
               ),
-              for (final post in academyBranchPosts(listings, place).take(2))
-                Padding(
-                  padding: const EdgeInsets.only(left: 82, bottom: 5),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Class: ${post['title'] ?? 'Untitled'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+            ),
+            for (final post in academyBranchPosts(listings, place).take(2))
+              Padding(
+                padding: const EdgeInsets.only(left: 82, bottom: 5),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Class: ${post['title'] ?? 'Untitled'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
-            ],
-            if (places.length > 4)
-              TextButton(
-                onPressed: onToggle,
-                child: Text(expanded ? 'Fewer' : 'More'),
               ),
           ],
         );

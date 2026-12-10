@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,40 @@ void main() {
     final decoded = img.decodeJpg(small)!;
     expect(decoded.width, lessThanOrEqualTo(800));
     expect(decoded.height, lessThanOrEqualTo(800));
+  });
+
+  test('thumbnails stay near 300px and 20KB', () {
+    final picture = img.Image(width: 1400, height: 900);
+    img.fill(picture, color: img.ColorRgb8(20, 140, 90));
+    final raw = Uint8List.fromList(img.encodeJpg(picture, quality: 95));
+    final thumb = compressThumbnail(raw);
+    expect(thumb.length, lessThanOrEqualTo(maxThumbBytes));
+    final decoded = img.decodeJpg(thumb)!;
+    expect(decoded.width, lessThanOrEqualTo(300));
+    expect(decoded.height, lessThanOrEqualTo(300));
+  });
+
+  test('a restarted store reads the image from disk', () async {
+    final dir = await Directory.systemTemp.createTemp('image-cache');
+    addTearDown(() => dir.delete(recursive: true));
+    final disk = FileImageDiskCache(dir, maxBytes: 100);
+    final bytes = Uint8List.fromList([7, 8, 9, 10]);
+    await disk.write('pic', bytes);
+    final restarted = FirestoreImageStore()..diskCache = disk;
+    expect(await restarted.load('pic'), bytes);
+    await restarted.delete('pic');
+    expect(await disk.read('pic'), isNull);
+  });
+
+  test('the disk cache drops the oldest files past its cap', () async {
+    final dir = await Directory.systemTemp.createTemp('image-lru');
+    addTearDown(() => dir.delete(recursive: true));
+    final disk = FileImageDiskCache(dir, maxBytes: 30);
+    await disk.write('old', Uint8List(20));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await disk.write('new', Uint8List(20));
+    expect(await disk.read('old'), isNull);
+    expect((await disk.read('new'))!.length, 20);
   });
 
   test('memory store keeps bytes by id', () async {

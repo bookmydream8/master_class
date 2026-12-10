@@ -45,6 +45,13 @@ String listingPhoto(Map<String, dynamic> data) {
   return listingImageUrl(data);
 }
 
+/// Card-sized photo: thumbnail, then the full uploaded photo, then a URL.
+String listingThumb(Map<String, dynamic> data) {
+  final thumb = (data['thumb_ref'] ?? '').toString().trim();
+  if (thumb.isNotEmpty) return thumb;
+  return listingPhoto(data);
+}
+
 /// Rounded cover photo. Uploaded photo, then a remote URL, then a bundled photo.
 class CardThumb extends StatelessWidget {
   const CardThumb({
@@ -70,9 +77,14 @@ class CardThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final full = imageRef.isNotEmpty
+        ? imageRef
+        : (data['image_ref'] ?? '').toString().trim();
+    final thumb = (data['thumb_ref'] ?? '').toString().trim();
+    // An explicit imageRef is the detail photo. Cards prefer the thumbnail.
     final ref = imageRef.isNotEmpty
         ? imageRef
-        : (data['image_ref'] ?? '').toString();
+        : (thumb.isNotEmpty ? thumb : full);
     final remote = url.isNotEmpty ? url : listingImageUrl(data);
     final category = categoryId.isNotEmpty
         ? categoryId
@@ -265,8 +277,10 @@ class ListingBanner extends StatelessWidget {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : 360.0;
+        final full = (data['image_ref'] ?? '').toString().trim();
         return CardThumb(
           data: data,
+          imageRef: full,
           width: width,
           height: height,
           radius: 20,

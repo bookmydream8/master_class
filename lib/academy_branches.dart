@@ -54,8 +54,14 @@ Future<void> createIndependentAcademy(BuildContext context) async {
       'createdAt': FieldValue.serverTimestamp(),
     });
     if (photo != null) {
-      final imageId = await imageStore.save(jpeg: photo!, ownerUid: user.uid);
-      await doc.update({'image_ref': imageId});
+      final stored = await imageStore.saveWithThumbnail(
+        jpeg: photo!,
+        ownerUid: user.uid,
+      );
+      await doc.update({
+        'image_ref': stored.imageId,
+        'thumb_ref': stored.thumbId,
+      });
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -105,15 +111,29 @@ Future<void> editAcademyPhoto(BuildContext context, String academyId) async {
   if (accepted != true || !touched) return;
   try {
     final doc = firestore.collection('academies').doc(academyId);
-    final existing = ((await doc.get()).data()?['image_ref'] ?? '').toString();
+    final data = (await doc.get()).data();
+    final existing = (data?['image_ref'] ?? '').toString();
+    final existingThumb = (data?['thumb_ref'] ?? '').toString();
     if (existing.isNotEmpty && !existing.startsWith('asset:')) {
       await imageStore.delete(existing);
     }
+    if (existingThumb.isNotEmpty && !existingThumb.startsWith('asset:')) {
+      await imageStore.delete(existingThumb);
+    }
     if (photo == null) {
-      await doc.update({'image_ref': FieldValue.delete()});
+      await doc.update({
+        'image_ref': FieldValue.delete(),
+        'thumb_ref': FieldValue.delete(),
+      });
     } else {
-      final imageId = await imageStore.save(jpeg: photo!, ownerUid: user.uid);
-      await doc.update({'image_ref': imageId});
+      final stored = await imageStore.saveWithThumbnail(
+        jpeg: photo!,
+        ownerUid: user.uid,
+      );
+      await doc.update({
+        'image_ref': stored.imageId,
+        'thumb_ref': stored.thumbId,
+      });
     }
     if (context.mounted) {
       ScaffoldMessenger.of(

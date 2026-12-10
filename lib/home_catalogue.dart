@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'app_theme.dart';
+import 'card_thumb.dart';
 import 'category_style.dart';
 import 'home_illustrations.dart';
 import 'firestore_database.dart';
@@ -48,7 +49,6 @@ class CourseCard extends StatelessWidget {
         categoryId;
     final fresh = postedToday(data) || postedYesterday(data);
     final live = isLiveClass(data);
-    final imageUrl = (data['image_url'] ?? '').toString();
 
     final card = Material(
       color: colors.card,
@@ -69,7 +69,16 @@ class CourseCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _Cover(url: imageUrl, tint: tint, icon: style.icon, ink: ink),
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => CardThumb(
+                        data: data,
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                        radius: 0,
+                      ),
+                    ),
+                  ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -1798,7 +1807,7 @@ class HomeCatalogue extends StatelessWidget {
       stream: firestore
           .collection('listings')
           .orderBy('updatedAt', descending: true)
-          .limit(40)
+          .limit(20)
           .snapshots(),
       builder: (context, snapshot) {
         final live = (snapshot.data?.docs ?? [])
@@ -2452,7 +2461,11 @@ class FreshPostsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: firestore.collection('listings').limit(40).snapshots(),
+      stream: firestore
+          .collection('listings')
+          .orderBy('updatedAt', descending: true)
+          .limit(20)
+          .snapshots(),
       builder: (context, snapshot) {
         final live = (snapshot.data?.docs ?? [])
             .map((doc) => {...doc.data(), 'id': doc.id})

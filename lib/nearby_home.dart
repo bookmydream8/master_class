@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -8,7 +9,7 @@ import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'category_style.dart';
 import 'category_photos.dart';
-import 'firestore_database.dart';
+import 'listing_pages.dart';
 import 'madhura_board.dart' show listingFormat, listingPrice;
 import 'pinned_logo_header.dart';
 
@@ -31,6 +32,7 @@ class NearbyAcademy {
     this.km,
     this.rating,
     this.imageUrl = '',
+    this.thumbUrl = '',
   });
 
   final String id;
@@ -44,6 +46,7 @@ class NearbyAcademy {
   final double? km;
   final double? rating;
   final String imageUrl;
+  final String thumbUrl;
 
   NearbyAcademy copyWith({double? km}) => NearbyAcademy(
     id: id,
@@ -57,6 +60,7 @@ class NearbyAcademy {
     km: km ?? this.km,
     rating: rating,
     imageUrl: imageUrl,
+    thumbUrl: thumbUrl,
   );
 }
 
@@ -274,9 +278,21 @@ Future<GeoPointKm?> deviceOrigin(String city) async {
   return cityCenter(city);
 }
 
-Future<List<NearbyAcademy>> loadNearbyAcademies() async {
+Future<List<NearbyAcademy>> loadNearbyAcademies() async =>
+    (await loadNearbyAcademyPage()).places;
+
+Future<({
+  List<NearbyAcademy> places,
+  DocumentSnapshot<Map<String, dynamic>>? cursor,
+  bool hasMore,
+})> loadNearbyAcademyPage({
+  DocumentSnapshot<Map<String, dynamic>>? startAfter,
+  int limit = homePageSize,
+}) async {
   try {
-    final academies = await firestore.collection('academies').limit(40).get();
+    var query = academiesPageQuery().limit(limit);
+    if (startAfter != null) query = query.startAfterDocument(startAfter);
+    final academies = await query.get();
     final branchSnapshots = await Future.wait(
       academies.docs.map(
         (academy) => academy.reference.collection('branches').limit(12).get(),
@@ -301,6 +317,7 @@ Future<List<NearbyAcademy>> loadNearbyAcademies() async {
             lat: lat ?? 0,
             lng: lng ?? 0,
             imageUrl: listingPhoto(data),
+            thumbUrl: listingThumb(data),
           ),
         );
         continue;
@@ -331,13 +348,24 @@ Future<List<NearbyAcademy>> loadNearbyAcademies() async {
             imageUrl: listingPhoto(branchData).isNotEmpty
                 ? listingPhoto(branchData)
                 : listingPhoto(data),
+            thumbUrl: listingThumb(branchData).isNotEmpty
+                ? listingThumb(branchData)
+                : listingThumb(data),
           ),
         );
       }
     }
-    return places;
+    return (
+      places: places,
+      cursor: academies.docs.isEmpty ? startAfter : academies.docs.last,
+      hasMore: academies.docs.length == limit,
+    );
   } catch (_) {
-    return sampleNearbyAcademies();
+    return (
+      places: sampleNearbyAcademies(),
+      cursor: startAfter,
+      hasMore: false,
+    );
   }
 }
 
