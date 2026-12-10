@@ -17,6 +17,7 @@ import 'class_reminders.dart';
 import 'listing_expiry.dart';
 import 'madhura_board.dart' as board;
 import 'image_store.dart';
+import 'listing_visibility.dart';
 import 'profile_photo.dart';
 import 'spark_pages.dart';
 
@@ -97,6 +98,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   XFile? selectedPhoto;
   bool clearPhoto = false;
   bool isDemo = false;
+  bool hideAfterStart = true;
   bool choosingPhoto = false;
   String profilePhone = '';
   final title = TextEditingController();
@@ -141,6 +143,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     }
     isFree = data['is_free'] == true || data['priceType'] == 'free';
     isDemo = data['is_demo'] == true;
+    hideAfterStart = data['hide_after_start'] != false;
     feePeriod = data['fee_period'] == 'course' ? 'course' : 'month';
     title.text = (data['title'] ?? '').toString();
     description.text = (data['description'] ?? '').toString();
@@ -308,9 +311,9 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   }
 
   Future<void> _loadProfilePhone() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
     try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
       final profile =
           (await firestore.collection('profiles').doc(user.uid).get()).data();
       final value = (profile?['phoneNumber'] ?? '').toString().trim();
@@ -425,6 +428,10 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     }
     if (startDate == null) {
       setState(() => error = 'Select a start date.');
+      return;
+    }
+    if (format == 'online' && startTime == null) {
+      setState(() => error = 'Select a start time.');
       return;
     }
     if (expiryDate != null && expiryDate!.isBefore(startDate!)) {
@@ -551,6 +558,24 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             if (thumbRef.isNotEmpty) 'thumb_ref': thumbRef,
             if ((format == 'online' || format == 'physical') && isDemo)
               'is_demo': true,
+            if (format == 'online') 'hide_after_start': hideAfterStart,
+            'hidden': widget.existing?['hidden'] == true,
+            'listed_until': Timestamp.fromDate(
+              listedUntil(
+                hidden: widget.existing?['hidden'] == true,
+                hideAfterStart: hideAfterStart,
+                online: format == 'online',
+                start: startDate == null
+                    ? null
+                    : DateTime(
+                        startDate!.year,
+                        startDate!.month,
+                        startDate!.day,
+                        startTime?.hour ?? 0,
+                        startTime?.minute ?? 0,
+                      ),
+              ),
+            ),
             if (!clearPhoto &&
                 selectedPhoto == null &&
                 widget.existing?['image_base64'] is String)
@@ -1172,10 +1197,23 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                   },
                   child: Text(
                     startTime == null
-                        ? 'Select start time'
+                        ? (format == 'online'
+                              ? 'Select start time *'
+                              : 'Select start time')
                         : startTime!.format(context),
                   ),
                 ),
+                if (format == 'online')
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Hide from listing once class starts'),
+                    subtitle: const Text(
+                      'The class leaves Online and public lists at the start time. People who joined can still open it.',
+                    ),
+                    value: hideAfterStart,
+                    onChanged: (value) =>
+                        setState(() => hideAfterStart = value),
+                  ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: durationDays,
@@ -1296,14 +1334,15 @@ class _FormCard extends StatelessWidget {
     final colors = AppPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colors.card,
-          border: Border.all(color: colors.line),
+      child: Material(
+        color: colors.card,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.line),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Column(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -1314,6 +1353,7 @@ class _FormCard extends StatelessWidget {
             const SizedBox(height: 12),
             child,
           ],
+        ),
         ),
       ),
     );

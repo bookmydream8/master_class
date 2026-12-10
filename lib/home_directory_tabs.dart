@@ -7,6 +7,7 @@ import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'home_catalogue.dart' show CourseCard;
 import 'listing_pages.dart';
+import 'listing_visibility.dart';
 import 'madhura_board.dart' as board;
 import 'nearby_home.dart';
 import 'request_board.dart';
@@ -30,6 +31,7 @@ bool inHomeWindow(Map<String, dynamic> item) {
 List<Map<String, dynamic>> onlineTabListings(List<Map<String, dynamic>> items) {
   final rows = items.where((item) {
     if (isDemoListing(item) || isClassRequest(item)) return false;
+    if (!isPubliclyListed(item)) return false;
     return board.listingFormat(item) == 'online' && inHomeWindow(item);
   }).toList();
   rows.sort((a, b) => daysUntilStart(a).compareTo(daysUntilStart(b)));
@@ -39,6 +41,7 @@ List<Map<String, dynamic>> onlineTabListings(List<Map<String, dynamic>> items) {
 List<Map<String, dynamic>> demoTabListings(List<Map<String, dynamic>> items) {
   final rows = items.where((item) {
     if (!isDemoListing(item)) return false;
+    if (!isPubliclyListed(item)) return false;
     final format = board.listingFormat(item);
     if (format == 'competition' || format == 'event') return false;
     return inHomeWindow(item);
@@ -68,6 +71,7 @@ List<Map<String, dynamic>> eventTabListings(
 ) {
   final rows = items.where((item) {
     if (board.listingFormat(item) != 'event') return false;
+    if (!isPubliclyListed(item)) return false;
     final days = daysUntilStart(item);
     if (days < 0 || days > 15) return false;
     final listed = (item['city'] ?? '').toString();
@@ -336,7 +340,7 @@ class _OnlineCards extends StatelessWidget {
       localItems: items,
       remote: listingFirebaseReady(),
       loadRemote: (cursor) => fetchListingPage(
-        listingsByType('online'),
+        onlineListedQuery(DateTime.now()),
         cursor,
         include: (item) => onlineTabListings([item]).isNotEmpty,
       ),
@@ -368,7 +372,7 @@ class _DemoCards extends StatelessWidget {
       localItems: items,
       remote: listingFirebaseReady(),
       loadRemote: (cursor) => fetchListingPage(
-        demoListingsQuery(),
+        demoListedQuery(DateTime.now()),
         cursor,
         include: (item) => demoTabListings([item]).isNotEmpty,
       ),
@@ -445,7 +449,9 @@ class _EventRows extends StatelessWidget {
       loadRemote: (cursor) => fetchListingPage(
         listingsByType('event'),
         cursor,
-        include: (item) => eventTabListings([item], city).isNotEmpty,
+        include: (item) =>
+            isPubliclyListed(item) &&
+            eventTabListings([item], city).isNotEmpty,
       ),
       idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
       empty: const DirectoryEmpty(
@@ -573,12 +579,16 @@ class _RequestTab extends StatelessWidget {
       ),
     );
     return PageWindow<Map<String, dynamic>>(
-      localItems: requestListings(listings, city: city),
+      localItems: requestListings(listings, city: city)
+          .where(isPubliclyListed)
+          .toList(),
       remote: listingFirebaseReady(),
       loadRemote: (cursor) => fetchListingPage(
         requestListingsQuery(),
         cursor,
-        include: (item) => requestListings([item], city: city).isNotEmpty,
+        include: (item) =>
+            isPubliclyListed(item) &&
+            requestListings([item], city: city).isNotEmpty,
       ),
       idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
       header: intro,
@@ -608,7 +618,9 @@ class _PhysicalTab extends StatelessWidget {
 
   List<Map<String, dynamic>> _local() => [
     for (final session in rankPhysicalSessions(
-      listings.where((item) => !isDemoListing(item)).toList(),
+      listings
+          .where((item) => !isDemoListing(item) && isPubliclyListed(item))
+          .toList(),
       today: DateTime.now(),
       origin: origin,
       city: city,
@@ -625,6 +637,7 @@ class _PhysicalTab extends StatelessWidget {
         listingsByType('physical'),
         cursor,
         include: (item) =>
+            isPubliclyListed(item) &&
             !isDemoListing(item) &&
             rankPhysicalSessions(
               [item],

@@ -57,10 +57,19 @@ Query<Map<String, dynamic>> listingsByType(String listingType) => firestore
     .where('listing_type', isEqualTo: listingType)
     .orderBy('updatedAt', descending: true);
 
-Query<Map<String, dynamic>> demoListingsQuery() => firestore
+/// Online classes still inside their public window.
+Query<Map<String, dynamic>> onlineListedQuery(DateTime now) => firestore
+    .collection('listings')
+    .where('listing_type', isEqualTo: 'online')
+    .where('listed_until', isGreaterThan: Timestamp.fromDate(now))
+    .orderBy('listed_until');
+
+/// Demos still inside their public window, including online demos.
+Query<Map<String, dynamic>> demoListedQuery(DateTime now) => firestore
     .collection('listings')
     .where('is_demo', isEqualTo: true)
-    .orderBy('updatedAt', descending: true);
+    .where('listed_until', isGreaterThan: Timestamp.fromDate(now))
+    .orderBy('listed_until');
 
 Query<Map<String, dynamic>> requestListingsQuery() => firestore
     .collection('listings')
@@ -227,6 +236,7 @@ class _PageWindowState<T> extends State<PageWindow<T>> {
     setState(() => _loading = true);
     try {
       var guard = 0;
+      final target = _items.length + widget.pageSize;
       while (mounted && guard < 8) {
         guard++;
         final page = await widget.loadRemote!(_cursor);
@@ -245,7 +255,7 @@ class _PageWindowState<T> extends State<PageWindow<T>> {
           _hasMore = page.hasMore;
           _loading = false;
         });
-        if (page.items.isNotEmpty || !page.hasMore) break;
+        if (!page.hasMore || _items.length >= target) break;
       }
     } catch (_) {
       if (!mounted) return;

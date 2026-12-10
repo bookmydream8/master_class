@@ -290,6 +290,19 @@ service cloud.firestore {
     }
 
     // Online posts expire within 31 days of postedAt, or of renewedAt when renewed.
+    function listingVisibilityShape() {
+      let data = request.resource.data;
+      return (!data.keys().hasAny(['hidden']) || data.hidden is bool)
+        && (!data.keys().hasAny(['hide_after_start']) || data.hide_after_start is bool)
+        && (!data.keys().hasAny(['listed_until']) || data.listed_until is timestamp);
+    }
+
+    function ownerSetsVisibility() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['hidden', 'hide_after_start', 'listed_until'])
+        || resource.data.creatorId == request.auth.uid;
+    }
+
     function expiryWithinCap() {
       let data = request.resource.data;
       return !isOnlineListing(data)
@@ -502,8 +515,12 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 200
-        && expiryWithinCap();
-      allow update: if signedIn() && (
+        && expiryWithinCap()
+        && listingVisibilityShape();
+      allow update: if signedIn()
+        && listingVisibilityShape()
+        && ownerSetsVisibility()
+        && (
         (
           resource.data.creatorId == request.auth.uid
           && request.resource.data.creatorId == resource.data.creatorId

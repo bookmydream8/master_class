@@ -10,10 +10,12 @@ import 'class_roster.dart';
 import 'class_roster_pages.dart';
 import 'community_posts.dart';
 import 'firestore_database.dart';
+import 'listing_visibility.dart';
 import 'madhura_board.dart' show openClass;
 import 'madhura_post.dart';
 import 'pinned_logo_header.dart';
 import 'profile_photo.dart';
+import 'spark_logic.dart';
 
 class JoinedClassInfo {
   const JoinedClassInfo({
@@ -353,7 +355,7 @@ class _ManageScaffoldState extends State<_ManageScaffold> {
             )
           else
             for (final doc in widget.posts)
-              _ManagedCard(id: doc.id, data: doc.data()),
+              ManagedListingCard(id: doc.id, data: doc.data()),
         ],
       ],
     );
@@ -1193,8 +1195,8 @@ class _Academies extends StatelessWidget {
   }
 }
 
-class _ManagedCard extends StatelessWidget {
-  const _ManagedCard({required this.id, required this.data});
+class ManagedListingCard extends StatelessWidget {
+  const ManagedListingCard({super.key, required this.id, required this.data});
 
   final String id;
   final Map<String, dynamic> data;
@@ -1236,6 +1238,24 @@ class _ManagedCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleSmall,
             ),
+            if (listingStatusLabel(data).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFE8ED),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    listingStatusLabel(data),
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ),
             Wrap(
               spacing: 4,
               children: [
@@ -1243,6 +1263,20 @@ class _ManagedCard extends StatelessWidget {
                   onPressed: () => _edit(context, listing),
                   child: const Text('Edit'),
                 ),
+                TextButton(
+                  onPressed: () => _setHidden(data['hidden'] != true),
+                  child: Text(data['hidden'] == true ? 'Show' : 'Hide'),
+                ),
+                if (online)
+                  TextButton(
+                    onPressed: () =>
+                        _setAutoHide(data['hide_after_start'] == false),
+                    child: Text(
+                      data['hide_after_start'] == false
+                          ? 'Hide when it starts'
+                          : 'Keep listed',
+                    ),
+                  ),
                 if (online)
                   TextButton(
                     onPressed: () => renewOnlineListing(listing),
@@ -1262,6 +1296,35 @@ class _ManagedCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _setHidden(bool hidden) async {
+    await firestore.collection('listings').doc(id).update({
+      'hidden': hidden,
+      'listed_until': Timestamp.fromDate(
+        listedUntil(
+          hidden: hidden,
+          hideAfterStart: data['hide_after_start'] == true,
+          online: online,
+          start: listingStart(data),
+        ),
+      ),
+    });
+  }
+
+  Future<void> _setAutoHide(bool hideAfterStart) async {
+    final hidden = data['hidden'] == true;
+    await firestore.collection('listings').doc(id).update({
+      'hide_after_start': hideAfterStart,
+      'listed_until': Timestamp.fromDate(
+        listedUntil(
+          hidden: hidden,
+          hideAfterStart: hideAfterStart,
+          online: online,
+          start: listingStart(data),
+        ),
+      ),
+    });
   }
 
   Future<void> _edit(BuildContext context, Map<String, dynamic> listing) async {

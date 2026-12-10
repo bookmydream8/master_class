@@ -23,6 +23,22 @@
         {"fieldPath": "listing_kind", "order": "ASCENDING"},
         {"fieldPath": "updatedAt", "order": "DESCENDING"}
       ]
+    },
+    {
+      "collectionGroup": "listings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "listing_type", "order": "ASCENDING"},
+        {"fieldPath": "listed_until", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "listings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "is_demo", "order": "ASCENDING"},
+        {"fieldPath": "listed_until", "order": "ASCENDING"}
+      ]
     }
   ],
   "fieldOverrides": []

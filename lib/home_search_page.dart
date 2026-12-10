@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'home_catalogue.dart';
+import 'listing_visibility.dart';
 import 'madhura_board.dart' as board;
 
 class HomeSearchPage extends StatefulWidget {
@@ -32,6 +33,7 @@ class _HomeSearchPageState extends State<HomeSearchPage> {
     final matches = value.isEmpty
         ? <Map<String, dynamic>>[]
         : widget.listings.where((data) {
+            if (!isPubliclyListed(data)) return false;
             final format = board.listingFormat(data);
             if (!{
               'online',
