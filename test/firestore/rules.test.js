@@ -139,22 +139,16 @@ test('listings are public to read and only the owner can change them', async () 
 });
 
 test('only the owner can hide a listing', async () => {
-  const until = Timestamp.fromDate(new Date('2026-12-20T18:00:00Z'));
   await assertSucceeds(setDoc(doc(db('master'), 'listings/class1'), {
     creatorId: 'master',
     title: 'Hindustani vocals',
-    hide_after_start: true,
     hidden: false,
-    listed_until: until,
   }));
   await assertFails(updateDoc(doc(db('learner'), 'listings/class1'), {
     hidden: true,
-    hide_after_start: false,
-    listed_until: Timestamp.fromDate(new Date('2000-01-01T00:00:00Z')),
   }));
   await assertSucceeds(updateDoc(doc(db('master'), 'listings/class1'), {
     hidden: true,
-    listed_until: Timestamp.fromDate(new Date('2000-01-01T00:00:00Z')),
   }));
   await assertFails(setDoc(doc(db('master'), 'listings/bad'), {
     creatorId: 'master',
@@ -437,6 +431,15 @@ test('an online listing cannot expire more than 31 days out', async () => {
     creatorId: 'master',
     title: 'Too long',
     listing_type: 'online',
+    postedAt,
+    expires_at: late,
+  }));
+  await assertSucceeds(setDoc(doc(db('master'), 'listings/academy1'), {
+    creatorId: 'master',
+    title: 'Academy batch',
+    listing_type: 'online',
+    is_academy: true,
+    academyId: 'academy-1',
     postedAt,
     expires_at: late,
   }));

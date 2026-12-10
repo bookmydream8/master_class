@@ -285,21 +285,21 @@ service cloud.firestore {
     }
 
     function isOnlineListing(data) {
-      return data.get('listing_type', '') == 'online'
-        || data.get('type', '') == 'online_class';
+      return (data.get('listing_type', '') == 'online'
+          || data.get('type', '') == 'online_class')
+        && data.get('is_academy', false) != true
+        && data.get('academyId', '') == '';
     }
 
     // Online posts expire within 31 days of postedAt, or of renewedAt when renewed.
     function listingVisibilityShape() {
       let data = request.resource.data;
-      return (!data.keys().hasAny(['hidden']) || data.hidden is bool)
-        && (!data.keys().hasAny(['hide_after_start']) || data.hide_after_start is bool)
-        && (!data.keys().hasAny(['listed_until']) || data.listed_until is timestamp);
+      return (!data.keys().hasAny(['hidden']) || data.hidden is bool);
     }
 
     function ownerSetsVisibility() {
       return !request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['hidden', 'hide_after_start', 'listed_until'])
+          .hasAny(['hidden'])
         || resource.data.creatorId == request.auth.uid;
     }
 

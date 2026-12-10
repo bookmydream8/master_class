@@ -340,7 +340,7 @@ class _OnlineCards extends StatelessWidget {
       localItems: items,
       remote: listingFirebaseReady(),
       loadRemote: (cursor) => fetchListingPage(
-        onlineListedQuery(DateTime.now()),
+        listingsByType('online'),
         cursor,
         include: (item) => onlineTabListings([item]).isNotEmpty,
       ),
@@ -372,7 +372,7 @@ class _DemoCards extends StatelessWidget {
       localItems: items,
       remote: listingFirebaseReady(),
       loadRemote: (cursor) => fetchListingPage(
-        demoListedQuery(DateTime.now()),
+        demoListingsQuery(),
         cursor,
         include: (item) => demoTabListings([item]).isNotEmpty,
       ),

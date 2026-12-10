@@ -17,6 +17,7 @@ import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'class_reminders.dart';
 import 'listing_expiry.dart';
+import 'listing_visibility.dart';
 import 'spark_logic.dart';
 import 'spark_pages.dart';
 import 'category_style.dart';
@@ -1804,7 +1805,7 @@ class _PostedClassCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (format == 'online') ...[
+                    if (format == 'online' && !isAcademyClass(data)) ...[
                       const SizedBox(height: 4),
                       _OnlineExpiryLine(data: data),
                     ],
@@ -1887,7 +1888,7 @@ class _OnlineExpiryLine extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => renewOnlineListing(data),
-          child: const Text('Renew'),
+          child: const Text('Extend'),
         ),
       ],
     );

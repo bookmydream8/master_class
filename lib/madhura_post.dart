@@ -17,7 +17,6 @@ import 'class_reminders.dart';
 import 'listing_expiry.dart';
 import 'madhura_board.dart' as board;
 import 'image_store.dart';
-import 'listing_visibility.dart';
 import 'profile_photo.dart';
 import 'spark_pages.dart';
 
@@ -98,7 +97,6 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   XFile? selectedPhoto;
   bool clearPhoto = false;
   bool isDemo = false;
-  bool hideAfterStart = true;
   bool choosingPhoto = false;
   String profilePhone = '';
   final title = TextEditingController();
@@ -115,6 +113,11 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   final refundPolicy = TextEditingController();
   final customCategory = TextEditingController();
   final customSubcategory = TextEditingController();
+
+  bool get academyClass =>
+      asAcademy ||
+      widget.existing?['is_academy'] == true ||
+      (widget.existing?['academyId'] ?? '').toString().isNotEmpty;
 
   @override
   void initState() {
@@ -143,7 +146,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     }
     isFree = data['is_free'] == true || data['priceType'] == 'free';
     isDemo = data['is_demo'] == true;
-    hideAfterStart = data['hide_after_start'] != false;
+    asAcademy = data['is_academy'] == true;
     feePeriod = data['fee_period'] == 'course' ? 'course' : 'month';
     title.text = (data['title'] ?? '').toString();
     description.text = (data['description'] ?? '').toString();
@@ -426,12 +429,8 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       setState(() => error = 'Enter a custom category / filter name.');
       return;
     }
-    if (startDate == null) {
+    if (!academyClass && startDate == null) {
       setState(() => error = 'Select a start date.');
-      return;
-    }
-    if (format == 'online' && startTime == null) {
-      setState(() => error = 'Select a start time.');
       return;
     }
     if (expiryDate != null && expiryDate!.isBefore(startDate!)) {
@@ -558,24 +557,8 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             if (thumbRef.isNotEmpty) 'thumb_ref': thumbRef,
             if ((format == 'online' || format == 'physical') && isDemo)
               'is_demo': true,
-            if (format == 'online') 'hide_after_start': hideAfterStart,
             'hidden': widget.existing?['hidden'] == true,
-            'listed_until': Timestamp.fromDate(
-              listedUntil(
-                hidden: widget.existing?['hidden'] == true,
-                hideAfterStart: hideAfterStart,
-                online: format == 'online',
-                start: startDate == null
-                    ? null
-                    : DateTime(
-                        startDate!.year,
-                        startDate!.month,
-                        startDate!.day,
-                        startTime?.hour ?? 0,
-                        startTime?.minute ?? 0,
-                      ),
-              ),
-            ),
+            if (asAcademy || academyClass) 'is_academy': true,
             if (!clearPhoto &&
                 selectedPhoto == null &&
                 widget.existing?['image_base64'] is String)
@@ -589,16 +572,17 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             'price': isFree ? 0 : amount,
             if (format == 'online' || format == 'physical')
               'fee_period': isFree ? 'month' : feePeriod,
-            'start_date': startDate?.toIso8601String().substring(0, 10),
-            'start_time': startTime == null
-                ? null
-                : '${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}',
-            'duration_days': int.tryParse(durationDays.text.trim()),
+            if (!academyClass)
+              'start_date': startDate?.toIso8601String().substring(0, 10),
+            if (!academyClass && startTime != null)
+              'start_time':
+                  '${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}',
+            if (!academyClass) 'duration_days': int.tryParse(durationDays.text.trim()),
             'spoken_languages': spokenLanguages.toList()..sort(),
             'age_groups': ageGroups.toList()..sort(),
             'age_group': ageGroups.join(', '),
-            'expiry_date': _expiryDateString(resolvedExpiry),
-            'expires_at': Timestamp.fromDate(resolvedExpiry),
+            if (!academyClass) 'expiry_date': _expiryDateString(resolvedExpiry),
+            if (!academyClass) 'expires_at': Timestamp.fromDate(resolvedExpiry),
             if (format == 'online') 'postedAt': postedAt,
             if (previousLinks.text.trim().isNotEmpty)
               'previous_class_links': previousLinks.text.trim(),
@@ -653,7 +637,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
           'updatedAt': now.toIso8601String(),
         }, SetOptions(merge: true));
       }
-      if (format == 'online') {
+      if (format == 'online' && !academyClass) {
         await scheduleListingExpiryReminder(
           listingId: ref.id,
           title: title.text.trim(),
@@ -1163,7 +1147,8 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
               ],
             ),
           ),
-          _FormCard(
+          if (!academyClass)
+            _FormCard(
             'SCHEDULE',
             Column(
               children: [
@@ -1197,23 +1182,10 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                   },
                   child: Text(
                     startTime == null
-                        ? (format == 'online'
-                              ? 'Select start time *'
-                              : 'Select start time')
+                        ? 'Select start time'
                         : startTime!.format(context),
                   ),
                 ),
-                if (format == 'online')
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Hide from listing once class starts'),
-                    subtitle: const Text(
-                      'The class leaves Online and public lists at the start time. People who joined can still open it.',
-                    ),
-                    value: hideAfterStart,
-                    onChanged: (value) =>
-                        setState(() => hideAfterStart = value),
-                  ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: durationDays,

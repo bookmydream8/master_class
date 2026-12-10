@@ -4,68 +4,71 @@ import 'package:master_class_mc/listing_visibility.dart';
 
 Map<String, dynamic> onlineClass({
   required String title,
-  required String startDate,
-  required String startTime,
-  bool hideAfterStart = true,
+  DateTime? expiresAt,
   bool hidden = false,
 }) => {
   'id': title,
   'listing_type': 'online',
   'type': 'online_class',
   'title': title,
-  'start_date': startDate,
-  'start_time': startTime,
-  'hide_after_start': hideAfterStart,
+  'start_date': '2026-12-10',
+  'expires_at': ?expiresAt,
   'hidden': hidden,
 };
 
 void main() {
-  final now = DateTime(2026, 12, 10, 12);
+  final today = DateTime.now();
+  final day = DateTime(today.year, today.month, today.day);
+  String stamp(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-  test('an online class hides from listings after it starts', () {
-    final upcoming = onlineClass(
+  test('an expired online class leaves public lists and the owner still sees it', () {
+    final live = onlineClass(
       title: 'Evening raag',
-      startDate: '2026-12-10',
-      startTime: '18:00',
+      expiresAt: day.add(const Duration(days: 10)),
     );
-    final started = onlineClass(
+    final expired = onlineClass(
       title: 'Morning raag',
-      startDate: '2026-12-10',
-      startTime: '09:00',
+      expiresAt: day.subtract(const Duration(days: 1)),
     );
-    final kept = onlineClass(
-      title: 'Open workshop',
-      startDate: '2026-12-10',
-      startTime: '09:00',
-      hideAfterStart: false,
-    );
-    expect(isPubliclyListed(upcoming, now: now), isTrue);
-    expect(isPubliclyListed(started, now: now), isFalse);
-    expect(isPubliclyListed(kept, now: now), isTrue);
-    final visible = onlineTabListings([upcoming, started, kept]);
-    expect(visible.map((item) => item['title']), contains('Evening raag'));
-    expect(visible.map((item) => item['title']), contains('Open workshop'));
+    final legacy = onlineClass(title: 'Older class');
+    expect(isPubliclyListed(live), isTrue);
+    expect(isPubliclyListed(expired), isFalse);
+    expect(isPubliclyListed(legacy), isTrue);
+    final visible = onlineTabListings([
+      {...live, 'start_date': stamp(day)},
+      {...expired, 'start_date': stamp(day)},
+      {...legacy, 'start_date': stamp(day)},
+    ]);
+    expect(visible.map((item) => item['title']), containsAll(['Evening raag', 'Older class']));
     expect(visible.map((item) => item['title']), isNot(contains('Morning raag')));
-    expect(listingStatusLabel(started, now: now), 'Started – hidden');
+    final ownerSees = [live, expired, legacy];
+    expect(ownerSees, hasLength(3));
+    expect(listingStatusLabel(expired), 'Expired');
+    expect(listingStatusLabel(live), isEmpty);
   });
 
-  test('manual hide and show stay with the owner list', () {
+  test('manual hide and show, and academy classes do not expire', () {
+    final day = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
     final hidden = onlineClass(
       title: 'Private batch',
-      startDate: '2026-12-20',
-      startTime: '18:00',
+      expiresAt: day.add(const Duration(days: 10)),
       hidden: true,
     );
     final shown = {...hidden, 'hidden': false, 'title': 'Public batch'};
-    expect(isPubliclyListed(hidden, now: now), isFalse);
-    expect(isPubliclyListed(shown, now: now), isTrue);
-    expect(listingStatusLabel(hidden, now: now), 'Hidden');
-    expect(listingStatusLabel(shown, now: now), isEmpty);
-    final ownerSees = [hidden, shown];
-    expect(ownerSees, hasLength(2));
-    expect(
-      ownerSees.where((item) => isPubliclyListed(item, now: now)),
-      hasLength(1),
-    );
+    expect(isPubliclyListed(hidden), isFalse);
+    expect(isPubliclyListed(shown), isTrue);
+    expect(listingStatusLabel(hidden), 'Hidden');
+    final academy = {
+      'id': 'branch-class',
+      'listing_type': 'online',
+      'title': 'Academy batch',
+      'academyId': 'academy-1',
+      'expires_at': DateTime(2020, 1, 1),
+    };
+    expect(isAcademyClass(academy), isTrue);
+    expect(isPubliclyListed(academy), isTrue);
+    expect(onlineExpiryApplies(academy), isFalse);
+    expect(listingStatusLabel(academy), isEmpty);
   });
 }

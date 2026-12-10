@@ -15,7 +15,6 @@ import 'madhura_board.dart' show openClass;
 import 'madhura_post.dart';
 import 'pinned_logo_header.dart';
 import 'profile_photo.dart';
-import 'spark_logic.dart';
 
 class JoinedClassInfo {
   const JoinedClassInfo({
@@ -1267,20 +1266,10 @@ class ManagedListingCard extends StatelessWidget {
                   onPressed: () => _setHidden(data['hidden'] != true),
                   child: Text(data['hidden'] == true ? 'Show' : 'Hide'),
                 ),
-                if (online)
-                  TextButton(
-                    onPressed: () =>
-                        _setAutoHide(data['hide_after_start'] == false),
-                    child: Text(
-                      data['hide_after_start'] == false
-                          ? 'Hide when it starts'
-                          : 'Keep listed',
-                    ),
-                  ),
-                if (online)
+                if (online && !isAcademyClass(data))
                   TextButton(
                     onPressed: () => renewOnlineListing(listing),
-                    child: const Text('Renew'),
+                    child: const Text('Extend'),
                   ),
                 TextButton(
                   onPressed: () => openClass(context, listing),
@@ -1299,32 +1288,7 @@ class ManagedListingCard extends StatelessWidget {
   }
 
   Future<void> _setHidden(bool hidden) async {
-    await firestore.collection('listings').doc(id).update({
-      'hidden': hidden,
-      'listed_until': Timestamp.fromDate(
-        listedUntil(
-          hidden: hidden,
-          hideAfterStart: data['hide_after_start'] == true,
-          online: online,
-          start: listingStart(data),
-        ),
-      ),
-    });
-  }
-
-  Future<void> _setAutoHide(bool hideAfterStart) async {
-    final hidden = data['hidden'] == true;
-    await firestore.collection('listings').doc(id).update({
-      'hide_after_start': hideAfterStart,
-      'listed_until': Timestamp.fromDate(
-        listedUntil(
-          hidden: hidden,
-          hideAfterStart: hideAfterStart,
-          online: online,
-          start: listingStart(data),
-        ),
-      ),
-    });
+    await firestore.collection('listings').doc(id).update({'hidden': hidden});
   }
 
   Future<void> _edit(BuildContext context, Map<String, dynamic> listing) async {
