@@ -114,6 +114,11 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   final customCategory = TextEditingController();
   final customSubcategory = TextEditingController();
 
+  bool get academyClass =>
+      asAcademy ||
+      widget.existing?['is_academy'] == true ||
+      (widget.existing?['academyId'] ?? '').toString().isNotEmpty;
+
   @override
   void initState() {
     super.initState();
@@ -141,6 +146,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     }
     isFree = data['is_free'] == true || data['priceType'] == 'free';
     isDemo = data['is_demo'] == true;
+    asAcademy = data['is_academy'] == true;
     feePeriod = data['fee_period'] == 'course' ? 'course' : 'month';
     title.text = (data['title'] ?? '').toString();
     description.text = (data['description'] ?? '').toString();
@@ -308,9 +314,9 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   }
 
   Future<void> _loadProfilePhone() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
     try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
       final profile =
           (await firestore.collection('profiles').doc(user.uid).get()).data();
       final value = (profile?['phoneNumber'] ?? '').toString().trim();
@@ -423,7 +429,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       setState(() => error = 'Enter a custom category / filter name.');
       return;
     }
-    if (startDate == null) {
+    if (!academyClass && startDate == null) {
       setState(() => error = 'Select a start date.');
       return;
     }
@@ -551,6 +557,8 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             if (thumbRef.isNotEmpty) 'thumb_ref': thumbRef,
             if ((format == 'online' || format == 'physical') && isDemo)
               'is_demo': true,
+            'hidden': widget.existing?['hidden'] == true,
+            if (asAcademy || academyClass) 'is_academy': true,
             if (!clearPhoto &&
                 selectedPhoto == null &&
                 widget.existing?['image_base64'] is String)
@@ -564,16 +572,17 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             'price': isFree ? 0 : amount,
             if (format == 'online' || format == 'physical')
               'fee_period': isFree ? 'month' : feePeriod,
-            'start_date': startDate?.toIso8601String().substring(0, 10),
-            'start_time': startTime == null
-                ? null
-                : '${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}',
-            'duration_days': int.tryParse(durationDays.text.trim()),
+            if (!academyClass)
+              'start_date': startDate?.toIso8601String().substring(0, 10),
+            if (!academyClass && startTime != null)
+              'start_time':
+                  '${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}',
+            if (!academyClass) 'duration_days': int.tryParse(durationDays.text.trim()),
             'spoken_languages': spokenLanguages.toList()..sort(),
             'age_groups': ageGroups.toList()..sort(),
             'age_group': ageGroups.join(', '),
-            'expiry_date': _expiryDateString(resolvedExpiry),
-            'expires_at': Timestamp.fromDate(resolvedExpiry),
+            if (!academyClass) 'expiry_date': _expiryDateString(resolvedExpiry),
+            if (!academyClass) 'expires_at': Timestamp.fromDate(resolvedExpiry),
             if (format == 'online') 'postedAt': postedAt,
             if (previousLinks.text.trim().isNotEmpty)
               'previous_class_links': previousLinks.text.trim(),
@@ -628,7 +637,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
           'updatedAt': now.toIso8601String(),
         }, SetOptions(merge: true));
       }
-      if (format == 'online') {
+      if (format == 'online' && !academyClass) {
         await scheduleListingExpiryReminder(
           listingId: ref.id,
           title: title.text.trim(),
@@ -1138,7 +1147,8 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
               ],
             ),
           ),
-          _FormCard(
+          if (!academyClass)
+            _FormCard(
             'SCHEDULE',
             Column(
               children: [
@@ -1296,14 +1306,15 @@ class _FormCard extends StatelessWidget {
     final colors = AppPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colors.card,
-          border: Border.all(color: colors.line),
+      child: Material(
+        color: colors.card,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.line),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Column(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -1314,6 +1325,7 @@ class _FormCard extends StatelessWidget {
             const SizedBox(height: 12),
             child,
           ],
+        ),
         ),
       ),
     );

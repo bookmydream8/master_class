@@ -214,7 +214,7 @@ Future<void> scheduleListingExpiryReminder({
       '${expiresAt.year}-${expiresAt.month.toString().padLeft(2, '0')}-${expiresAt.day.toString().padLeft(2, '0')}';
   await postInboxNote(
     title: 'Online class expiry',
-    body: '$title expires on $day. Renew it from Profile to keep it visible.',
+    body: '$title expires on $day. Extend the date from Manage or Profile to keep it listed.',
     kind: 'listing_expiry',
     noteId: 'expiry_scheduled_$listingId',
   );
@@ -233,7 +233,7 @@ Future<void> scheduleListingExpiryReminder({
   await _plugin.zonedSchedule(
     id: _idFor(listingId, 'expiry'),
     title: 'Online class expires tomorrow',
-    body: '$title expires tomorrow. Renew it to stay visible.',
+    body: '$title expires tomorrow. Extend the date to keep it listed.',
     scheduledDate: tz.TZDateTime.from(when, tz.local),
     notificationDetails: details,
     androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

@@ -138,6 +138,25 @@ test('listings are public to read and only the owner can change them', async () 
   await assertSucceeds(updateDoc(doc(db('master'), 'listings/class1'), { title: 'Tabla, evening' }));
 });
 
+test('only the owner can hide a listing', async () => {
+  await assertSucceeds(setDoc(doc(db('master'), 'listings/class1'), {
+    creatorId: 'master',
+    title: 'Hindustani vocals',
+    hidden: false,
+  }));
+  await assertFails(updateDoc(doc(db('learner'), 'listings/class1'), {
+    hidden: true,
+  }));
+  await assertSucceeds(updateDoc(doc(db('master'), 'listings/class1'), {
+    hidden: true,
+  }));
+  await assertFails(setDoc(doc(db('master'), 'listings/bad'), {
+    creatorId: 'master',
+    title: 'Bad hide',
+    hidden: 'yes',
+  }));
+});
+
 test('an admin can delete a listing and nobody can grant themselves admin', async () => {
   await seed(async (adminDb) => {
     await setDoc(doc(adminDb, 'listings/class1'), { creatorId: 'master', title: 'Tabla' });
@@ -412,6 +431,15 @@ test('an online listing cannot expire more than 31 days out', async () => {
     creatorId: 'master',
     title: 'Too long',
     listing_type: 'online',
+    postedAt,
+    expires_at: late,
+  }));
+  await assertSucceeds(setDoc(doc(db('master'), 'listings/academy1'), {
+    creatorId: 'master',
+    title: 'Academy batch',
+    listing_type: 'online',
+    is_academy: true,
+    academyId: 'academy-1',
     postedAt,
     expires_at: late,
   }));

@@ -227,6 +227,7 @@ class _PageWindowState<T> extends State<PageWindow<T>> {
     setState(() => _loading = true);
     try {
       var guard = 0;
+      final target = _items.length + widget.pageSize;
       while (mounted && guard < 8) {
         guard++;
         final page = await widget.loadRemote!(_cursor);
@@ -245,7 +246,7 @@ class _PageWindowState<T> extends State<PageWindow<T>> {
           _hasMore = page.hasMore;
           _loading = false;
         });
-        if (page.items.isNotEmpty || !page.hasMore) break;
+        if (!page.hasMore || _items.length >= target) break;
       }
     } catch (_) {
       if (!mounted) return;

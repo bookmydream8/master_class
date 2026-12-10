@@ -193,6 +193,7 @@ exports.onlineExpiryReminders = onSchedule({ schedule: '30 3 * * *', timeZone: '
   const tomorrow = istDayKey(1);
   const listings = await db.collection('listings').where('listing_type', '==', 'online').get();
   for (const listing of listings.docs) {
+    if (listing.get('is_academy') === true || listing.get('academyId')) continue;
     const expires = listing.get('expires_at');
     if (!expires || typeof expires.toDate !== 'function') continue;
     if (istKeyFromDate(expires.toDate()) !== tomorrow) continue;
@@ -204,7 +205,7 @@ exports.onlineExpiryReminders = onSchedule({ schedule: '30 3 * * *', timeZone: '
     await notifyUser(
       owner,
       'Online class expires tomorrow',
-      `${title} expires tomorrow. Renew it to keep it visible.`,
+      `${title} expires tomorrow. Extend the date to keep it listed.`,
       'listing_expiry',
       `expiry_${listing.id}_${tomorrow}`,
     );

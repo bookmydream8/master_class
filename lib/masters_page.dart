@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'auth_profile.dart' show requireLogin;
 import 'category_style.dart';
 import 'firestore_database.dart';
+import 'listing_visibility.dart';
 import 'profile_photo.dart';
 import 'spark_logic.dart';
 import 'spark_pages.dart';
@@ -611,7 +612,9 @@ class MasterPublicPage extends StatelessWidget {
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: live.snapshots(),
               builder: (context, snapshot) {
-                final docs = snapshot.data?.docs ?? [];
+                final docs = (snapshot.data?.docs ?? [])
+                    .where((doc) => isPubliclyListed(doc.data()))
+                    .toList();
                 if (docs.isEmpty) return const Text('No classes posted yet.');
                 return Column(
                   children: [

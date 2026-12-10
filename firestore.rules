@@ -285,11 +285,24 @@ service cloud.firestore {
     }
 
     function isOnlineListing(data) {
-      return data.get('listing_type', '') == 'online'
-        || data.get('type', '') == 'online_class';
+      return (data.get('listing_type', '') == 'online'
+          || data.get('type', '') == 'online_class')
+        && data.get('is_academy', false) != true
+        && data.get('academyId', '') == '';
     }
 
     // Online posts expire within 31 days of postedAt, or of renewedAt when renewed.
+    function listingVisibilityShape() {
+      let data = request.resource.data;
+      return (!data.keys().hasAny(['hidden']) || data.hidden is bool);
+    }
+
+    function ownerSetsVisibility() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['hidden'])
+        || resource.data.creatorId == request.auth.uid;
+    }
+
     function expiryWithinCap() {
       let data = request.resource.data;
       return !isOnlineListing(data)
@@ -502,8 +515,12 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 200
-        && expiryWithinCap();
-      allow update: if signedIn() && (
+        && expiryWithinCap()
+        && listingVisibilityShape();
+      allow update: if signedIn()
+        && listingVisibilityShape()
+        && ownerSetsVisibility()
+        && (
         (
           resource.data.creatorId == request.auth.uid
           && request.resource.data.creatorId == resource.data.creatorId

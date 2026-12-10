@@ -13,6 +13,7 @@ import 'class_reminders.dart';
 import 'card_thumb.dart';
 import 'catalogue_pages.dart';
 import 'home_directory_tabs.dart';
+import 'listing_visibility.dart';
 import 'home_catalogue.dart';
 import 'home_illustrations.dart';
 import 'home_search_page.dart';
@@ -593,6 +594,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   bool matches(Map<String, dynamic> d, {bool ignoreFormat = false}) {
+    if (!isPubliclyListed(d)) return false;
     final listedCategory = (d['category'] ?? '').toString();
     final listedFocus = (d['subcategory'] ?? '').toString();
     final words =
