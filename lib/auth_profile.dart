@@ -278,8 +278,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
         'registrationCompleted': true,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      await syncCityTopics(city: city, eventCity: city);
       if (role == 'Master' || role == 'Both') await publishMasterProfile();
+      unawaited(syncCityTopics(city: city, eventCity: city));
       if (mounted) Navigator.pop(context);
     } on FirebaseException catch (e) {
       if (mounted) setState(() => error = e.message ?? e.code);
@@ -867,8 +867,9 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     unawaited(() async {
       try {
-        await syncCityTopics(city: profileCity);
+        await write;
         if (role == 'Master' || role == 'Both') await publishMasterProfile();
+        await syncCityTopics(city: profileCity);
       } catch (error) {
         debugPrint('City topic was not updated: $error');
       }

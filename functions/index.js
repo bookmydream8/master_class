@@ -1,10 +1,34 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 
 initializeApp();
+
+// Only aggregate totals are public; profile documents remain private.
+exports.memberStatistics = onDocumentWritten({
+  document: 'profiles/{uid}',
+  database: 'ai-studio-4f9c3b89-deb9-417f-9fa3-d37237f1fe74',
+}, async () => {
+  const db = getFirestore('ai-studio-4f9c3b89-deb9-417f-9fa3-d37237f1fe74');
+  // Serializing through the stats document prevents concurrent profile events
+  // from replacing a newer total with an older one.
+  await db.runTransaction(async (transaction) => {
+    const ref = db.doc('statistics/members');
+    await transaction.get(ref);
+    const profiles = await transaction.get(db.collection('profiles')
+      .where('registrationCompleted', '==', true));
+    let learners = 0;
+    let masters = 0;
+    for (const profile of profiles.docs) {
+      const role = profile.get('role');
+      if (role === 'Learner' || role === 'Both') learners++;
+      if (role === 'Master' || role === 'Both') masters++;
+    }
+    transaction.set(ref, { learners, masters, updatedAt: Timestamp.now() });
+  });
+});
 
 const DAY = 24 * 60 * 60 * 1000;
 // Keep this aligned with feeReminderAfterDue in lib/notification_inbox.dart.

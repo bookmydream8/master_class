@@ -76,7 +76,7 @@ service cloud.firestore {
         && stringField(data, 'preferredPhysicalArea', 100)
         && stringField(data, 'expertDetails', 2000)
         && stringField(data, 'upiId', 100)
-        && (!('role' in data) || data.role in ['Learner', 'Master'])
+        && (!('role' in data) || data.role in ['Learner', 'Master', 'Both'])
         && (!('topicInterests' in data) || (data.topicInterests is list && data.topicInterests.size() <= 40))
         && (!('fcmTokens' in data) || (data.fcmTokens is list && data.fcmTokens.size() <= 20))
         && (!('registrationCompleted' in data) || data.registrationCompleted is bool)
@@ -153,6 +153,11 @@ service cloud.firestore {
     match /admins/{adminUid} {
       allow get: if isOwner(adminUid);
       allow list, create, update, delete: if false;
+    }
+
+    match /statistics/{statId} {
+      allow get: if statId == 'members';
+      allow list, write: if false;
     }
 
     match /counters/{counterId} {

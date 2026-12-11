@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -1873,36 +1872,25 @@ class HomeHeaderStats extends StatefulWidget {
 }
 
 class _HomeHeaderStatsState extends State<HomeHeaderStats> {
-  late final Future<int?> masters = _loadMasterCount();
-
-  Future<int?> _loadMasterCount() async {
-    try {
-      Firebase.app();
-      final snapshot = await firestore.collection('master_profiles').count().get();
-      return snapshot.count;
-    } catch (_) {
-      return null;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<int?>(
-      future: masters,
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: firestore.collection('statistics').doc('members').snapshots(),
       builder: (context, snapshot) {
-        return _stats(context, snapshot.data);
+        final data = snapshot.data?.data();
+        return _stats(context, (data?['masters'] as num?)?.toInt(), (data?['learners'] as num?)?.toInt());
       },
     );
   }
 
-  Widget _stats(BuildContext context, int? masterTotal) {
+  Widget _stats(BuildContext context, int? masterTotal, int? learnerTotal) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: const _HeaderStat(value: '—', label: 'Learners'),
+            child: _HeaderStat(value: learnerTotal?.toString() ?? '—', label: 'Learners'),
           ),
         ),
         widget.logo,

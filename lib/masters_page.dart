@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -370,6 +372,8 @@ class _MastersPageState extends State<MastersPage> {
   String? categoryId;
   int shown = 10;
   List<PublicMaster> live = const [];
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subscription;
+  String? loadError;
 
   @override
   void initState() {
@@ -380,23 +384,36 @@ class _MastersPageState extends State<MastersPage> {
   @override
   void dispose() {
     search.dispose();
+    subscription?.cancel();
     city.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     try {
-      final snap = await firestore
+      // Repair a public card if earlier profile completion stopped at FCM setup.
+      try {
+        await publishMasterProfile().timeout(const Duration(seconds: 10));
+      } catch (error) {
+        debugPrint('Master profile refresh failed: $error');
+      }
+      if (!mounted) return;
+      subscription = firestore
           .collection('master_profiles')
-          .limit(80)
-          .get();
+          .snapshots().listen((snap) {
       if (!mounted) return;
       setState(() {
+        loadError = null;
         live = snap.docs
             .map((doc) => publicMasterFromMap(doc.id, doc.data()))
             .toList();
       });
-    } catch (_) {}
+      }, onError: (Object error) {
+        if (mounted) setState(() => loadError = 'Could not load Masters. Please try again.');
+      });
+    } catch (_) {
+      if (mounted) setState(() => loadError = 'Could not load Masters. Please try again.');
+    }
   }
 
   List<PublicMaster> get directory => live;
@@ -430,11 +447,19 @@ class _MastersPageState extends State<MastersPage> {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
-            controller: city,
-            onChanged: (_) => setState(() => shown = 10),
+          DropdownButtonFormField<String>(
+            initialValue: '',
+            items: [
+              const DropdownMenuItem(value: '', child: Text('All cities')),
+              for (final place in (directory.map((master) => master.city.trim()).where((place) => place.isNotEmpty).toSet().toList()..sort()))
+                DropdownMenuItem(value: place, child: Text(place)),
+            ],
+            onChanged: (value) => setState(() {
+              city.text = value ?? '';
+              shown = 10;
+            }),
             decoration: const InputDecoration(
-              hintText: 'City',
+              labelText: 'City',
               prefixIcon: Icon(Icons.location_on_outlined),
             ),
           ),
@@ -476,6 +501,8 @@ class _MastersPageState extends State<MastersPage> {
               'A mix across subjects',
               style: Theme.of(context).textTheme.bodySmall,
             ),
+          if (loadError != null) Text(loadError!),
+          if (loadError == null && visible.isEmpty) const Text('No Masters found for these filters.'),
           for (final master in visible) _MasterCard(master: master),
           if (visible.length < filtered.length)
             TextButton(

@@ -57,6 +57,28 @@ async function seed(writer) {
 
 const now = () => Timestamp.now();
 
+test('member totals are readable but cannot be forged by clients', async () => {
+  await seed(async (store) => {
+    await setDoc(doc(store, 'statistics/members'), { learners: 2, masters: 1 });
+  });
+  await assertSucceeds(getDoc(doc(db(null), 'statistics/members')));
+  await assertFails(setDoc(doc(db('member'), 'statistics/members'), { learners: 999, masters: 999 }));
+  await assertFails(getDocs(collection(db('member'), 'statistics')));
+});
+
+test('profile completion accepts Both and still protects ownership and verification', async () => {
+  const profile = {
+    name: 'Member', email: 'member@example.com', pictureUrl: '',
+    city: 'Bangalore', preferredPhysicalCity: 'Bangalore',
+    nearbyAreas: [], preferredPhysicalArea: '', role: 'Both',
+    expertDetails: 'Music teacher', registrationCompleted: true, updatedAt: now(),
+  };
+  await assertSucceeds(setDoc(doc(db('member'), 'profiles/member'), profile));
+  await assertFails(setDoc(doc(db('stranger'), 'profiles/member'), profile));
+  await assertFails(updateDoc(doc(db('member'), 'profiles/member'), { verified: true }));
+  await assertFails(updateDoc(doc(db('member'), 'profiles/member'), { role: 'Admin' }));
+});
+
 test('only the listing master can delete an attendance session', async () => {
   await seed(async (store) => {
     await setDoc(doc(store, 'listings/session-class'), { creatorId: 'master' });
