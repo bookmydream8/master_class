@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,10 +11,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await Firebase.initializeApp();
-  try {
-    await initClassReminders();
-  } catch (_) {}
   runApp(const MasterClassApp());
+  unawaited(initClassReminders().catchError((Object error) {
+    debugPrint('Reminder setup failed: $error');
+  }));
 }
 
 class MyApp extends StatelessWidget {

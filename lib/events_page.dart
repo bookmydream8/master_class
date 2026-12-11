@@ -18,11 +18,11 @@ DateTime? eventStart(Map<String, dynamic> data) {
 bool isEventListing(Map<String, dynamic> data) =>
     board.listingFormat(data) == 'event';
 
-/// Events from the live catalogue plus Bangalore seed events, one row per id.
+/// Events from the live catalogue, one row per id.
 List<Map<String, dynamic>> eventCatalogue(List<Map<String, dynamic>> live) {
   final seen = <String>{};
   final events = <Map<String, dynamic>>[];
-  for (final item in [...live, ...bangaloreDemoListings()]) {
+  for (final item in live) {
     if (!isEventListing(item)) continue;
     final id = (item['id'] ?? item['title'] ?? '').toString();
     if (id.isEmpty || !seen.add(id)) continue;

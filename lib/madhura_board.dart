@@ -651,11 +651,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   /// Unfiltered catalogue for Home counts and the demo rail.
-  /// Live documents replace the Bangalore seed, same as the class list.
   List<Map<String, dynamic>> _homeCatalogue() {
-    if (_listingDocs.isEmpty) {
-      return bangaloreDemoListings().where((data) => !isExpired(data)).toList();
-    }
     return _listingDocs
         .where((doc) => !isExpired(doc.data()))
         .map((doc) => {...doc.data(), 'id': doc.id})
@@ -724,15 +720,12 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         .where((doc) => !isExpired(doc.data()) && matches(doc.data()))
         .map((doc) => {...doc.data(), 'id': doc.id})
         .toList();
-    if (_listingDocs.isNotEmpty) return live;
-    return bangaloreDemoListings()
-        .where((data) => !isExpired(data) && matches(data))
-        .toList();
+    return live;
   }
 
   Widget _buildListingFeed() {
     final listings = _visibleListings();
-    final usingDemo = _listingDocs.isEmpty;
+    const usingDemo = false;
     final colors = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final heading = spokenLanguage != null

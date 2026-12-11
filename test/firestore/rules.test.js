@@ -57,6 +57,19 @@ async function seed(writer) {
 
 const now = () => Timestamp.now();
 
+test('only the listing master can delete an attendance session', async () => {
+  await seed(async (store) => {
+    await setDoc(doc(store, 'listings/session-class'), { creatorId: 'master' });
+    await setDoc(doc(store, 'listings/session-class/attendance/2026-12-12'), {
+      date: '2026-12-12', marks: {},
+    });
+  });
+  const path = 'listings/session-class/attendance/2026-12-12';
+  await assertFails(deleteDoc(doc(db('learner'), path)));
+  await assertFails(deleteDoc(doc(db('stranger'), path)));
+  await assertSucceeds(deleteDoc(doc(db('master'), path)));
+});
+
 test('direct chat inbox is visible only to its members', async () => {
   const learner = db('learner');
   const master = db('master');

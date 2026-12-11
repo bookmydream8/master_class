@@ -388,7 +388,42 @@ class _AttendancePageState extends State<AttendancePage> {
         ? current.enrollments
         : current.enrollments.where((item) => item.mcId == viewerMcId).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Attendance')),
+      appBar: AppBar(
+        title: const Text('Attendance'),
+        actions: [
+          if (widget.asMaster && date != null)
+            IconButton(
+              tooltip: 'Delete session',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () async {
+                final selected = date!;
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Delete session?'),
+                    content: Text('Remove the $selected session and its attendance marks?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                      FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+                    ],
+                  ),
+                );
+                if (confirmed != true) return;
+                try {
+                  await firestore.collection('listings').doc(listingId)
+                      .collection('attendance').doc(selected).delete();
+                  await _load();
+                } catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Could not delete session: $error')),
+                    );
+                  }
+                }
+              },
+            ),
+        ],
+      ),
       body: loading || current == null
           ? const AppLoading(message: 'Loading attendance')
           : ListView(

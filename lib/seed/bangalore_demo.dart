@@ -72,10 +72,9 @@ int masterCount(Iterable<Map<String, dynamic>> items) => items
 int learnerCount(Iterable<Map<String, dynamic>> items) =>
     items.fold<int>(0, (sum, item) => sum + enrolledCount(item));
 
-/// Live documents win. An empty backend falls back to the Bangalore demo set.
+/// Browse only records returned by the backend, including an empty catalogue.
 List<Map<String, dynamic>> catalogueOrDemo(List<Map<String, dynamic>> live) {
-  if (live.isNotEmpty) return live;
-  return bangaloreDemoListings();
+  return live;
 }
 
 List<Map<String, dynamic>> bangaloreDemoListings() {

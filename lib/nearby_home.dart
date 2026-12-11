@@ -362,7 +362,7 @@ Future<({
     );
   } catch (_) {
     return (
-      places: sampleNearbyAcademies(),
+      places: const <NearbyAcademy>[],
       cursor: startAfter,
       hasMore: false,
     );

@@ -101,6 +101,39 @@ class AcademyDashboard extends StatelessWidget {
           title: Text(name),
           actions: [
             IconButton(
+              tooltip: 'Delete academy',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Delete academy?'),
+                    content: const Text('Delete all branches first. This removes the academy from the directory.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                      FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+                    ],
+                  ),
+                );
+                if (confirmed != true) return;
+                try {
+                  final academy = firestore.collection('academies').doc(academyId);
+                  final branches = await academy.collection('branches').limit(1).get();
+                  if (branches.docs.isNotEmpty) {
+                    throw StateError('Delete the academy branches first.');
+                  }
+                  await academy.delete();
+                  if (context.mounted) Navigator.of(context).pop();
+                } catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Could not delete academy: $error')),
+                    );
+                  }
+                }
+              },
+            ),
+            IconButton(
               tooltip: 'Broadcast message',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(

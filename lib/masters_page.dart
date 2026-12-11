@@ -399,14 +399,7 @@ class _MastersPageState extends State<MastersPage> {
     } catch (_) {}
   }
 
-  List<PublicMaster> get directory {
-    final ids = live.map((master) => master.id).toSet();
-    return [
-      ...live,
-      for (final master in seedMasters)
-        if (!ids.contains(master.id)) master,
-    ];
-  }
+  List<PublicMaster> get directory => live;
 
   @override
   Widget build(BuildContext context) {
