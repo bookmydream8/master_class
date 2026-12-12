@@ -71,4 +71,30 @@ void main() {
     expect(onlineExpiryApplies(academy), isFalse);
     expect(listingStatusLabel(academy), isEmpty);
   });
+
+  test('expiry applies to the four master post types and not to requests', () {
+    expect(listingExpiryApplies({'listing_type': 'online', 'title': 'Live'}), isTrue);
+    expect(listingExpiryApplies({'listing_type': 'physical', 'title': 'Studio'}), isTrue);
+    expect(listingExpiryApplies({'listing_type': 'event', 'title': 'Concert'}), isTrue);
+    expect(listingExpiryApplies({'listing_type': 'competition', 'title': 'Prize'}), isTrue);
+    expect(listingExpiryApplies({'type': 'offline_class', 'title': 'Legacy'}), isTrue);
+    expect(
+      listingExpiryApplies({
+        'listing_type': 'physical',
+        'is_academy': true,
+        'title': 'Branch',
+      }),
+      isFalse,
+    );
+    expect(
+      listingExpiryApplies({
+        'listing_kind': 'class_request',
+        'listing_type': 'class_request',
+        'type': 'online_class',
+      }),
+      isFalse,
+    );
+    expect(onlineExpiryApplies({'listing_type': 'physical'}), isFalse);
+    expect(onlineExpiryApplies({'listing_type': 'online'}), isTrue);
+  });
 }
