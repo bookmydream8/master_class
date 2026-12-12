@@ -494,6 +494,37 @@ test('an online listing cannot expire more than 31 days out', async () => {
   }));
 });
 
+test('an owner can extend a physical, event, or competition expiry with no 31-day cap', async () => {
+  const far = Timestamp.fromMillis(Date.now() + 400 * 24 * 60 * 60 * 1000);
+  const renewedAt = Timestamp.fromMillis(Date.now());
+  for (const [id, listingType] of [
+    ['physical1', 'physical'],
+    ['event1', 'event'],
+    ['comp1', 'competition'],
+  ]) {
+    await assertSucceeds(setDoc(doc(db('master'), `listings/${id}`), {
+      creatorId: 'master',
+      title: listingType,
+      listing_type: listingType,
+      expires_at: far,
+    }));
+    await assertSucceeds(updateDoc(doc(db('master'), `listings/${id}`), {
+      creatorId: 'master',
+      title: listingType,
+      listing_type: listingType,
+      renewedAt,
+      expires_at: far,
+    }));
+    await assertFails(updateDoc(doc(db('stranger'), `listings/${id}`), {
+      creatorId: 'master',
+      title: 'Taken',
+      listing_type: listingType,
+      renewedAt,
+      expires_at: far,
+    }));
+  }
+});
+
 test('academy owner, teacher, and student stay in their roles', async () => {
   await seed(async (adminDb) => {
     await setDoc(doc(adminDb, 'profiles/learner'), { mcId: 'MC100245', phoneNumber: '9845011122' });

@@ -1502,7 +1502,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       itemBuilder: (context, index) {
                         final doc = classes[index];
                         return _PostedClassCard(
-                          data: doc.data(),
+                          data: {...doc.data(), 'id': doc.id},
                           onOpen: () => showMasterClassDetails(context, {
                             ...doc.data(),
                             'id': doc.id,
@@ -1806,9 +1806,9 @@ class _PostedClassCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (format == 'online' && !isAcademyClass(data)) ...[
+                    if (listingExpiryApplies(data)) ...[
                       const SizedBox(height: 4),
-                      _OnlineExpiryLine(data: data),
+                      _ListingExpiryLine(data: data),
                     ],
                     if (data['is_academy'] == true &&
                         (data['academyId'] ?? '').toString().isNotEmpty)
@@ -1854,46 +1854,85 @@ class _PostedClassCard extends StatelessWidget {
   }
 }
 
-class _OnlineExpiryLine extends StatelessWidget {
-  const _OnlineExpiryLine({required this.data});
+class _ListingExpiryLine extends StatelessWidget {
+  const _ListingExpiryLine({required this.data});
 
   final Map<String, dynamic> data;
 
-  bool get expired {
-    final when = readTimestampDate(data['expires_at']);
-    if (when == null) return false;
-    return !when.isAfter(DateTime.now());
-  }
+  bool get expired => listingStatusLabel(data) == 'Expired';
 
   @override
   Widget build(BuildContext context) {
-    final when = readTimestampDate(data['expires_at']);
+    final when = readExpiresAt(data);
     final label = when == null
         ? 'Expiry not set'
         : expired
-        ? 'Expired ${formatExpiryDate(when)}'
+        ? 'Expired'
         : 'Expires ${formatExpiryDate(when)}';
     return Row(
       children: [
         Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: expired
-                  ? const Color(0xFF9F1239)
-                  : const Color(0xFF1A1A1A),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: expired
+                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
+                  : EdgeInsets.zero,
+              decoration: expired
+                  ? BoxDecoration(
+                      color: const Color(0xFFFFE8ED),
+                      borderRadius: BorderRadius.circular(20),
+                    )
+                  : null,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: expired
+                      ? const Color(0xFF9F1239)
+                      : const Color(0xFF1A1A1A),
+                ),
+              ),
             ),
           ),
         ),
         TextButton(
-          onPressed: () => renewOnlineListing(data),
+          onPressed: () => extendListing(context, data),
           child: const Text('Extend'),
         ),
       ],
     );
   }
+}
+
+Future<void> extendListing(
+  BuildContext context,
+  Map<String, dynamic> data,
+) async {
+  if (!listingExpiryApplies(data)) return;
+  if (onlineExpiryApplies(data)) {
+    await renewOnlineListing(data);
+    return;
+  }
+  final start = DateTime.tryParse((data['start_date'] ?? '').toString());
+  final now = DateTime.now();
+  final first = earliestExtendDay(now: now, startDate: start);
+  final initial = defaultExtendDay(
+    now: now,
+    currentExpiry: readExpiresAt(data),
+    startDate: start,
+  );
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: initial.isBefore(first) ? first : initial,
+    firstDate: first,
+    lastDate: now.add(const Duration(days: 3650)),
+  );
+  if (picked == null) return;
+  await saveUncappedListingExpiry(data, picked);
 }
 
 Future<void> renewOnlineListing(Map<String, dynamic> data) async {
@@ -1910,6 +1949,27 @@ Future<void> renewOnlineListing(Map<String, dynamic> data) async {
     listingId: id,
     title: (data['title'] ?? 'Online class').toString(),
     expiresAt: expires,
+    listingType: 'online',
+  );
+}
+
+Future<void> saveUncappedListingExpiry(
+  Map<String, dynamic> data,
+  DateTime day,
+) async {
+  final id = (data['id'] ?? '').toString();
+  if (id.isEmpty) return;
+  final expires = endOfListingDay(day);
+  await firestore.collection('listings').doc(id).update({
+    'expires_at': Timestamp.fromDate(expires),
+    'expiry_date': expires.toIso8601String().substring(0, 10),
+    'renewedAt': Timestamp.fromDate(DateTime.now()),
+  });
+  await scheduleListingExpiryReminder(
+    listingId: id,
+    title: (data['title'] ?? 'Your listing').toString(),
+    expiresAt: expires,
+    listingType: normalizedListingFormat(data),
   );
 }
 

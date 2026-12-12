@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'class_reminders.dart';
 import 'firestore_database.dart';
 
 /// The button is only visible to administrators. Firestore rules also enforce it.
@@ -50,6 +51,7 @@ class _AdminDeletePostButtonState extends State<AdminDeletePostButton> {
 
     setState(() => deleting = true);
     try {
+      await cancelListingExpiryReminder(widget.listingId);
       final listing = firestore.collection('listings').doc(widget.listingId);
       final contact = firestore
           .collection('listings_contact')

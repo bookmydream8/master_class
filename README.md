@@ -1,6 +1,6 @@
 # Master Class
 
-Home has an Upcoming events link (next 10 days, plus the last few completed events). Online class posts expire within 31 days; the master sees the date and can renew, and the phone reminds them one day before. Physical posts can be an Academy with teachers, batches, student fees, and teacher salaries.
+Home has an Upcoming events link (next 10 days, plus the last few completed events). Online, physical, event, and competition posts default their expiry to the start date. Online posts stay within 31 days; the others have no cap and expire at the end of the chosen day. The master can extend from Manage or Profile, and the phone reminds them one day before. Academy and branch classes have no start or expiry. Physical posts can be an Academy with teachers, batches, student fees, and teacher salaries.
 
 Share a class or master poster from the detail screen (image, link, and QR). Follow a master to see their new posts in your inbox and on Home. Class materials, a student gallery, messages, coupons, and cancel or reschedule requests stay inside the class. Verified badges are approved by an admin. My Schedule exports an `.ics` file through the share sheet. None of this needs Cloud Functions while the project is on Spark. An optional `inboxPush` function is in `functions/index.js` for later. Deploy rules before using the new collections:
 

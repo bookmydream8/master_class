@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'academy.dart';
 import 'app_theme.dart';
-import 'auth_profile.dart' show renewOnlineListing, requireLogin;
+import 'auth_profile.dart' show extendListing, requireLogin;
+import 'class_reminders.dart';
 import 'class_groups.dart';
 import 'learner_table.dart';
 import 'class_roster.dart';
@@ -1210,11 +1211,6 @@ class ManagedListingCard extends StatelessWidget {
     return 'Class';
   }
 
-  bool get online {
-    final type = (data['listing_type'] ?? data['type'] ?? '').toString();
-    return type == 'online_class' || type == 'online';
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = AppPalette.of(context);
@@ -1266,9 +1262,9 @@ class ManagedListingCard extends StatelessWidget {
                   onPressed: () => _setHidden(data['hidden'] != true),
                   child: Text(data['hidden'] == true ? 'Show' : 'Hide'),
                 ),
-                if (online && !isAcademyClass(data))
+                if (listingExpiryApplies(data))
                   TextButton(
-                    onPressed: () => renewOnlineListing(listing),
+                    onPressed: () => extendListing(context, listing),
                     child: const Text('Extend'),
                   ),
                 TextButton(
@@ -1331,6 +1327,7 @@ class ManagedListingCard extends StatelessWidget {
       ),
     );
     if (yes != true) return;
+    await cancelListingExpiryReminder(id);
     await firestore.collection('listings').doc(id).delete();
   }
 }
