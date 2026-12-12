@@ -43,3 +43,23 @@ String listingStatusLabel(Map<String, dynamic> data, {DateTime? now}) {
 
 bool onlineExpiryApplies(Map<String, dynamic> data) =>
     isOnlineClass(data) && !isAcademyClass(data);
+
+/// `listing_type` / legacy `type`, with requests and polls kept distinct.
+String normalizedListingFormat(Map<String, dynamic> data) {
+  final kind = (data['listing_kind'] ?? '').toString();
+  if (kind == 'class_request' || kind == 'demo_poll') return kind;
+  final type = (data['listing_type'] ?? data['type'] ?? '').toString();
+  return switch (type) {
+    'offline_class' => 'physical',
+    'online_class' => 'online',
+    _ => type,
+  };
+}
+
+/// Online, physical, event, and competition posts expire. Academy classes
+/// and learner requests do not use this expiry.
+bool listingExpiryApplies(Map<String, dynamic> data) {
+  if (isAcademyClass(data)) return false;
+  const formats = {'online', 'physical', 'event', 'competition'};
+  return formats.contains(normalizedListingFormat(data));
+}

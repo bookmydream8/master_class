@@ -297,6 +297,8 @@ service cloud.firestore {
     }
 
     // Online posts expire within 31 days of postedAt, or of renewedAt when renewed.
+    // Physical classes, events, and competitions are not capped. Academy classes
+    // are excluded by isOnlineListing, so this cap never applies to them.
     function listingVisibilityShape() {
       let data = request.resource.data;
       return (!data.keys().hasAny(['hidden']) || data.hidden is bool);
@@ -308,10 +310,9 @@ service cloud.firestore {
         || resource.data.creatorId == request.auth.uid;
     }
 
-    function expiryWithinCap() {
+    function onlineExpiryWithinCap() {
       let data = request.resource.data;
-      return !isOnlineListing(data)
-        || !data.keys().hasAny(['expires_at'])
+      return !data.keys().hasAny(['expires_at'])
         || (
           data.expires_at is timestamp
           && (
@@ -337,6 +338,12 @@ service cloud.firestore {
             )
           )
         );
+    }
+
+    // The 31-day cap applies only to online classes. An owner may set any
+    // future expiry on a physical class, event, or competition.
+    function expiryWithinCap() {
+      return !isOnlineListing(request.resource.data) || onlineExpiryWithinCap();
     }
 
     function isAcademyOwner(academyId) {

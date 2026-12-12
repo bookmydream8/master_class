@@ -210,14 +210,34 @@ function istKeyFromDate(date) {
   return new Date(date.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+function expiryReminderCopy(listing) {
+  const type = (listing.get('listing_type') || '').toString();
+  const title = listing.get('title') || 'Your listing';
+  const label = type === 'physical'
+    ? 'Physical class'
+    : type === 'event'
+      ? 'Event'
+      : type === 'competition'
+        ? 'Competition'
+        : 'Online class';
+  return {
+    heading: `${label} expires tomorrow`,
+    body: `${title} expires tomorrow. Extend the date to keep it listed.`,
+  };
+}
+
 // Daily fallback for when Cloud Functions are deployed. The app also schedules
-// a local notification on the master's device at post and renew time.
+// a local notification on the master's device when a class, event, or
+// competition is posted or extended. Academy classes and requests are skipped.
 exports.onlineExpiryReminders = onSchedule({ schedule: '30 3 * * *', timeZone: 'UTC' }, async () => {
   const db = getFirestore();
   const tomorrow = istDayKey(1);
-  const listings = await db.collection('listings').where('listing_type', '==', 'online').get();
+  const listings = await db.collection('listings')
+    .where('listing_type', 'in', ['online', 'physical', 'event', 'competition'])
+    .get();
   for (const listing of listings.docs) {
     if (listing.get('is_academy') === true || listing.get('academyId')) continue;
+    if (listing.get('listing_kind') === 'class_request') continue;
     const expires = listing.get('expires_at');
     if (!expires || typeof expires.toDate !== 'function') continue;
     if (istKeyFromDate(expires.toDate()) !== tomorrow) continue;
@@ -225,11 +245,11 @@ exports.onlineExpiryReminders = onSchedule({ schedule: '30 3 * * *', timeZone: '
     if ((await markerRef.get()).exists) continue;
     const owner = listing.get('creatorId');
     if (!owner || String(owner).startsWith('demo_')) continue;
-    const title = listing.get('title') || 'Your online class';
+    const copy = expiryReminderCopy(listing);
     await notifyUser(
       owner,
-      'Online class expires tomorrow',
-      `${title} expires tomorrow. Extend the date to keep it listed.`,
+      copy.heading,
+      copy.body,
       'listing_expiry',
       `expiry_${listing.id}_${tomorrow}`,
     );

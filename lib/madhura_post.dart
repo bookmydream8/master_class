@@ -356,12 +356,55 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     }
   }
 
+  DateTime get _expiryAnchor =>
+      readTimestampDate(widget.existing?['postedAt']) ?? DateTime.now();
+
+  String get _expiryButtonLabel {
+    if (startDate == null && expiryDate == null) {
+      return format == 'online'
+          ? 'Expiry date (defaults to start date, max 1 month)'
+          : 'Expiry date (defaults to start date)';
+    }
+    final resolved = resolvePostedExpiry(
+      format: format,
+      anchor: _expiryAnchor,
+      startDate: startDate,
+      expiryDate: expiryDate,
+    );
+    if (format == 'online') {
+      return 'Online expiry: ${formatExpiryDate(resolved)} (max 1 month)';
+    }
+    return 'Expires: ${resolved.day}/${resolved.month}/${resolved.year}';
+  }
+
   Future<void> pickExpiryDate() async {
+    final first =
+        startDate ?? DateTime.now().subtract(const Duration(days: 1));
+    var last = DateTime.now().add(const Duration(days: 3650));
+    if (format == 'online') {
+      final cap = _expiryAnchor.add(onlineExpiryCap);
+      if (cap.isBefore(last)) last = cap;
+    }
+    final firstDay = DateTime(first.year, first.month, first.day);
+    final lastDay = DateTime(last.year, last.month, last.day);
+    if (lastDay.isBefore(firstDay)) {
+      setState(
+        () => error =
+            'Online listings stay up for at most 1 month. Choose a start date inside that month.',
+      );
+      return;
+    }
+    final seed = expiryDate ?? startDate ?? DateTime.now();
+    final initial = seed.isBefore(firstDay)
+        ? firstDay
+        : seed.isAfter(lastDay)
+        ? lastDay
+        : seed;
     final picked = await showDatePicker(
       context: context,
-      initialDate: expiryDate ?? startDate ?? DateTime.now(),
-      firstDate: startDate ?? DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 3650)),
+      initialDate: initial,
+      firstDate: firstDay,
+      lastDate: lastDay,
     );
     if (picked != null) setState(() => expiryDate = picked);
   }
@@ -433,9 +476,26 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       setState(() => error = 'Select a start date.');
       return;
     }
-    if (expiryDate != null && expiryDate!.isBefore(startDate!)) {
+    if (!academyClass &&
+        expiryDate != null &&
+        expiryPrecedesStart(expiryDate!, startDate!)) {
       setState(() => error = 'Expiry date cannot be before the start date.');
       return;
+    }
+    if (!academyClass && format == 'online') {
+      final resolved = resolvePostedExpiry(
+        format: format,
+        anchor: _expiryAnchor,
+        startDate: startDate,
+        expiryDate: expiryDate,
+      );
+      if (expiryPrecedesStart(resolved, startDate!)) {
+        setState(
+          () => error =
+              'Online listings stay up for at most 1 month. Choose a start date inside that month.',
+        );
+        return;
+      }
     }
     final amount = double.tryParse(price.text.trim());
     if (!isFree && (amount == null || amount < 0)) {
@@ -522,16 +582,12 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       final now = DateTime.now();
       final existingPosted = readTimestampDate(widget.existing?['postedAt']);
       final anchor = existingPosted ?? now;
-      final resolvedExpiry = format == 'online'
-          ? capOnlineExpiry(anchor: anchor, requested: expiryDate)
-          : DateTime(
-              (expiryDate ?? startDate ?? now).year,
-              (expiryDate ?? startDate ?? now).month,
-              (expiryDate ?? startDate ?? now).day,
-              23,
-              59,
-              59,
-            );
+      final resolvedExpiry = resolvePostedExpiry(
+        format: format,
+        anchor: anchor,
+        startDate: startDate,
+        expiryDate: expiryDate,
+      );
       final postedAt = Timestamp.fromDate(anchor);
       final ref = firestore
           .collection('listings')
@@ -637,11 +693,14 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
           'updatedAt': now.toIso8601String(),
         }, SetOptions(merge: true));
       }
-      if (format == 'online' && !academyClass) {
+      if (academyClass) {
+        await cancelListingExpiryReminder(ref.id);
+      } else {
         await scheduleListingExpiryReminder(
           listingId: ref.id,
           title: title.text.trim(),
           expiresAt: resolvedExpiry,
+          listingType: format,
         );
       }
       await notifyFollowersOfPost(
@@ -1163,13 +1222,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: pickExpiryDate,
-                  child: Text(
-                    format == 'online'
-                        ? 'Online expiry: ${formatExpiryDate(capOnlineExpiry(anchor: DateTime.now(), requested: expiryDate))} (max 1 month)'
-                        : expiryDate == null
-                        ? 'Expiry date (defaults to start date)'
-                        : 'Expires: ${expiryDate!.day}/${expiryDate!.month}/${expiryDate!.year}',
-                  ),
+                  child: Text(_expiryButtonLabel),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
