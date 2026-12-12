@@ -222,6 +222,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final soon = DateTime.now().add(const Duration(days: 2));
+    final startDate =
+        '${soon.year.toString().padLeft(4, '0')}-${soon.month.toString().padLeft(2, '0')}-${soon.day.toString().padLeft(2, '0')}';
     final listings = [
       for (var index = 0; index < 25; index++)
         {
@@ -231,7 +234,7 @@ void main() {
           'title': 'Paged class ${index + 1}',
           'category': 'music',
           'creatorName': 'Ada',
-          'start_date': '2026-12-10',
+          'start_date': startDate,
           'thumb_ref': 'asset:assets/images/guitar.jpg',
           'image_ref': 'asset:assets/images/vocals.jpg',
         },
