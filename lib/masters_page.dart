@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'auth_profile.dart' show requireLogin;
+import 'city_areas.dart';
 import 'expertise.dart';
 import 'category_style.dart';
 import 'firestore_database.dart';
@@ -78,12 +79,7 @@ PublicMaster publicMasterFromMap(String id, Map<String, dynamic> data) {
         : const [],
     city: (data['city'] ?? '').toString(),
     area: (data['area'] ?? '').toString(),
-    nearbyAreas: data['nearbyAreas'] is List
-        ? (data['nearbyAreas'] as List)
-              .map((item) => item.toString())
-              .where((item) => item.isNotEmpty)
-              .toList()
-        : const [],
+    nearbyAreas: readStoredAreas(data),
     pictureUrl: (data['pictureUrl'] ?? '').toString(),
     experience: (data['experience'] ?? '').toString(),
     rating: (data['rating'] as num?)?.toDouble() ?? 0,
@@ -134,6 +130,7 @@ List<PublicMaster> filterMasters(
   String query = '',
   String? categoryId,
   String city = '',
+  String area = '',
 }) {
   final words = query.trim().toLowerCase();
   final place = city.trim().toLowerCase();
@@ -146,10 +143,14 @@ List<PublicMaster> filterMasters(
     )) {
       return false;
     }
-    if (place.isNotEmpty &&
-        !master.city.toLowerCase().contains(place) &&
-        !master.area.toLowerCase().contains(place) &&
-        !master.nearbyAreas.any((area) => area.toLowerCase().contains(place))) {
+    if (place.isNotEmpty && !master.city.toLowerCase().contains(place)) {
+      return false;
+    }
+    if (!masterServesArea(
+      chosen: area,
+      areas: master.nearbyAreas,
+      legacyArea: master.area,
+    )) {
       return false;
     }
     if (words.isEmpty) return true;
@@ -341,13 +342,9 @@ Future<void> publishMasterProfile() async {
     'name': (profile['name'] ?? user.displayName ?? 'Master').toString(),
     'pictureUrl': (profile['pictureUrl'] ?? user.photoURL ?? '').toString(),
     'city': (profile['city'] ?? '').toString(),
-    'area': (profile['preferredPhysicalArea'] ?? '').toString(),
-    'nearbyAreas': profile['nearbyAreas'] is List
-        ? (profile['nearbyAreas'] as List)
-              .map((item) => item.toString())
-              .where((item) => item.isNotEmpty)
-              .toList()
-        : const [],
+    'area': firstArea(readStoredAreas(profile)),
+    'areas': readStoredAreas(profile),
+    'nearbyAreas': FieldValue.delete(),
     'categoryId': categoryId,
     'skills': skills,
     'experience': (profile['expertDetails'] ?? '').toString().length > 200
@@ -370,6 +367,7 @@ class MastersPage extends StatefulWidget {
 class _MastersPageState extends State<MastersPage> {
   final search = TextEditingController();
   final city = TextEditingController();
+  String area = '';
   String? categoryId;
   int shown = 10;
   List<PublicMaster> live = const [];
@@ -424,6 +422,7 @@ class _MastersPageState extends State<MastersPage> {
     final searching =
         search.text.trim().isNotEmpty ||
         city.text.trim().isNotEmpty ||
+        area.trim().isNotEmpty ||
         categoryId != null;
     final filtered = searching
         ? filterMasters(
@@ -431,8 +430,23 @@ class _MastersPageState extends State<MastersPage> {
             query: search.text,
             categoryId: categoryId,
             city: city.text,
+            area: area,
           )
         : pickDefaultMasters(directory);
+    final areaChoices = (directory
+            .where(
+              (master) =>
+                  city.text.trim().isEmpty ||
+                  master.city.toLowerCase().contains(city.text.trim().toLowerCase()),
+            )
+            .expand((master) => readStoredAreas({
+              'areas': master.nearbyAreas,
+              'area': master.area,
+            }))
+            .where((name) => name.trim().isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
     final visible = filtered.take(shown).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Masters')),
@@ -457,11 +471,30 @@ class _MastersPageState extends State<MastersPage> {
             ],
             onChanged: (value) => setState(() {
               city.text = value ?? '';
+              area = '';
               shown = 10;
             }),
             decoration: const InputDecoration(
               labelText: 'City',
               prefixIcon: Icon(Icons.location_on_outlined),
+            ),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            key: ValueKey('area-${city.text}-$area'),
+            initialValue: areaChoices.contains(area) ? area : '',
+            items: [
+              const DropdownMenuItem(value: '', child: Text('All areas')),
+              for (final name in areaChoices)
+                DropdownMenuItem(value: name, child: Text(name)),
+            ],
+            onChanged: (value) => setState(() {
+              area = value ?? '';
+              shown = 10;
+            }),
+            decoration: const InputDecoration(
+              labelText: 'Area',
+              prefixIcon: Icon(Icons.place_outlined),
             ),
           ),
           const SizedBox(height: 8),

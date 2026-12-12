@@ -459,6 +459,41 @@ function emailDb(uid, email) {
   return testEnv.authenticatedContext(uid, { email }).firestore();
 }
 
+test('city areas can be created by auto-fill and extended by one name', async () => {
+  const path = 'city_areas/bangalore';
+  await assertFails(setDoc(doc(db(null), path), {
+    names: ['Indiranagar'],
+    source: 'seed',
+    updatedAt: now(),
+  }));
+  await assertFails(setDoc(doc(db('master'), path), {
+    names: ['Indiranagar'],
+    source: 'custom',
+    updatedAt: now(),
+  }));
+  await assertSucceeds(setDoc(doc(db('master'), path), {
+    names: ['Indiranagar', 'Jayanagar'],
+    source: 'seed',
+    updatedAt: now(),
+  }));
+  await assertSucceeds(updateDoc(doc(db('learner'), path), {
+    names: ['Indiranagar', 'Jayanagar', 'Whitefield'],
+    added: 'Whitefield',
+    updatedAt: now(),
+  }));
+  await assertFails(updateDoc(doc(db('learner'), path), {
+    names: ['Indiranagar'],
+    added: 'Indiranagar',
+    updatedAt: now(),
+  }));
+  await assertFails(updateDoc(doc(db('learner'), path), {
+    names: ['Indiranagar', 'Jayanagar', 'Whitefield', 'A'],
+    added: 'A',
+    updatedAt: now(),
+  }));
+  await assertFails(deleteDoc(doc(db('master'), path)));
+});
+
 test('an online listing cannot expire more than 31 days out', async () => {
   const postedAt = Timestamp.fromMillis(Date.now());
   const soon = Timestamp.fromMillis(Date.now() + 10 * 24 * 60 * 60 * 1000);

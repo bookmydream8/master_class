@@ -12,6 +12,7 @@ import 'app_theme.dart';
 import 'class_reminders.dart';
 import 'card_thumb.dart';
 import 'catalogue_pages.dart';
+import 'city_areas.dart';
 import 'home_directory_tabs.dart';
 import 'learning_quote_line.dart';
 import 'listing_visibility.dart';
@@ -903,7 +904,17 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     ),
   );
   Future<void> openAreaPicker() async {
-    final availableAreas = _availableAreas();
+    final availableAreas = [..._availableAreas()];
+    try {
+      final shared = await CityAreaDirectory().namesFor(city);
+      for (final name in shared) {
+        if (!availableAreas.any((area) => area.toLowerCase() == name.toLowerCase())) {
+          availableAreas.add(name);
+        }
+      }
+      availableAreas.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    } catch (_) {}
+    if (!mounted) return;
     final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,

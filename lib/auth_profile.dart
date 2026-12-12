@@ -15,6 +15,7 @@ import 'academy.dart';
 import 'academy_branches.dart';
 import 'app_theme.dart';
 import 'card_thumb.dart';
+import 'city_areas.dart';
 import 'class_reminders.dart';
 import 'expertise.dart';
 import 'expertise_field.dart';
@@ -281,8 +282,10 @@ class _RegistrationPageState extends State<RegistrationPage> {
         'pictureUrl': photoUrl,
         'city': city,
         'preferredPhysicalCity': city,
-        'nearbyAreas': nearbyAreas.toList()..sort(),
-        'preferredPhysicalArea': nearbyAreas.isEmpty ? '' : nearbyAreas.first,
+        'areas': sortAreas(nearbyAreas),
+        'area': firstArea(nearbyAreas),
+        'nearbyAreas': sortAreas(nearbyAreas),
+        'preferredPhysicalArea': firstArea(nearbyAreas),
         'role': role,
         'expertDetails': expertDetails.text.trim(),
         'topicInterests': topicInterests.toList(),
@@ -447,26 +450,19 @@ class _ProfileLocationEditorState extends State<_ProfileLocationEditor> {
   }
 
   Future<void> _loadAreas() async {
-    if (widget.city.isEmpty) return;
+    final city = widget.city;
+    if (city.isEmpty) {
+      if (mounted) setState(() => cityAreas = const []);
+      return;
+    }
     setState(() => loadingAreas = true);
     try {
-      final result = await firestore
-          .collection('listings')
-          .where('city', isEqualTo: widget.city)
-          .limit(200)
-          .get();
-      final values =
-          result.docs
-              .map((doc) => (doc.data()['area'] ?? '').toString().trim())
-              .where((value) => value.isNotEmpty)
-              .toSet()
-              .toList()
-            ..sort();
-      if (mounted) setState(() => cityAreas = values);
+      final values = await CityAreaDirectory().namesFor(city);
+      if (mounted && widget.city == city) setState(() => cityAreas = values);
     } catch (_) {
-      // A profile can still use a newly added locality when listings are unavailable.
+      if (mounted && widget.city == city) setState(() => cityAreas = const []);
     } finally {
-      if (mounted) setState(() => loadingAreas = false);
+      if (mounted && widget.city == city) setState(() => loadingAreas = false);
     }
   }
 
@@ -489,7 +485,16 @@ class _ProfileLocationEditorState extends State<_ProfileLocationEditor> {
       selected: widget.areas,
       addLabel: 'Add area',
     );
-    if (selected != null) widget.onAreasChanged(selected);
+    if (selected == null) return;
+    final directory = CityAreaDirectory();
+    for (final name in selected) {
+      if (!cityAreas.any((area) => area.toLowerCase() == name.toLowerCase())) {
+        try {
+          await directory.add(widget.city, name);
+        } catch (_) {}
+      }
+    }
+    widget.onAreasChanged(selected);
   }
 
   @override
@@ -507,7 +512,7 @@ class _ProfileLocationEditorState extends State<_ProfileLocationEditor> {
       ListTile(
         contentPadding: EdgeInsets.zero,
         enabled: widget.city.isNotEmpty,
-        title: const Text('Nearby areas'),
+        title: const Text('Discoverable areas within the city'),
         subtitle: Text(
           widget.areas.isEmpty
               ? (loadingAreas ? 'Loading areas…' : 'Select one or more areas')
@@ -530,7 +535,7 @@ Future<String?> _searchablePicker(
     context: context,
     isScrollControlled: true,
     builder: (context) =>
-        _SearchPickerSheet(title: title, values: values, addLabel: addLabel),
+        AreaSearchSheet(title: title, values: values, addLabel: addLabel),
   );
 }
 
@@ -544,7 +549,7 @@ Future<Set<String>?> _multiSearchablePicker(
   return showModalBottomSheet<Set<String>>(
     context: context,
     isScrollControlled: true,
-    builder: (context) => _SearchPickerSheet(
+    builder: (context) => AreaSearchSheet(
       title: title,
       values: values,
       addLabel: addLabel,
@@ -553,8 +558,9 @@ Future<Set<String>?> _multiSearchablePicker(
   );
 }
 
-class _SearchPickerSheet extends StatefulWidget {
-  const _SearchPickerSheet({
+class AreaSearchSheet extends StatefulWidget {
+  const AreaSearchSheet({
+    super.key,
     required this.title,
     required this.values,
     required this.addLabel,
@@ -565,10 +571,10 @@ class _SearchPickerSheet extends StatefulWidget {
   final String addLabel;
   final Set<String>? selected;
   @override
-  State<_SearchPickerSheet> createState() => _SearchPickerSheetState();
+  State<AreaSearchSheet> createState() => _AreaSearchSheetState();
 }
 
-class _SearchPickerSheetState extends State<_SearchPickerSheet> {
+class _AreaSearchSheetState extends State<AreaSearchSheet> {
   final query = TextEditingController();
   late final Set<String> selected = {...?widget.selected};
   bool get multiple => widget.selected != null;
@@ -613,7 +619,7 @@ class _SearchPickerSheetState extends State<_SearchPickerSheet> {
               if (canAdd)
                 ListTile(
                   leading: const Icon(Icons.add),
-                  title: Text('${widget.addLabel}: ${query.text.trim()}'),
+                  title: Text('Add "${query.text.trim()}"'),
                   onTap: () {
                     final value = query.text.trim();
                     if (multiple) {
@@ -761,17 +767,9 @@ class _ProfilePageState extends State<ProfilePage> {
       role = const ['Learner', 'Master', 'Both'].contains(storedRole)
           ? storedRole
           : 'Learner';
-      final rawAreas = data?['nearbyAreas'];
       nearbyAreas
         ..clear()
-        ..addAll(
-          rawAreas is List
-              ? rawAreas
-                    .map((item) => item.toString())
-                    .where((item) => item.isNotEmpty)
-              : [(data?['preferredPhysicalArea'] ?? '').toString()],
-        )
-        ..remove('');
+        ..addAll(readStoredAreas(data ?? const {}));
       upiField.text = (data?['upiId'] ?? '').toString();
       storedPhoto = (data?['pictureUrl'] ?? current.photoURL ?? '').toString();
       if (storedPhoto.isEmpty) {
@@ -855,8 +853,10 @@ class _ProfilePageState extends State<ProfilePage> {
       'phoneNumber': profilePhone,
       'city': profileCity,
       'preferredPhysicalCity': profileCity,
-      'nearbyAreas': nearbyAreas.toList()..sort(),
-      'preferredPhysicalArea': nearbyAreas.isEmpty ? '' : nearbyAreas.first,
+      'areas': sortAreas(nearbyAreas),
+      'area': firstArea(nearbyAreas),
+      'nearbyAreas': sortAreas(nearbyAreas),
+      'preferredPhysicalArea': firstArea(nearbyAreas),
       'topicInterests': topicInterests.toList(),
       'role': role,
       'upiId': upiField.text.trim(),

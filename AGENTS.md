@@ -41,7 +41,7 @@
 
 ### Listings and posting
 
-- Profile setup and edit treat everyone as a learner. A Master switch adds the existing Master role, and keeps Both when that was already stored. Its helper text is "Turn on to be discoverable by learners and academies." Area of expertise is a searchable list of the category and subcategory names, with Add for a custom value. Those values stay on `topicInterests` and show up in the Masters filters.
+- Profile setup and edit treat everyone as a learner. A Master switch adds the existing Master role, and keeps Both when that was already stored. Its helper text is "Turn on to be discoverable by learners and academies." Area of expertise is a searchable list of the category and subcategory names, with Add for a custom value. Those values stay on `topicInterests` and show up in the Masters filters. After a city is chosen, discoverable areas are a searchable multi-select. The list is stored on `city_areas/{slug}` (`names`, sorted). It is filled from that document, then Overpass or Nominatim, then a bundled list, and custom names can be appended. The profile keeps `areas` plus the first value in `area`. Masters filters match `areas` and fall back to the legacy `area`.
 
 - The Home pop-up is intended to show Upcoming classes/competitions/events and What's New posts from the previous seven days; hide What's New when empty. Do not replace it with Today/Yesterday tabs.
 - Preserve compatibility with existing `demo_poll` records, but do not create a new demo poll from the Post + sheet; that choice now creates a standard demo class listing.
