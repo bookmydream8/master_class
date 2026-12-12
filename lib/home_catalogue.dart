@@ -2448,19 +2448,33 @@ class FreshPostsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final recent = firestore
+        .collection('listings')
+        .orderBy('updatedAt', descending: true)
+        .limit(40)
+        .snapshots();
+    final demos = firestore
+        .collection('listings')
+        .where('is_demo', isEqualTo: true)
+        .limit(40)
+        .snapshots();
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: firestore
-          .collection('listings')
-          .orderBy('updatedAt', descending: true)
-          .limit(20)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final live = (snapshot.data?.docs ?? [])
-            .map((doc) => {...doc.data(), 'id': doc.id})
-            .toList();
-        final source = catalogueOrDemo(live);
-        final today = source.where(postedToday).toList();
+      stream: recent,
+      builder: (context, recentSnap) {
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: demos,
+          builder: (context, demoSnap) {
+        final byId = <String, Map<String, dynamic>>{};
+        for (final doc in [
+          ...?recentSnap.data?.docs,
+          ...?demoSnap.data?.docs,
+        ]) {
+          byId[doc.id] = {...doc.data(), 'id': doc.id};
+        }
+        final source = catalogueOrDemo(byId.values.toList());
+        final today = source.where(belongsInOpeningPopup).toList();
         final yesterday = source.where(postedYesterday).toList();
+        final error = recentSnap.error ?? demoSnap.error;
         return DefaultTabController(
           length: 2,
           child: Column(
@@ -2485,7 +2499,9 @@ class FreshPostsSheet extends StatelessWidget {
                       items: today,
                       controller: controller,
                       onOpen: onOpen,
-                      empty: 'Nothing new today yet.',
+                      empty: error == null
+                          ? 'Nothing new today yet.'
+                          : 'Could not load today\'s posts: $error',
                     ),
                     _FreshList(
                       items: yesterday,
@@ -2498,6 +2514,8 @@ class FreshPostsSheet extends StatelessWidget {
               ),
             ],
           ),
+        );
+          },
         );
       },
     );

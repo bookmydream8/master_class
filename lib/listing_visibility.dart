@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'ist_calendar.dart';
 
 bool isOnlineClass(Map<String, dynamic> data) {
   final type = (data['listing_type'] ?? data['type'] ?? '').toString();
@@ -11,13 +11,9 @@ bool isAcademyClass(Map<String, dynamic> data) {
   return (data['academyId'] ?? '').toString().isNotEmpty;
 }
 
-DateTime? readExpiresAt(Map<String, dynamic> data) {
-  final expiry = data['expires_at'];
-  if (expiry is Timestamp) return expiry.toDate();
-  if (expiry is DateTime) return expiry;
-  final text = (data['expiry_date'] ?? '').toString();
-  return DateTime.tryParse(text);
-}
+DateTime? readExpiresAt(Map<String, dynamic> data) =>
+    readListingInstant(data['expires_at']) ??
+    readListingInstant(data['expiry_date']);
 
 /// Public lists: not hidden, and not past an expiry stamp.
 /// A missing expiry stays listed. Academy classes never expire.
@@ -26,8 +22,11 @@ bool isPubliclyListed(Map<String, dynamic> data, {DateTime? now}) {
   if (isAcademyClass(data)) return true;
   final clock = now ?? DateTime.now();
   final expiry = readExpiresAt(data);
-  if (expiry != null && !expiry.isAfter(clock)) return false;
-  return true;
+  if (expiry == null) return true;
+  if (expiry.isAfter(clock)) return true;
+  // A date-only or start-of-day expiry still covers that whole IST day, so a
+  // demo posted just after midnight is not treated as already expired.
+  return sameIstDay(expiry, clock);
 }
 
 /// Owner-only Manage badge. Empty when the class is still public.
