@@ -856,7 +856,7 @@ test('a master offer stores only that master fee and a public profile stays publ
     timing: 'Tue, Thu · 6 pm',
   });
   await assertFails(mismatch.commit());
-  await assertSucceeds(setDoc(doc(masterDb, 'master_profiles/master'), {
+  const card = {
     name: 'Meera',
     pictureUrl: '',
     city: 'Bangalore',
@@ -868,6 +868,15 @@ test('a master offer stores only that master fee and a public profile stays publ
     verified: false,
     classCount: 2,
     updatedAt: now(),
+  };
+  await assertSucceeds(setDoc(doc(masterDb, 'master_profiles/master'), card));
+  await assertFails(setDoc(doc(masterDb, 'master_profiles/master'), {
+    ...card,
+    nearbyAreas: ['Indiranagar'],
+  }));
+  await assertSucceeds(setDoc(doc(masterDb, 'master_profiles/master'), {
+    ...card,
+    areas: ['Indiranagar', 'Jayanagar'],
   }));
   await assertFails(updateDoc(doc(masterDb, 'master_profiles/master'), { verified: true }));
   await assertSucceeds(updateDoc(doc(db('admin1'), 'master_profiles/master'), { verified: true }));

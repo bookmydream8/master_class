@@ -125,6 +125,103 @@ List<PublicMaster> pickDefaultMasters(
   return picked.take(limit).toList();
 }
 
+/// Fields a public master card is allowed to store. `nearbyAreas` is not one
+/// of them, so a write that includes it is rejected and the search list stays
+/// empty.
+const masterCardFieldNames = <String>{
+  'name',
+  'pictureUrl',
+  'city',
+  'area',
+  'areas',
+  'categoryId',
+  'skills',
+  'experience',
+  'rating',
+  'verified',
+  'classCount',
+  'updatedAt',
+};
+
+bool masterCardShapeAllowed(Map<String, dynamic> data) {
+  if (data.containsKey('nearbyAreas')) return false;
+  if (!masterCardFieldNames.containsAll(data.keys)) return false;
+  final name = data['name'];
+  final skills = data['skills'];
+  final areas = data['areas'];
+  return name is String &&
+      name.isNotEmpty &&
+      name.length <= 120 &&
+      data['pictureUrl'] is String &&
+      data['city'] is String &&
+      data['area'] is String &&
+      (areas == null || areas is List) &&
+      data['categoryId'] is String &&
+      skills is List &&
+      skills.length <= 12 &&
+      data['experience'] is String &&
+      data['rating'] is num &&
+      data['verified'] is bool &&
+      data['classCount'] is int;
+}
+
+Map<String, Object> masterCardData({
+  required String name,
+  required String pictureUrl,
+  required String city,
+  required List<String> areas,
+  required String categoryId,
+  required List<String> skills,
+  required String experience,
+  required num rating,
+  required bool verified,
+  required int classCount,
+}) {
+  final storedAreas = sortAreas(areas);
+  final safeName = name.trim().isEmpty ? 'Master' : name.trim();
+  final safeRating = rating < 0 ? 0 : (rating > 5 ? 5 : rating);
+  final safeCount = classCount < 0 ? 0 : (classCount > 10000 ? 10000 : classCount);
+  return {
+    'name': safeName.length > 120 ? safeName.substring(0, 120) : safeName,
+    'pictureUrl': pictureUrl.length > 1000
+        ? pictureUrl.substring(0, 1000)
+        : pictureUrl,
+    'city': city.length > 100 ? city.substring(0, 100) : city,
+    'area': firstArea(storedAreas),
+    'areas': storedAreas,
+    'categoryId': categoryId.length > 40
+        ? categoryId.substring(0, 40)
+        : categoryId,
+    'skills': skills.take(12).toList(),
+    'experience': experience.length > 200
+        ? experience.substring(0, 200)
+        : experience,
+    'rating': safeRating,
+    'verified': verified,
+    'classCount': safeCount,
+  };
+}
+
+bool masterMatchesQuery(PublicMaster master, String query) {
+  final words = query
+      .trim()
+      .toLowerCase()
+      .split(RegExp(r'\s+'))
+      .where((word) => word.isNotEmpty);
+  if (words.isEmpty) return true;
+  final haystack = [
+    master.name,
+    master.categoryName,
+    master.categoryId,
+    master.city,
+    master.area,
+    master.experience,
+    ...master.skills,
+    ...master.nearbyAreas,
+  ].join(' ').toLowerCase();
+  return words.every(haystack.contains);
+}
+
 List<PublicMaster> filterMasters(
   List<PublicMaster> all, {
   String query = '',
@@ -132,7 +229,6 @@ List<PublicMaster> filterMasters(
   String city = '',
   String area = '',
 }) {
-  final words = query.trim().toLowerCase();
   final place = city.trim().toLowerCase();
   return all.where((master) {
     if (!masterMatchesFilter(
@@ -153,16 +249,31 @@ List<PublicMaster> filterMasters(
     )) {
       return false;
     }
-    if (words.isEmpty) return true;
-    final haystack = [
-      master.name,
-      master.categoryName,
-      master.categoryId,
-      master.city,
-      ...master.skills,
-    ].join(' ').toLowerCase();
-    return haystack.contains(words);
+    return masterMatchesQuery(master, query);
   }).toList()..sort(compareMasters);
+}
+
+/// Why the Masters list is empty. A blank screen hides a failed card write.
+String mastersEmptyReason({
+  String? loadError,
+  String? publishError,
+  required bool searching,
+  required String query,
+  required int loaded,
+}) {
+  final load = (loadError ?? '').trim();
+  if (load.isNotEmpty) return load;
+  if (loaded == 0) {
+    final publish = (publishError ?? '').trim();
+    if (publish.isNotEmpty) {
+      return 'No discoverable masters are listed. Your master card was not saved: $publish';
+    }
+    return 'No discoverable masters yet. Turn on Master in Profile to appear in search.';
+  }
+  if (!searching) return '';
+  final text = query.trim();
+  if (text.isNotEmpty) return 'No masters match “$text”.';
+  return 'No masters match these filters.';
 }
 
 const seedMasters = <PublicMaster>[
@@ -338,23 +449,24 @@ Future<void> publishMasterProfile() async {
       .where((doc) => doc.data()['listing_kind'] == null)
       .length;
   final existing = await card.get();
+  final experience = (profile['expertDetails'] ?? '').toString();
+  // Replace the card. A merged write kept nearbyAreas, which the rules reject,
+  // so the card was never saved and search had nothing to show.
   await card.set({
-    'name': (profile['name'] ?? user.displayName ?? 'Master').toString(),
-    'pictureUrl': (profile['pictureUrl'] ?? user.photoURL ?? '').toString(),
-    'city': (profile['city'] ?? '').toString(),
-    'area': firstArea(readStoredAreas(profile)),
-    'areas': readStoredAreas(profile),
-    'nearbyAreas': FieldValue.delete(),
-    'categoryId': categoryId,
-    'skills': skills,
-    'experience': (profile['expertDetails'] ?? '').toString().length > 200
-        ? (profile['expertDetails'] ?? '').toString().substring(0, 200)
-        : (profile['expertDetails'] ?? '').toString(),
-    'rating': (profile['rating'] as num?)?.toDouble() ?? 0,
-    'verified': existing.data()?['verified'] == true,
-    'classCount': classes,
+    ...masterCardData(
+      name: (profile['name'] ?? user.displayName ?? '').toString(),
+      pictureUrl: (profile['pictureUrl'] ?? user.photoURL ?? '').toString(),
+      city: (profile['city'] ?? '').toString(),
+      areas: readStoredAreas(profile),
+      categoryId: categoryId,
+      skills: skills,
+      experience: experience,
+      rating: (profile['rating'] as num?) ?? 0,
+      verified: existing.data()?['verified'] == true,
+      classCount: classes,
+    ),
     'updatedAt': FieldValue.serverTimestamp(),
-  }, SetOptions(merge: true));
+  });
 }
 
 class MastersPage extends StatefulWidget {
@@ -373,6 +485,7 @@ class _MastersPageState extends State<MastersPage> {
   List<PublicMaster> live = const [];
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subscription;
   String? loadError;
+  String? publishError;
 
   @override
   void initState() {
@@ -390,28 +503,31 @@ class _MastersPageState extends State<MastersPage> {
 
   Future<void> _load() async {
     try {
-      // Repair a public card if earlier profile completion stopped at FCM setup.
-      try {
-        await publishMasterProfile().timeout(const Duration(seconds: 10));
-      } catch (error) {
-        debugPrint('Master profile refresh failed: $error');
-      }
-      if (!mounted) return;
-      subscription = firestore
-          .collection('master_profiles')
-          .snapshots().listen((snap) {
-      if (!mounted) return;
-      setState(() {
-        loadError = null;
-        live = snap.docs
-            .map((doc) => publicMasterFromMap(doc.id, doc.data()))
-            .toList();
-      });
-      }, onError: (Object error) {
-        if (mounted) setState(() => loadError = 'Could not load Masters. Please try again.');
-      });
-    } catch (_) {
-      if (mounted) setState(() => loadError = 'Could not load Masters. Please try again.');
+      await publishMasterProfile().timeout(const Duration(seconds: 10));
+      if (mounted) setState(() => publishError = null);
+    } catch (error) {
+      if (mounted) setState(() => publishError = '$error');
+    }
+    if (!mounted) return;
+    try {
+      subscription = firestore.collection('master_profiles').snapshots().listen(
+        (snap) {
+          if (!mounted) return;
+          setState(() {
+            loadError = null;
+            live = snap.docs
+                .map((doc) => publicMasterFromMap(doc.id, doc.data()))
+                .toList();
+          });
+        },
+        onError: (Object error) {
+          if (mounted) {
+            setState(() => loadError = 'Could not load masters: $error');
+          }
+        },
+      );
+    } catch (error) {
+      if (mounted) setState(() => loadError = 'Could not load masters: $error');
     }
   }
 
@@ -545,13 +661,31 @@ class _MastersPageState extends State<MastersPage> {
             ),
           ),
           const SizedBox(height: 12),
-          if (!searching)
+          if (!searching && live.isNotEmpty)
             Text(
               'A mix across subjects',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          if (loadError != null) Text(loadError!),
-          if (loadError == null && visible.isEmpty) const Text('No Masters found for these filters.'),
+          if (visible.isEmpty || (loadError ?? '').trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                mastersEmptyReason(
+                  loadError: loadError,
+                  publishError: publishError,
+                  searching: searching,
+                  query: search.text,
+                  loaded: live.length,
+                ),
+              ),
+            )
+          else if ((publishError ?? '').trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Your master card was not updated: $publishError',
+              ),
+            ),
           for (final master in visible) _MasterCard(master: master),
           if (visible.length < filtered.length)
             TextButton(
