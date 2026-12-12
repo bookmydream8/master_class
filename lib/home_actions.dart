@@ -5,6 +5,76 @@ import 'package:flutter/rendering.dart';
 
 import 'app_theme.dart';
 
+/// Embossed circle used by Home actions such as Academy.
+class EmbossedCircleButton extends StatelessWidget {
+  const EmbossedCircleButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+    this.tooltip,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white.withValues(alpha: .72)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x2E1A1A1A),
+                offset: Offset(4, 5),
+                blurRadius: 9,
+              ),
+              BoxShadow(
+                color: Colors.white70,
+                offset: Offset(-3, -3),
+                blurRadius: 7,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: Colors.black, size: 26),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Colors.black,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (tooltip == null) return button;
+    return Tooltip(message: tooltip!, child: button);
+  }
+}
+
 class HomeAction {
   const HomeAction({
     required this.label,

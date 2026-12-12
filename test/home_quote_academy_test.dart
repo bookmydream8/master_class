@@ -1,0 +1,140 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:master_class_mc/academy_shortcut.dart';
+import 'package:master_class_mc/app_theme.dart';
+import 'package:master_class_mc/expertise_field.dart';
+import 'package:master_class_mc/home_directory_tabs.dart';
+import 'package:master_class_mc/learning_quote_line.dart';
+import 'package:master_class_mc/learning_quotes.dart';
+import 'package:master_class_mc/profile_role.dart';
+
+void main() {
+  test('quotes fall back when the network and cache are empty', () async {
+    final library = QuoteLibrary(
+      fetch: () async => throw StateError('offline'),
+      readCache: () async => null,
+      writeCache: (_, _) async {},
+      fallback: bundledLearningQuotes,
+    );
+    final quotes = await library.load();
+    expect(quotes, bundledLearningQuotes);
+    expect(quotes.length, greaterThanOrEqualTo(30));
+    expect(quotes.first.line, contains(' by '));
+  });
+
+  test('a fresh quote set is cached and reused for a day', () async {
+    final saved = <LearningQuote>[];
+    DateTime? savedAt;
+    final clock = DateTime(2026, 12, 12, 9);
+    final library = QuoteLibrary(
+      clock: () => clock,
+      fetch: () async => const [
+        LearningQuote(text: 'Keep learning', author: 'Ada'),
+      ],
+      readCache: () async => saved.isEmpty || savedAt == null
+          ? null
+          : CachedQuotes(quotes: saved, savedAt: savedAt!),
+      writeCache: (quotes, at) async {
+        saved
+          ..clear()
+          ..addAll(quotes);
+        savedAt = at;
+      },
+    );
+    final first = await library.load();
+    expect(first.single.line, 'Keep learning by Ada');
+    expect(savedAt, clock);
+    final again = await library.load();
+    expect(again.single.text, 'Keep learning');
+  });
+
+  test('zen quotes parse into quote by author lines', () {
+    final quotes = parseZenQuotes(
+      '[{"q":"Learn deeply","a":"Ada"},{"q":"","a":"Skip"}]',
+    );
+    expect(quotes.single.line, 'Learn deeply by Ada');
+  });
+
+  test('academy button chooses sign-in, create, or the owned academy', () {
+    expect(
+      academyShortcutFor(signedIn: false, owned: 0),
+      AcademyShortcut.signIn,
+    );
+    expect(
+      academyShortcutFor(signedIn: true, owned: 0),
+      AcademyShortcut.create,
+    );
+    expect(academyShortcutFor(signedIn: true, owned: 2), AcademyShortcut.open);
+    expect(profileIsMaster('Learner'), isFalse);
+  });
+
+  testWidgets('the quote line stays still and readable for tests', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(
+          body: LearningQuoteLine(
+            animate: false,
+            quotes: [LearningQuote(text: 'Keep learning', author: 'Ada')],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Keep learning by Ada'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('expertise search can add a custom value', (tester) async {
+    final selected = <String>{};
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: ExpertiseField(
+            choices: const ['Music', 'Music · Guitar'],
+            selected: selected,
+            onChanged: (values) {
+              selected
+                ..clear()
+                ..addAll(values);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Pottery');
+    await tester.pump();
+    expect(find.text('Add "Pottery"'), findsOneWidget);
+    await tester.tap(find.text('Add "Pottery"'));
+    await tester.pump();
+    expect(selected, {'Pottery'});
+  });
+
+  testWidgets('the Academy button opens from the Academy tab', (tester) async {
+    var opened = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: HomeDirectoryTabs(
+            listings: const [],
+            physicalCity: 'Pune',
+            eventCity: 'Pune',
+            initialTab: 'Academy',
+            locate: false,
+            previewAcademies: const [],
+            onOpenListing: (_) {},
+            onAcademy: () => opened = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('home-academy-button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-academy-button')));
+    await tester.pump();
+    expect(opened, isTrue);
+    expect(find.text('No nearby academies with a location yet'), findsOneWidget);
+  });
+}
