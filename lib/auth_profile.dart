@@ -16,7 +16,11 @@ import 'academy_branches.dart';
 import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'class_reminders.dart';
+import 'expertise.dart';
+import 'expertise_field.dart';
 import 'listing_expiry.dart';
+import 'master_role_switch.dart';
+import 'profile_role.dart';
 import 'listing_visibility.dart';
 import 'spark_logic.dart';
 import 'spark_pages.dart';
@@ -202,8 +206,12 @@ bool _profileNeedsCompletion(Map<String, dynamic>? data) {
   if ((data?['role'] ?? '').toString().trim().isEmpty) return true;
   if ((data?['city'] ?? '').toString().trim().isEmpty) return true;
   final role = (data?['role'] ?? '').toString();
-  return (role == 'Master' || role == 'Both') &&
-      (data?['expertDetails'] ?? '').toString().trim().isEmpty;
+  if (!profileIsMaster(role)) return false;
+  final details = (data?['expertDetails'] ?? '').toString().trim();
+  final interests = data?['topicInterests'];
+  final hasExpertise = interests is List &&
+      interests.any((item) => item.toString().trim().isNotEmpty);
+  return details.isEmpty && !hasExpertise;
 }
 
 class RegistrationPage extends StatefulWidget {
@@ -216,6 +224,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   final expertDetails = TextEditingController();
   String city = '';
   final nearbyAreas = <String>{};
+  final topicInterests = <String>{};
   String role = 'Learner';
   bool saving = false;
   String? error;
@@ -249,12 +258,13 @@ class _RegistrationPageState extends State<RegistrationPage> {
   }
 
   Future<void> save() async {
-    if (city.isEmpty ||
-        ((role == 'Master' || role == 'Both') &&
-            expertDetails.text.trim().isEmpty)) {
+    final needsExpertise = profileIsMaster(role) &&
+        topicInterests.isEmpty &&
+        expertDetails.text.trim().isEmpty;
+    if (city.isEmpty || needsExpertise) {
       setState(
-        () => error = role == 'Master' || role == 'Both'
-            ? 'Select your city and add your expertise details.'
+        () => error = needsExpertise
+            ? 'Select your city and add an area of expertise.'
             : 'Select your city.',
       );
       return;
@@ -275,10 +285,11 @@ class _RegistrationPageState extends State<RegistrationPage> {
         'preferredPhysicalArea': nearbyAreas.isEmpty ? '' : nearbyAreas.first,
         'role': role,
         'expertDetails': expertDetails.text.trim(),
+        'topicInterests': topicInterests.toList(),
         'registrationCompleted': true,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      if (role == 'Master' || role == 'Both') await publishMasterProfile();
+      if (profileIsMaster(role)) await publishMasterProfile();
       unawaited(syncCityTopics(city: city, eventCity: city));
       if (mounted) Navigator.pop(context);
     } on FirebaseException catch (e) {
@@ -348,14 +359,24 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   ..addAll(values);
               }),
             ),
-            if (role == 'Master' || role == 'Both') ...[
+            if (profileIsMaster(role)) ...[
               const SizedBox(height: 16),
+              ExpertiseField(
+                choices: expertiseChoices(board.categories),
+                selected: topicInterests,
+                onChanged: (values) => setState(() {
+                  topicInterests
+                    ..clear()
+                    ..addAll(values);
+                }),
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: expertDetails,
                 minLines: 3,
                 maxLines: 5,
                 decoration: const InputDecoration(
-                  labelText: 'Master expertise details *',
+                  labelText: 'More about your teaching (optional)',
                 ),
               ),
             ],
@@ -389,24 +410,8 @@ class _RoleSelector extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text('I am a'),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final option in const ['Learner', 'Master', 'Both'])
-            ChoiceChip(
-              label: Text(option),
-              selected: role == option,
-              onSelected: (_) => onChanged(option),
-            ),
-        ],
-      ),
-    ],
-  );
+  Widget build(BuildContext context) =>
+      MasterRoleSwitch(role: role, onChanged: onChanged);
 }
 
 class _ProfileLocationEditor extends StatefulWidget {
@@ -868,7 +873,7 @@ class _ProfilePageState extends State<ProfilePage> {
     unawaited(() async {
       try {
         await write;
-        if (role == 'Master' || role == 'Both') await publishMasterProfile();
+        await publishMasterProfile();
         await syncCityTopics(city: profileCity);
       } catch (error) {
         debugPrint('City topic was not updated: $error');
@@ -959,7 +964,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         onChanged: (value) => setState(() => role = value),
                       )
                     : Text(
-                        role,
+                        profileRoleLabel(role),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
               ),
@@ -1007,26 +1012,60 @@ class _ProfilePageState extends State<ProfilePage> {
                         ],
                       ),
               ),
-              if (role == 'Master' || role == 'Both') ...[
+              if (profileIsMaster(role)) ...[
                 const SizedBox(height: 14),
                 _profileCard(
                   context,
-                  'MASTER EXPERTISE',
-                  editing
-                      ? TextField(
+                  'AREA OF EXPERTISE',
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (editing)
+                        ExpertiseField(
+                          choices: expertiseChoices(board.categories),
+                          selected: topicInterests,
+                          onChanged: (values) => setState(() {
+                            topicInterests
+                              ..clear()
+                              ..addAll(values);
+                          }),
+                        )
+                      else if (topicInterests.isEmpty)
+                        Text(
+                          'Not added yet',
+                          style: TextStyle(color: AppPalette.of(context).muted),
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final name in topicInterests)
+                              Chip(
+                                label: Text(name),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                      const SizedBox(height: 12),
+                      if (editing)
+                        TextField(
                           controller: expertDetails,
                           minLines: 3,
                           maxLines: 5,
                           decoration: _field(
                             context,
-                            'Skills, experience, and subjects you teach',
+                            'More about your teaching (optional)',
                           ),
                         )
-                      : Text(
+                      else
+                        Text(
                           expertDetails.text.trim().isEmpty
                               ? 'Not added yet'
                               : expertDetails.text.trim(),
                         ),
+                    ],
+                  ),
                 ),
               ],
               const SizedBox(height: 14),
@@ -1090,7 +1129,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     label: Text(saving ? 'Saving…' : 'Save changes'),
                   ),
                 ),
-              if (signedIn && (role == 'Master' || role == 'Both')) ...[
+              if (signedIn && profileIsMaster(role)) ...[
                 const SizedBox(height: 14),
                 FilledButton.icon(
                   onPressed: () => createIndependentAcademy(context),
@@ -1309,19 +1348,15 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     const _ProfileLabel('ROLE'),
                     if (editing)
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final option in const ['Learner', 'Master'])
-                            ChoiceChip(
-                              label: Text(option),
-                              selected: role == option,
-                              onSelected: (_) => setState(() => role = option),
-                            ),
-                        ],
+                      _RoleSelector(
+                        role: role,
+                        onChanged: (value) => setState(() => role = value),
                       )
                     else
-                      Text(role, style: Theme.of(context).textTheme.titleSmall),
+                      Text(
+                        profileRoleLabel(role),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
                     const SizedBox(height: 16),
                     const _ProfileLabel('UPI ID'),
                     if (editing)
@@ -1336,44 +1371,37 @@ class _ProfilePageState extends State<ProfilePage> {
                             : upiField.text.trim(),
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
-                    const SizedBox(height: 16),
-                    const _ProfileLabel('INTERESTS'),
-                    if (editing)
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final name in board.categories.keys)
-                            FilterChip(
-                              label: Text(name),
-                              selected: topicInterests.contains(name),
-                              onSelected: (selected) => setState(() {
-                                if (selected) {
-                                  topicInterests.add(name);
-                                } else {
-                                  topicInterests.remove(name);
-                                }
-                              }),
-                            ),
-                        ],
-                      )
-                    else if (topicInterests.isEmpty)
-                      Text(
-                        'No interests yet.',
-                        style: TextStyle(color: AppPalette.of(context).muted),
-                      )
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final name in topicInterests)
-                            Chip(
-                              label: Text(name),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                        ],
-                      ),
+                    if (profileIsMaster(role)) ...[
+                      const SizedBox(height: 16),
+                      const _ProfileLabel('AREA OF EXPERTISE'),
+                      if (editing)
+                        ExpertiseField(
+                          choices: expertiseChoices(board.categories),
+                          selected: topicInterests,
+                          onChanged: (values) => setState(() {
+                            topicInterests
+                              ..clear()
+                              ..addAll(values);
+                          }),
+                        )
+                      else if (topicInterests.isEmpty)
+                        Text(
+                          'Not added yet',
+                          style: TextStyle(color: AppPalette.of(context).muted),
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final name in topicInterests)
+                              Chip(
+                                label: Text(name),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                    ],
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),

@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'auth_profile.dart' show requireLogin;
+import 'expertise.dart';
 import 'category_style.dart';
 import 'firestore_database.dart';
 import 'listing_visibility.dart';
@@ -137,9 +138,12 @@ List<PublicMaster> filterMasters(
   final words = query.trim().toLowerCase();
   final place = city.trim().toLowerCase();
   return all.where((master) {
-    if (categoryId != null &&
-        categoryId.isNotEmpty &&
-        master.categoryId != categoryId) {
+    if (!masterMatchesFilter(
+      filter: categoryId,
+      categoryId: master.categoryId,
+      skills: master.skills,
+      categoryNames: masterCategoryNames,
+    )) {
       return false;
     }
     if (place.isNotEmpty &&
@@ -312,20 +316,18 @@ Future<void> publishMasterProfile() async {
   if (user == null) return;
   final profile =
       (await firestore.collection('profiles').doc(user.uid).get()).data() ?? {};
+  final card = firestore.collection('master_profiles').doc(user.uid);
   if ((profile['role'] ?? '') != 'Master' && (profile['role'] ?? '') != 'Both') {
+    try {
+      await card.delete();
+    } catch (_) {}
     return;
   }
   final interests = profile['topicInterests'];
   final skills = interests is List
       ? interests.map((item) => item.toString()).take(12).toList()
       : <String>[];
-  var categoryId = 'music';
-  for (final entry in masterCategoryNames.entries) {
-    if (skills.contains(entry.value)) {
-      categoryId = entry.key;
-      break;
-    }
-  }
+  final categoryId = categoryIdForSkills(skills, masterCategoryNames);
   final listings = await firestore
       .collection('listings')
       .where('creatorId', isEqualTo: user.uid)
@@ -334,7 +336,6 @@ Future<void> publishMasterProfile() async {
   final classes = listings.docs
       .where((doc) => doc.data()['listing_kind'] == null)
       .length;
-  final card = firestore.collection('master_profiles').doc(user.uid);
   final existing = await card.get();
   await card.set({
     'name': (profile['name'] ?? user.displayName ?? 'Master').toString(),
@@ -488,6 +489,21 @@ class _MastersPageState extends State<MastersPage> {
                       selected: categoryId == entry.key,
                       onSelected: (_) => setState(() {
                         categoryId = categoryId == entry.key ? null : entry.key;
+                        shown = 10;
+                      }),
+                    ),
+                  ),
+                for (final skill in customExpertiseFilters(
+                  directory.map((master) => master.skills),
+                  masterCategoryNames,
+                ))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(skill),
+                      selected: categoryId == skill,
+                      onSelected: (_) => setState(() {
+                        categoryId = categoryId == skill ? null : skill;
                         shown = 10;
                       }),
                     ),
