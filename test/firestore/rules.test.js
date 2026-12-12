@@ -77,6 +77,14 @@ test('profile completion accepts Both and still protects ownership and verificat
   await assertFails(setDoc(doc(db('stranger'), 'profiles/member'), profile));
   await assertFails(updateDoc(doc(db('member'), 'profiles/member'), { verified: true }));
   await assertFails(updateDoc(doc(db('member'), 'profiles/member'), { role: 'Admin' }));
+  await assertSucceeds(updateDoc(doc(db('member'), 'profiles/member'), {
+    role: 'Learner',
+    topicInterests: ['Pottery'],
+  }));
+  await assertSucceeds(updateDoc(doc(db('member'), 'profiles/member'), {
+    role: 'Master',
+    topicInterests: ['Music · Guitar', 'Pottery'],
+  }));
 });
 
 test('only the listing master can delete an attendance session', async () => {
