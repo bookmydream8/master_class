@@ -586,6 +586,42 @@ test('an academy owner can add a branch with city and areas', async () => {
   }));
 });
 
+test('an owner can activate a teacher, and that teacher can leave', async () => {
+  await seed(async (adminDb) => {
+    await setDoc(doc(adminDb, 'profiles/teacher'), { mcId: 'MC100245', name: 'Asha' });
+  });
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/direct-academy'), {
+    ownerId: 'owner',
+    name: 'Raga House',
+  }));
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/direct-academy/teachers/teacher'), {
+    userId: 'teacher',
+    name: 'Asha',
+    status: 'active',
+    salaryAmount: 12000,
+  }));
+  await assertFails(setDoc(doc(db('stranger'), 'academies/direct-academy/teachers/stranger'), {
+    userId: 'stranger',
+    name: 'Stranger',
+    status: 'active',
+  }));
+  await assertSucceeds(deleteDoc(doc(db('teacher'), 'academies/direct-academy/teachers/teacher')));
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/direct-academy/teachers/other'), {
+    userId: 'other',
+    name: 'Other',
+    status: 'active',
+  }));
+  await assertFails(deleteDoc(doc(db('stranger'), 'academies/direct-academy/teachers/other')));
+  await assertSucceeds(setDoc(doc(db('teacher'), 'memberIds/MC100245'), {
+    uid: 'teacher',
+    name: 'Asha',
+  }));
+  await assertFails(setDoc(doc(db('stranger'), 'memberIds/MC100245'), {
+    uid: 'stranger',
+    name: 'Taken',
+  }));
+});
+
 test('teachers and learners can find their academy, and branch classes are readable', async () => {
   await assertSucceeds(setDoc(doc(db('owner'), 'academies/schedule-academy'), {
     ownerId: 'owner',

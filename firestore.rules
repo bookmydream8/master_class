@@ -1019,7 +1019,7 @@ service cloud.firestore {
             isOwner(teacherUid)
             && request.resource.data.salaryAmount == resource.data.salaryAmount
           );
-        allow delete: if isAcademyOwner(academyId);
+        allow delete: if isAcademyOwner(academyId) || isOwner(teacherUid);
       }
 
       match /batches/{batchId} {
@@ -1298,6 +1298,21 @@ service cloud.firestore {
         && !(request.resource.data.added in resource.data.names)
         && request.resource.data.source == resource.data.source
         && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+
+    match /memberIds/{mcId} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn()
+        && validMcId(mcId)
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && hasProfile()
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.mcId == mcId;
       allow delete: if false;
     }
 
