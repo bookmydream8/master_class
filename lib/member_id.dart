@@ -15,7 +15,7 @@ final _mcIdPattern = RegExp(r'^MC\d{6,}$');
 Future<String> ensureMemberId(User user) async {
   final profileRef = firestore.collection('profiles').doc(user.uid);
   final counterRef = firestore.collection('counters').doc('memberId');
-  return firestore.runTransaction((transaction) async {
+  final mcId = await firestore.runTransaction((transaction) async {
     final profile = await transaction.get(profileRef);
     final existing = (profile.data()?['mcId'] ?? '').toString().trim();
     if (_mcIdPattern.hasMatch(existing)) return existing;
@@ -30,6 +30,21 @@ Future<String> ensureMemberId(User user) async {
     }, SetOptions(merge: true));
     return mcId;
   });
+  await publishMemberId(user, mcId);
+  return mcId;
+}
+
+Future<void> publishMemberId(User user, String mcId) async {
+  if (!_mcIdPattern.hasMatch(mcId)) return;
+  var name = (user.displayName ?? '').trim();
+  if (name.isEmpty) name = 'Master';
+  if (name.length > 120) name = name.substring(0, 120);
+  try {
+    await firestore.collection('memberIds').doc(mcId).set({
+      'uid': user.uid,
+      'name': name,
+    });
+  } catch (_) {}
 }
 
 class McIdBanner extends StatelessWidget {

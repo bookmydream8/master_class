@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:master_class_mc/add_teacher.dart';
 import 'package:master_class_mc/academy_branches.dart';
+import 'package:master_class_mc/masters_page.dart';
 import 'package:master_class_mc/app_theme.dart';
 import 'package:master_class_mc/schedule_academies.dart';
 import 'package:master_class_mc/spark_logic.dart';
@@ -156,6 +158,62 @@ void main() {
     await tester.tap(find.text('Create academy'));
     await tester.pump();
     expect(academies, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('an active teacher cannot be added twice', () {
+    expect(teacherRecordBlocksAdd(const {'status': 'active'}, exists: true), isTrue);
+    expect(teacherRecordBlocksAdd(null, exists: false), isFalse);
+    expect(teacherRecordBlocksAdd(const {'status': 'left'}, exists: true), isFalse);
+    final saved = teacherActivationMap(
+      const TeacherPick(uid: 'teacher', name: 'Asha', mcId: 'MC100245', salary: 1000),
+    );
+    expect(saved['userId'], 'teacher');
+    expect(saved['status'], 'active');
+  });
+
+  test('teacher search reuses the master name filter', () {
+    final matches = mastersForTeacherSearch(const [
+      PublicMaster(id: 'a', name: 'Asha Rao', categoryId: 'music', skills: ['Tabla'], city: 'Pune'),
+      PublicMaster(id: 'b', name: 'Ravi', categoryId: 'yoga', skills: [], city: 'Pune'),
+    ], 'asha');
+    expect(matches.map((master) => master.id), ['a']);
+  });
+
+  testWidgets('add teacher keeps its fields and saves the chosen master', (
+    tester,
+  ) async {
+    TeacherPick? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: AddTeacherForm(
+            masters: const [
+              PublicMaster(
+                id: 'asha',
+                name: 'Asha Rao',
+                categoryId: 'music',
+                skills: [],
+                city: 'Pune',
+                mcId: 'MC100245',
+              ),
+            ],
+            branches: const [AcademyBranchChoice(id: 'north', name: 'North')],
+            onSave: (pick) async => saved = pick,
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'Asha');
+    await tester.pump();
+    await tester.tap(find.text('Asha Rao'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Add teacher'));
+    await tester.tap(find.text('Add teacher'));
+    await tester.pump();
+    expect(saved?.uid, 'asha');
+    expect(saved?.mcId, 'MC100245');
     expect(tester.takeException(), isNull);
   });
 }

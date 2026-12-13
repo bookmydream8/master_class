@@ -48,6 +48,7 @@ class PublicMaster {
     this.verified = false,
     this.classCount = 0,
     this.classes = const [],
+    this.mcId = '',
   });
 
   final String id;
@@ -63,6 +64,7 @@ class PublicMaster {
   final bool verified;
   final int classCount;
   final List<Map<String, dynamic>> classes;
+  final String mcId;
 
   String get categoryName => masterCategoryNames[categoryId] ?? categoryId;
 }
@@ -91,6 +93,7 @@ PublicMaster publicMasterFromMap(String id, Map<String, dynamic> data) {
               .map((item) => Map<String, dynamic>.from(item))
               .toList()
         : const [],
+    mcId: (data['mcId'] ?? '').toString(),
   );
 }
 
@@ -216,6 +219,7 @@ bool masterMatchesQuery(PublicMaster master, String query) {
     master.city,
     master.area,
     master.experience,
+    master.mcId,
     ...master.skills,
     ...master.nearbyAreas,
   ].join(' ').toLowerCase();

@@ -8,6 +8,7 @@ import 'firestore_database.dart';
 import 'member_id.dart';
 import 'attendance_place.dart';
 import 'academy_branches.dart';
+import 'add_teacher.dart';
 import 'academy_staff.dart';
 import 'academy_broadcast.dart';
 import 'learner_table.dart';
@@ -242,6 +243,15 @@ class _TeachersTab extends StatelessWidget {
                     child: const Text('Teacher table'),
                   ),
                   OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => AddTeacherPage(academyId: academyId),
+                      ),
+                    ),
+                    icon: const Icon(Icons.person_add_alt_1),
+                    label: const Text('Add teacher'),
+                  ),
+                  OutlinedButton.icon(
                     onPressed: () => openLearnersTable(
                       context,
                       tableId: academyId,
@@ -253,6 +263,7 @@ class _TeachersTab extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
+              _PendingTeacherInvites(academyId: academyId),
               if (docs.isEmpty)
                 const AppEmpty(
                   icon: Icons.person_outline,
@@ -518,10 +529,14 @@ class _TeachersTab extends StatelessWidget {
     if (confirmed != true) return;
     try {
       await teacher.delete();
-    } catch (error) {
+    } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not remove teacher: $error')),
+          const SnackBar(
+            content: Text(
+              'Could not remove the teacher. Check your connection and try again.',
+            ),
+          ),
         );
       }
     }
@@ -572,6 +587,61 @@ class _TeachersTab extends StatelessWidget {
         );
       }
     }
+  }
+}
+
+class _PendingTeacherInvites extends StatelessWidget {
+  const _PendingTeacherInvites({required this.academyId});
+
+  final String academyId;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: firestore
+          .collection('academies')
+          .doc(academyId)
+          .collection('invites')
+          .snapshots(),
+      builder: (context, snapshot) {
+        final pending = (snapshot.data?.docs ?? [])
+            .where((doc) => (doc.data()['status'] ?? 'invited') == 'invited')
+            .toList();
+        if (pending.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Invites', style: Theme.of(context).textTheme.titleMedium),
+            for (final doc in pending)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text((doc.data()['teacherName'] ?? 'Teacher').toString()),
+                subtitle: Text(
+                  [
+                    (doc.data()['inviteMcId'] ?? '').toString(),
+                    (doc.data()['inviteEmail'] ?? '').toString(),
+                  ].where((part) => part.isNotEmpty).join(' · '),
+                ),
+                trailing: TextButton(
+                  onPressed: () async {
+                    final message = await markTeacherInviteAccepted(
+                      academyId: academyId,
+                      inviteId: doc.id,
+                      invite: doc.data(),
+                    );
+                    if (!context.mounted || message.isEmpty) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(message)),
+                    );
+                  },
+                  child: const Text('Mark accepted'),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -1380,6 +1450,12 @@ class TeacherAcademyView extends StatelessWidget {
                 ],
               );
             },
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => leaveAcademy(context, academyId),
+            icon: const Icon(Icons.logout),
+            label: const Text('Leave academy'),
           ),
           const SizedBox(height: 16),
           Text('Salary', style: Theme.of(context).textTheme.titleLarge),
