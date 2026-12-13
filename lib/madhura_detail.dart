@@ -456,6 +456,12 @@ class _ClassInterestPanelState extends State<_ClassInterestPanel> {
         .doc(user.uid);
     try {
       await ref.delete();
+      await firestore
+          .collection('profiles')
+          .doc(user.uid)
+          .collection('joined')
+          .doc(widget.listingId)
+          .delete();
       await cancelClassReminders(widget.listingId);
     } on FirebaseException catch (e) {
       if (mounted) setState(() => error = e.message ?? e.code);

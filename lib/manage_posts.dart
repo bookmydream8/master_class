@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'academy.dart';
+import 'academy_staff.dart';
 import 'app_theme.dart';
 import 'auth_profile.dart' show extendListing, requireLogin;
 import 'class_reminders.dart';
@@ -1177,14 +1178,25 @@ class _Academies extends StatelessWidget {
               ),
               Align(
                 alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: () => openLearnersTable(
-                    context,
-                    tableId: doc.id,
-                    title: 'Learners',
-                  ),
-                  icon: const Icon(Icons.table_chart_outlined),
-                  label: const Text('Learners table'),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () =>
+                          openBranchEditor(context, academyId: doc.id),
+                      icon: const Icon(Icons.add_location_alt_outlined),
+                      label: const Text('Add branch'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => openLearnersTable(
+                        context,
+                        tableId: doc.id,
+                        title: 'Learners',
+                      ),
+                      icon: const Icon(Icons.table_chart_outlined),
+                      label: const Text('Learners table'),
+                    ),
+                  ],
                 ),
               ),
             ],

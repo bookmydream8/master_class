@@ -568,6 +568,23 @@ test('an owner can extend a physical, event, or competition expiry with no 31-da
   }
 });
 
+test('an academy owner can add a branch with city and areas', async () => {
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/branch-academy'), {
+    ownerId: 'owner',
+    name: 'Raga House',
+  }));
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/branch-academy/branches/north'), {
+    name: 'North',
+    city: 'Bangalore',
+    address: 'Jayanagar 4th block',
+    areas: ['Jayanagar', 'JP Nagar'],
+  }));
+  await assertFails(setDoc(doc(db('stranger'), 'academies/branch-academy/branches/east'), {
+    name: 'East',
+    city: 'Bangalore',
+  }));
+});
+
 test('academy owner, teacher, and student stay in their roles', async () => {
   await seed(async (adminDb) => {
     await setDoc(doc(adminDb, 'profiles/learner'), { mcId: 'MC100245', phoneNumber: '9845011122' });

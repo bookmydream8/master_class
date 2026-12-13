@@ -660,8 +660,6 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         .toList();
   }
 
-  List<Map<String, dynamic>> _homeFeed() => _homeFeedFrom(_homeCatalogue());
-
   List<Map<String, dynamic>> _homeFeedFrom(
     List<Map<String, dynamic>> catalogue,
   ) => catalogue.where((item) {
@@ -1072,7 +1070,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             subtitle: 'This week, with a calendar file to share',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => MySchedulePage(listings: _homeFeed()),
+                builder: (_) => const MySchedulePage(),
               ),
             ),
           ),

@@ -1132,7 +1132,17 @@ class _ProfilePageState extends State<ProfilePage> {
               if (signedIn && profileIsMaster(role)) ...[
                 const SizedBox(height: 14),
                 FilledButton.icon(
-                  onPressed: () => createIndependentAcademy(context),
+                  onPressed: () async {
+                    final id = await createIndependentAcademy(context);
+                    if (id != null && context.mounted) {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              AcademyPage(academyId: id, startOnBranches: true),
+                        ),
+                      );
+                    }
+                  },
                   icon: const Icon(Icons.account_balance_outlined),
                   label: const Text('Create an academy'),
                 ),

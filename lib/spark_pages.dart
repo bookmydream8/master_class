@@ -717,36 +717,120 @@ class NextUpCard extends StatelessWidget {
 }
 
 class MySchedulePage extends StatelessWidget {
-  const MySchedulePage({super.key, required this.listings});
+  const MySchedulePage({super.key, this.listings = const [], this.listen = true});
+
+  /// Used when nobody is signed in, and by tests. Signed-in schedule is a live
+  /// stream of the person's own posts and joined classes.
+  final List<Map<String, dynamic>> listings;
+  final bool listen;
+
+  User? get _user {
+    if (!listen) return null;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null || user.isAnonymous) return null;
+      return user;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _user;
+    if (user == null) return _ScheduleBody(listings: listings);
+    return _LiveSchedule(uid: user.uid);
+  }
+}
+
+class _LiveSchedule extends StatelessWidget {
+  const _LiveSchedule({required this.uid});
+
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: firestore
+          .collection('listings')
+          .where('creatorId', isEqualTo: uid)
+          .limit(40)
+          .snapshots(),
+      builder: (context, ownSnap) {
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: firestore
+              .collection('profiles')
+              .doc(uid)
+              .collection('joined')
+              .limit(40)
+              .snapshots(),
+          builder: (context, joinedSnap) {
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: firestore
+                  .collectionGroup('interests')
+                  .where('userId', isEqualTo: uid)
+                  .limit(40)
+                  .snapshots(),
+              builder: (context, interestSnap) {
+                final error = ownSnap.error ?? joinedSnap.error;
+                if (error != null &&
+                    ownSnap.data == null &&
+                    joinedSnap.data == null) {
+                  return Scaffold(
+                    appBar: AppBar(title: const Text('My schedule')),
+                    body: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text('Could not load your schedule: $error'),
+                    ),
+                  );
+                }
+                final listings = <Map<String, dynamic>>[
+                  for (final doc in ownSnap.data?.docs ?? [])
+                    {...doc.data(), 'id': doc.id},
+                  for (final doc in joinedSnap.data?.docs ?? [])
+                    {...doc.data(), 'id': doc.id, 'listingId': doc.id},
+                  for (final doc in interestSnap.data?.docs ?? [])
+                    {
+                      'id': (doc.data()['listingId'] ??
+                              doc.reference.parent.parent?.id ??
+                              '')
+                          .toString(),
+                      'title': (doc.data()['listingTitle'] ?? 'Class')
+                          .toString(),
+                      'schedule': (doc.data()['schedule'] ?? '').toString(),
+                      'city': (doc.data()['city'] ?? '').toString(),
+                    },
+                ];
+                return _ScheduleBody(listings: listings);
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _ScheduleBody extends StatelessWidget {
+  const _ScheduleBody({required this.listings});
+
   final List<Map<String, dynamic>> listings;
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      for (final data in listings)
-        if (listingStart(data) != null)
-          ScheduleItem(
-            title: (data['title'] ?? 'Class').toString(),
-            start: listingStart(data)!,
-            kind: (data['listing_type'] ?? 'class').toString(),
-            place: (data['city'] ?? '').toString(),
-          ),
-    ];
     final now = DateTime.now();
-    final week = sortSchedule(
-      items.where((item) {
-        final end = now.add(const Duration(days: 7));
-        return !item.start.isBefore(DateTime(now.year, now.month, now.day)) &&
-            item.start.isBefore(end);
-      }).toList(),
-    );
+    final week = weekSchedule(listings, now);
+    final undated = undatedOwnTitles(listings);
     return Scaffold(
       appBar: AppBar(title: const Text('My schedule')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text('This week', style: Theme.of(context).textTheme.titleLarge),
-          if (week.isEmpty) const Text('Nothing on the schedule yet.'),
+          if (week.isEmpty && undated.isEmpty)
+            const Text(
+              'Nothing on the schedule yet. New classes and enrolments show up here.',
+            ),
           for (final item in week)
             ListTile(
               title: Text(item.title),
@@ -763,14 +847,32 @@ class MySchedulePage extends StatelessWidget {
                     end: item.start.add(const Duration(hours: 1)),
                     location: item.place,
                   );
-                  final file = File('${Directory.systemTemp.path}/master-class.ics');
+                  final file = File(
+                    '${Directory.systemTemp.path}/master-class.ics',
+                  );
                   await file.writeAsString(ics);
                   await SharePlus.instance.share(
-                    ShareParams(files: [XFile(file.path, mimeType: 'text/calendar', name: 'class.ics')]),
+                    ShareParams(
+                      files: [
+                        XFile(
+                          file.path,
+                          mimeType: 'text/calendar',
+                          name: 'class.ics',
+                        ),
+                      ],
+                    ),
                   );
                 },
               ),
             ),
+          if (undated.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'No fixed date',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            for (final title in undated) ListTile(title: Text(title)),
+          ],
         ],
       ),
     );
