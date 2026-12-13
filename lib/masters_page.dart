@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'app_footer.dart';
 import 'auth_profile.dart' show requireLogin;
 import 'city_areas.dart';
 import 'expertise.dart';
@@ -579,6 +580,7 @@ class _MastersPageState extends State<MastersPage> {
     final visible = filtered.take(shown).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Masters')),
+      bottomNavigationBar: const AppFooter(selected: 2),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
@@ -771,6 +773,7 @@ class MasterPublicPage extends StatelessWidget {
         .limit(20);
     return Scaffold(
       appBar: AppBar(title: Text(master.name)),
+      bottomNavigationBar: const AppFooter(selected: 2),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -1061,10 +1064,12 @@ class MessagesPage extends StatelessWidget {
       return Scaffold(
         appBar: AppBar(title: const Text('Messages')),
         body: const Center(child: Text('Sign in to see your messages.')),
+        bottomNavigationBar: const AppFooter(),
       );
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Messages')),
+      bottomNavigationBar: const AppFooter(),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: firestore
             .collection('direct_chats')

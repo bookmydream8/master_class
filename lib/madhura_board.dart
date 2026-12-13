@@ -9,7 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'academy_shortcut.dart';
+import 'app_footer.dart';
 import 'app_theme.dart';
+import 'foreign_languages.dart';
 import 'class_reminders.dart';
 import 'card_thumb.dart';
 import 'catalogue_pages.dart';
@@ -129,16 +131,20 @@ const categories = <String, List<String>>{
     'Fitness',
   ],
   'Foreign Languages': [
+    'English',
+    'Hindi',
     'French',
     'German',
     'Spanish',
     'Japanese',
     'Korean',
+    'Mandarin',
     'Mandarin Chinese',
     'Italian',
     'Arabic',
     'Russian',
     'Portuguese',
+    'Sanskrit',
   ],
   'Curriculum': [
     'CBSE',
@@ -324,6 +330,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   bool _hasMoreListings = true;
   String? _listingError;
   late int _tab;
+  String _foreignLanguage = 'English';
   StreamSubscription<User?>? _authSub;
   String memberId = '';
 
@@ -331,6 +338,9 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    AppTabs.go = (index) {
+      if (mounted) _selectTab(index);
+    };
     final requestedTab = widget.initialTab;
     _tab = requestedTab < 0 ? 0 : (requestedTab > 3 ? 3 : requestedTab);
     final format = widget.initialFormat;
@@ -564,6 +574,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
 
   @override
   void dispose() {
+    if (AppTabs.go != null) AppTabs.go = null;
     WidgetsBinding.instance.removeObserver(this);
     _authSub?.cancel();
     search.dispose();
@@ -1021,6 +1032,25 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             initialTab: _homeDirectoryTab,
             onTabSelected: (tab) => _homeDirectoryTab = tab,
             onOpenListing: (data) => showMasterClassDetails(context, data),
+          ),
+          const SizedBox(height: 14),
+          _homeDivider(context),
+          const SizedBox(height: 16),
+          ForeignLanguageHomeSection(
+            listings: catalogue,
+            selected: _foreignLanguage,
+            onSelected: (language) => setState(() => _foreignLanguage = language),
+            onOpen: (data) => showMasterClassDetails(context, data),
+            onPost: () => openPost(context),
+            onViewAll: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ForeignLanguagePage(
+                  language: _foreignLanguage,
+                  listings: catalogue,
+                  onOpen: (data) => showMasterClassDetails(context, data),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 14),
           _homeDivider(context),
@@ -1547,33 +1577,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   Widget _homeFooter(BuildContext context) {
-    return NavigationBar(
-      selectedIndex: _tab == 2 ? 0 : _tab,
-      onDestinationSelected: _selectTab,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: 'Home',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.school_outlined),
-          selectedIcon: Icon(Icons.school),
-          label: 'Classes',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.workspace_premium_outlined),
-          selectedIcon: Icon(Icons.workspace_premium),
-          label: 'Masters',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person),
-          label: 'Profile',
-        ),
-      ],
-    );
+    return AppFooter(selected: _tab == 2 ? 0 : _tab);
   }
 }
 
@@ -1597,6 +1601,7 @@ class _RequestsPage extends StatelessWidget {
           ],
         ),
       ),
+      bottomNavigationBar: const AppFooter(selected: 1),
       body: const TabBarView(
         children: [
           _RequestFeed(mode: 'online'),
@@ -1676,6 +1681,7 @@ class _DemoClassesPage extends StatelessWidget {
         ),
       ],
     ),
+    bottomNavigationBar: const AppFooter(),
     body: const _DemoFeed(),
   );
 }

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 
+import 'app_footer.dart';
 import 'app_theme.dart';
 
 /// Logo and back arrow that stay pinned while the page scrolls.
 class PinnedLogoPage extends StatelessWidget {
-  const PinnedLogoPage({super.key, required this.children});
+  const PinnedLogoPage({
+    super.key,
+    required this.children,
+    this.showFooter = true,
+    this.footerIndex = 0,
+  });
 
   final List<Widget> children;
+  final bool showFooter;
+  final int footerIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +59,7 @@ class PinnedLogoPage extends StatelessWidget {
           ),
         ],
       ),
+      bottomNavigationBar: showFooter ? AppFooter(selected: footerIndex) : null,
     );
   }
 }

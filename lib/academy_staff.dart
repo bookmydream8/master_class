@@ -731,6 +731,7 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
     final colors = AppPalette.of(context);
     final located = lat != null && lng != null;
     return PinnedLogoPage(
+      showFooter: false,
       children: [
         Text(
           widget.creating || widget.initial == null
@@ -1090,6 +1091,7 @@ class _TeacherCheckInPageState extends State<TeacherCheckInPage> {
     final colors = AppPalette.of(context);
     final entry = recorded;
     return PinnedLogoPage(
+      showFooter: false,
       children: [
         Text('Check in', style: text.headlineSmall),
         const SizedBox(height: 4),
@@ -1268,6 +1270,7 @@ class _TeacherSchedulePageState extends State<TeacherSchedulePage> {
     final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
     return PinnedLogoPage(
+      showFooter: false,
       children: [
         Text('Working days', style: text.headlineSmall),
         const SizedBox(height: 4),
@@ -1350,6 +1353,7 @@ class _MagicCreatePageState extends State<MagicCreatePage> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return PinnedLogoPage(
+      showFooter: false,
       children: [
         Text('Magic create', style: text.headlineSmall),
         const SizedBox(height: 4),
@@ -1497,6 +1501,7 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
         .where((row) => branch == 'All' || row.branchName == branch)
         .toList();
     return PinnedLogoPage(
+      showFooter: false,
       children: [
         Text('Teacher table', style: text.headlineSmall),
         const SizedBox(height: 8),

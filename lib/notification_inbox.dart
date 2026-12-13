@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'app_footer.dart';
 import 'app_theme.dart';
 import 'firestore_database.dart';
 
@@ -44,6 +45,7 @@ class NotificationInboxPage extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
+      bottomNavigationBar: const AppFooter(),
       body: user == null || user.isAnonymous
           ? const AppEmpty(
               icon: Icons.notifications_none,

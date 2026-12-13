@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_footer.dart';
 import 'home_catalogue.dart';
 import 'listing_visibility.dart';
 import 'madhura_board.dart' as board;
@@ -56,6 +57,7 @@ class _HomeSearchPageState extends State<HomeSearchPage> {
           }).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Search')),
+      bottomNavigationBar: const AppFooter(),
       body: Column(
         children: [
           Padding(

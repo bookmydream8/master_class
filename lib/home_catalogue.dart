@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'app_footer.dart';
 import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'category_style.dart';
@@ -1322,6 +1323,7 @@ class _DemoWeekPageState extends State<_DemoWeekPage> {
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Demo classes this week')),
+      bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
@@ -1777,6 +1779,7 @@ class SpotlightListPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
+      bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [for (final data in items) itemBuilder(data)],
