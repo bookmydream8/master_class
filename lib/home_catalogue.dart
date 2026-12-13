@@ -2501,7 +2501,7 @@ class FreshPostsSheet extends StatelessWidget {
                       onOpen: onOpen,
                       empty: error == null
                           ? 'Nothing new today yet.'
-                          : 'Could not load today\'s posts: $error',
+                          : 'Could not load today\'s posts. Check your connection and try again.',
                     ),
                     _FreshList(
                       items: yesterday,

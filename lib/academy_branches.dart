@@ -686,56 +686,36 @@ class _BranchLearners extends StatelessWidget {
     floatingActionButton: canManage
         ? FloatingActionButton.extended(
             onPressed: () async {
-              final name = TextEditingController();
-              final mcId = TextEditingController();
-              final accepted = await showDialog<bool>(
+              final values = await showDialog<List<String>>(
                 context: context,
-                builder: (dialog) => AlertDialog(
-                  title: const Text('Add learner'),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: name,
-                        maxLength: 120,
-                        decoration: const InputDecoration(labelText: 'Name'),
-                      ),
-                      TextField(
-                        controller: mcId,
-                        maxLength: 30,
-                        decoration: const InputDecoration(
-                          labelText: 'MC ID (optional)',
-                        ),
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialog, false),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialog, true),
-                      child: const Text('Add'),
-                    ),
+                builder: (_) => const FieldPromptDialog(
+                  title: 'Add learner',
+                  confirm: 'Add',
+                  fields: [
+                    FieldPrompt('Name'),
+                    FieldPrompt('MC ID (optional)', maxLength: 30),
                   ],
                 ),
               );
-              final learnerName = name.text.trim();
-              final learnerMcId = mcId.text.trim();
-              name.dispose();
-              mcId.dispose();
-              if (accepted != true || learnerName.isEmpty) return;
+              if (values == null || values.isEmpty || values.first.isEmpty) {
+                return;
+              }
+              final learnerName = values.first;
+              final learnerMcId = values.length > 1 ? values[1] : '';
               try {
                 await classRef.collection('learners').add({
                   'name': learnerName,
                   'mcId': learnerMcId,
                   'createdAt': FieldValue.serverTimestamp(),
                 });
-              } catch (error) {
+              } catch (_) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Could not add learner: $error')),
+                    const SnackBar(
+                      content: Text(
+                        'Could not add the learner. Check your connection and try again.',
+                      ),
+                    ),
                   );
                 }
               }

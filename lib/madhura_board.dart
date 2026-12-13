@@ -8,6 +8,7 @@ import 'firestore_database.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'academy_shortcut.dart';
 import 'app_theme.dart';
 import 'class_reminders.dart';
 import 'card_thumb.dart';
@@ -961,33 +962,10 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     );
     if (!mounted || selected == null) return;
     if (selected == '_custom') {
-      final controller = TextEditingController();
       final value = await showDialog<String>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Add area / locality'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 100,
-            decoration: const InputDecoration(hintText: 'e.g. Indiranagar'),
-            onSubmitted: (text) => Navigator.pop(dialogContext, text.trim()),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, controller.text.trim()),
-              child: const Text('Use area'),
-            ),
-          ],
-        ),
+        builder: (_) => const _AreaPrompt(),
       );
-      controller.dispose();
       if (!mounted || value == null || value.isEmpty) return;
       setState(() => area = value);
       await _rememberPhysicalArea(value);
@@ -1372,7 +1350,8 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           controller: controller,
           onOpen: (data) {
             Navigator.pop(sheetContext);
-            showMasterClassDetails(sheetContext, data);
+            if (!mounted) return;
+            showMasterClassDetails(context, data);
           },
         ),
       ),
@@ -1747,18 +1726,29 @@ class _DemoFeed extends StatelessWidget {
       );
 }
 
-Future<void> openPost(BuildContext context) async {
-  if (!await requireLogin(context) || !context.mounted) return;
-  await showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) {
-      final colors = AppPalette.of(sheetContext);
-      Widget leading(IconData icon) => CircleAvatar(
-        backgroundColor: colors.accentSoft,
-        child: Icon(icon, color: colors.onAccentSoft),
-      );
-      return SafeArea(
+class PostCreateSheet extends StatelessWidget {
+  const PostCreateSheet({
+    super.key,
+    required this.onClass,
+    required this.onRequest,
+    required this.onDemo,
+    required this.onAcademy,
+  });
+
+  final VoidCallback onClass;
+  final VoidCallback onRequest;
+  final VoidCallback onDemo;
+  final VoidCallback onAcademy;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    Widget leading(IconData icon) => CircleAvatar(
+      backgroundColor: colors.accentSoft,
+      child: Icon(icon, color: colors.onAccentSoft),
+    );
+    return SafeArea(
+      child: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Column(
@@ -1769,42 +1759,109 @@ Future<void> openPost(BuildContext context) async {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: Text(
                   'Create',
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               ListTile(
                 leading: leading(Icons.school_outlined),
                 title: const Text('Post a class or event'),
                 subtitle: const Text('Share a lesson, competition, or event'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  showPostSheet(context);
-                },
+                onTap: onClass,
               ),
               ListTile(
                 leading: leading(Icons.volunteer_activism_outlined),
                 title: const Text('Request a class'),
                 subtitle: const Text('Other learners can show interest'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  openCommunityPost(context, 'class_request');
-                },
+                onTap: onRequest,
               ),
               ListTile(
                 leading: leading(Icons.play_circle_outline),
                 title: const Text('Demo Class'),
                 subtitle: const Text('Master propose a demo class'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  showPostSheet(context, initialDemo: true);
-                },
+                onTap: onDemo,
+              ),
+              ListTile(
+                leading: leading(Icons.account_balance_outlined),
+                title: const Text('Create academy'),
+                subtitle: const Text(
+                  'Open your academy, or start one',
+                ),
+                onTap: onAcademy,
               ),
             ],
           ),
         ),
-      );
-    },
+      ),
+    );
+  }
+}
+
+Future<void> openPost(BuildContext context) async {
+  if (!await requireLogin(context) || !context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => PostCreateSheet(
+      onClass: () {
+        Navigator.pop(sheetContext);
+        showPostSheet(context);
+      },
+      onRequest: () {
+        Navigator.pop(sheetContext);
+        openCommunityPost(context, 'class_request');
+      },
+      onDemo: () {
+        Navigator.pop(sheetContext);
+        showPostSheet(context, initialDemo: true);
+      },
+      onAcademy: () {
+        Navigator.pop(sheetContext);
+        openAcademyShortcut(context);
+      },
+    ),
   );
+}
+
+class _AreaPrompt extends StatefulWidget {
+  const _AreaPrompt();
+
+  @override
+  State<_AreaPrompt> createState() => _AreaPromptState();
+}
+
+class _AreaPromptState extends State<_AreaPrompt> {
+  final controller = TextEditingController();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add area / locality'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        maxLength: 100,
+        decoration: const InputDecoration(hintText: 'e.g. Indiranagar'),
+        onSubmitted: (text) => Navigator.pop(context, text.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, controller.text.trim()),
+          child: const Text('Use area'),
+        ),
+      ],
+    );
+  }
 }
 
 Future<bool> openClass(BuildContext context, Map<String, dynamic> data) async {

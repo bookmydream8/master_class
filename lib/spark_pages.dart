@@ -16,6 +16,7 @@ import 'category_style.dart';
 import 'firestore_database.dart';
 import 'home_illustrations.dart';
 import 'notification_inbox.dart';
+import 'schedule_academies.dart';
 import 'spark_logic.dart';
 
 const followFanOutCap = 30;
@@ -717,11 +718,17 @@ class NextUpCard extends StatelessWidget {
 }
 
 class MySchedulePage extends StatelessWidget {
-  const MySchedulePage({super.key, this.listings = const [], this.listen = true});
+  const MySchedulePage({
+    super.key,
+    this.listings = const [],
+    this.academies = const [],
+    this.listen = true,
+  });
 
   /// Used when nobody is signed in, and by tests. Signed-in schedule is a live
-  /// stream of the person's own posts and joined classes.
+  /// stream of the person's own posts, joined classes, and academies.
   final List<Map<String, dynamic>> listings;
+  final List<AcademySchedulePreview> academies;
   final bool listen;
 
   User? get _user {
@@ -738,7 +745,9 @@ class MySchedulePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = _user;
-    if (user == null) return _ScheduleBody(listings: listings);
+    if (user == null) {
+      return _ScheduleBody(listings: listings, academies: academies);
+    }
     return _LiveSchedule(uid: user.uid);
   }
 }
@@ -801,7 +810,7 @@ class _LiveSchedule extends StatelessWidget {
                       'city': (doc.data()['city'] ?? '').toString(),
                     },
                 ];
-                return _ScheduleBody(listings: listings);
+                return _ScheduleBody(listings: listings, liveUid: uid);
               },
             );
           },
@@ -812,9 +821,15 @@ class _LiveSchedule extends StatelessWidget {
 }
 
 class _ScheduleBody extends StatelessWidget {
-  const _ScheduleBody({required this.listings});
+  const _ScheduleBody({
+    required this.listings,
+    this.academies = const [],
+    this.liveUid,
+  });
 
   final List<Map<String, dynamic>> listings;
+  final List<AcademySchedulePreview> academies;
+  final String? liveUid;
 
   @override
   Widget build(BuildContext context) {
@@ -826,8 +841,20 @@ class _ScheduleBody extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (liveUid != null) AcademyScheduleSection(uid: liveUid!),
+          for (final academy in academies)
+            AcademyScheduleCard(
+              name: academy.name,
+              role: academy.role,
+              place: academy.place,
+              branches: academy.branches,
+              onAddBranch: academy.role == 'owner' ? () {} : null,
+              onTeachers: academy.role == 'owner' ? () {} : null,
+              onLearners: academy.role == 'owner' ? () {} : null,
+            ),
+          if (academies.isNotEmpty) const SizedBox(height: 16),
           Text('This week', style: Theme.of(context).textTheme.titleLarge),
-          if (week.isEmpty && undated.isEmpty)
+          if (week.isEmpty && undated.isEmpty && academies.isEmpty && liveUid == null)
             const Text(
               'Nothing on the schedule yet. New classes and enrolments show up here.',
             ),

@@ -77,8 +77,13 @@ class _AcademyBroadcastPageState extends State<AcademyBroadcastPage> {
         );
         Navigator.of(context).pop();
       }
-    } on FirebaseException catch (failure) {
-      if (mounted) setState(() => error = failure.message ?? failure.code);
+    } on FirebaseException catch (_) {
+      if (mounted) {
+        setState(
+          () => error =
+              'Could not queue the broadcast. Check your connection and try again.',
+        );
+      }
     } catch (_) {
       if (mounted) setState(() => error = 'Could not queue the broadcast.');
     } finally {
@@ -214,31 +219,11 @@ class AcademyOwnersPage extends StatelessWidget {
   final String founderId;
 
   Future<void> invite(BuildContext context) async {
-    final email = TextEditingController();
-    final accepted = await showDialog<bool>(
+    final address = await showDialog<String>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Invite academy owner'),
-        content: TextField(
-          controller: email,
-          keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: 'Email address'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Invite'),
-          ),
-        ],
-      ),
+      builder: (_) => const _OwnerEmailDialog(),
     );
-    final address = email.text.trim().toLowerCase();
-    email.dispose();
-    if (accepted != true || !address.contains('@')) return;
+    if (address == null || !address.contains('@') || !context.mounted) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     try {
@@ -260,10 +245,14 @@ class AcademyOwnersPage extends StatelessWidget {
           context,
         ).showSnackBar(const SnackBar(content: Text('Owner invitation sent.')));
       }
-    } on FirebaseException catch (failure) {
+    } on FirebaseException catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message ?? failure.code)),
+          const SnackBar(
+            content: Text(
+              'Could not send the invitation. Check your connection and try again.',
+            ),
+          ),
         );
       }
     }
@@ -377,12 +366,12 @@ class AcademyOwnerInvitesSection extends StatelessWidget {
                                 ),
                               );
                             }
-                          } on FirebaseException catch (failure) {
+                          } on FirebaseException catch (_) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
+                                const SnackBar(
                                   content: Text(
-                                    failure.message ?? failure.code,
+                                    'Could not join this academy. Check your connection and try again.',
                                   ),
                                 ),
                               );
@@ -399,6 +388,48 @@ class AcademyOwnerInvitesSection extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _OwnerEmailDialog extends StatefulWidget {
+  const _OwnerEmailDialog();
+
+  @override
+  State<_OwnerEmailDialog> createState() => _OwnerEmailDialogState();
+}
+
+class _OwnerEmailDialogState extends State<_OwnerEmailDialog> {
+  final email = TextEditingController();
+
+  @override
+  void dispose() {
+    email.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Invite academy owner'),
+      content: TextField(
+        controller: email,
+        keyboardType: TextInputType.emailAddress,
+        decoration: const InputDecoration(labelText: 'Email address'),
+        onSubmitted: (value) =>
+            Navigator.pop(context, value.trim().toLowerCase()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.pop(context, email.text.trim().toLowerCase()),
+          child: const Text('Invite'),
+        ),
+      ],
     );
   }
 }

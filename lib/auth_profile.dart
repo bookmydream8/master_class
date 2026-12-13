@@ -12,7 +12,6 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'academy.dart';
-import 'academy_branches.dart';
 import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'city_areas.dart';
@@ -1129,24 +1128,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     label: Text(saving ? 'Saving…' : 'Save changes'),
                   ),
                 ),
-              if (signedIn && profileIsMaster(role)) ...[
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: () async {
-                    final id = await createIndependentAcademy(context);
-                    if (id != null && context.mounted) {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              AcademyPage(academyId: id, startOnBranches: true),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.account_balance_outlined),
-                  label: const Text('Create an academy'),
-                ),
-              ],
               if (signedIn) ...[
                 const SizedBox(height: 16),
                 const AcademyInvitesSection(),
