@@ -14,6 +14,7 @@ const {
   doc,
   getDoc,
   getDocs,
+  collectionGroup,
   setDoc,
   updateDoc,
   Timestamp,
@@ -583,6 +584,43 @@ test('an academy owner can add a branch with city and areas', async () => {
     name: 'East',
     city: 'Bangalore',
   }));
+});
+
+test('teachers and learners can find their academy, and branch classes are readable', async () => {
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/schedule-academy'), {
+    ownerId: 'owner',
+    name: 'Raga House',
+  }));
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/schedule-academy/teachers/teacher'), {
+    userId: 'teacher',
+    name: 'Asha',
+    status: 'active',
+  }));
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/schedule-academy/students/learner-row'), {
+    userId: 'learner',
+    name: 'Leela',
+    status: 'pending',
+  }));
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/schedule-academy/branches/north/classes/evening'), {
+    name: 'Evening raag',
+  }));
+  await assertSucceeds(getDocs(query(
+    collectionGroup(db('teacher'), 'teachers'),
+    where('userId', '==', 'teacher'),
+  )));
+  await assertSucceeds(getDocs(query(
+    collectionGroup(db('learner'), 'students'),
+    where('userId', '==', 'learner'),
+  )));
+  await assertFails(getDocs(query(
+    collectionGroup(db('stranger'), 'students'),
+    where('userId', '==', 'learner'),
+  )));
+  await assertSucceeds(updateDoc(doc(db('owner'), 'academies/schedule-academy/students/learner-row'), {
+    status: 'active',
+  }));
+  await assertSucceeds(getDoc(doc(db('learner'), 'academies/schedule-academy/branches/north/classes/evening')));
+  await assertFails(getDoc(doc(db('stranger'), 'academies/schedule-academy/students/learner-row')));
 });
 
 test('academy owner, teacher, and student stay in their roles', async () => {

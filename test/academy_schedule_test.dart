@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/academy_branches.dart';
+import 'package:master_class_mc/app_theme.dart';
+import 'package:master_class_mc/schedule_academies.dart';
 import 'package:master_class_mc/spark_logic.dart';
+import 'package:master_class_mc/spark_pages.dart';
 
 void main() {
   testWidgets('the academy form keeps its field until the dialog closes', (
@@ -81,5 +84,53 @@ void main() {
       ]),
       ['Branch batch'],
     );
+  });
+
+  test('an owned academy stays an owner membership', () {
+    final merged = mergeAcademyMemberships(
+      owned: const {'a': 'Raga House'},
+      teaching: const {'a', 'b'},
+      learning: const {'a', 'c'},
+    );
+    String roleOf(String id) => merged.firstWhere((item) => item.id == id).role;
+    expect(roleOf('a'), 'owner');
+    expect(roleOf('b'), 'teacher');
+    expect(roleOf('c'), 'learner');
+  });
+
+  testWidgets('my schedule lists academies and ongoing branch classes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const MySchedulePage(
+          listen: false,
+          academies: [
+            AcademySchedulePreview(
+              name: 'Raga House',
+              role: 'owner',
+              branches: [
+                ScheduleBranchLine(name: 'North', classes: ['Evening raag']),
+              ],
+            ),
+            AcademySchedulePreview(
+              name: 'Tabla Studio',
+              role: 'learner',
+              branches: [
+                ScheduleBranchLine(name: 'South', classes: ['Morning']),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Raga House'), findsOneWidget);
+    expect(find.text('Evening raag · Ongoing'), findsOneWidget);
+    expect(find.text('Add branch'), findsOneWidget);
+    expect(find.text('Teachers'), findsOneWidget);
+    expect(find.text('Learners'), findsOneWidget);
+    expect(find.textContaining('View only'), findsOneWidget);
+    expect(find.text('Morning · Ongoing'), findsOneWidget);
   });
 }

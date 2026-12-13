@@ -959,7 +959,8 @@ service cloud.firestore {
       allow delete: if isAcademyOwner(academyId);
 
       match /owners/{ownerUid} {
-        allow read: if isAcademyOwner(academyId) || isOwner(ownerUid);
+        allow read: if isAcademyOwner(academyId) || isOwner(ownerUid)
+          || (signedIn() && resource.data.userId == request.auth.uid);
         allow create: if isOwner(ownerUid)
           && request.resource.data.keys().hasOnly(['userId', 'email', 'joinedAt'])
           && request.resource.data.userId == ownerUid
@@ -1004,7 +1005,8 @@ service cloud.firestore {
       }
 
       match /teachers/{teacherUid} {
-        allow read: if isAcademyOwner(academyId) || isOwner(teacherUid);
+        allow read: if isAcademyOwner(academyId) || isOwner(teacherUid)
+          || (signedIn() && resource.data.userId == request.auth.uid);
         allow create: if isAcademyOwner(academyId)
           || (
             isOwner(teacherUid)
@@ -1032,7 +1034,8 @@ service cloud.firestore {
           || (signedIn() && validMcId(myMcId()) && studentId == myMcId())
           || (signedIn() && resource.data.userId == request.auth.uid);
         allow list: if isAcademyOwner(academyId)
-          || (isAcademyTeacher(academyId) && resource.data.batchTeacherUid == request.auth.uid);
+          || (isAcademyTeacher(academyId) && resource.data.batchTeacherUid == request.auth.uid)
+          || (signedIn() && resource.data.userId == request.auth.uid);
         allow create, update, delete: if isAcademyOwner(academyId);
       }
 
@@ -1134,7 +1137,8 @@ service cloud.firestore {
         allow delete: if isAcademyOwner(academyId);
 
         match /members/{memberUid} {
-          allow read: if isAcademyOwner(academyId) || branchMember(academyId, branchId) || isOwner(memberUid);
+          allow read: if isAcademyOwner(academyId) || branchMember(academyId, branchId) || isOwner(memberUid)
+            || (signedIn() && resource.data.userId == request.auth.uid);
           allow create: if isOwner(memberUid)
             && request.resource.data.userId == request.auth.uid
             && request.resource.data.role in ['admin', 'master']
@@ -1149,7 +1153,7 @@ service cloud.firestore {
         }
 
         match /classes/{classId} {
-          allow read: if isAcademyOwner(academyId) || branchMember(academyId, branchId);
+          allow read: if true;
           allow create: if branchAdmin(academyId, branchId)
             && request.resource.data.name is string
             && request.resource.data.name.size() > 0
@@ -1592,6 +1596,24 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if false;
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Collection-group lookups for My Schedule. A query on teachers, students,
+    // owners, or members has to be allowed for every path with that name.
+    match /{path=**}/teachers/{teacherUid} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /{path=**}/students/{studentId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /{path=**}/owners/{ownerUid} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /{path=**}/members/{memberUid} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
     }
 
     match /{document=**} {
