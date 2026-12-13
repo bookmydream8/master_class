@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'app_footer.dart';
 import 'app_theme.dart';
 import 'category_style.dart';
 import 'firestore_database.dart';
@@ -787,6 +788,7 @@ class _LiveSchedule extends StatelessWidget {
                     joinedSnap.data == null) {
                   return Scaffold(
                     appBar: AppBar(title: const Text('My schedule')),
+                    bottomNavigationBar: const AppFooter(),
                     body: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text('Could not load your schedule: $error'),
@@ -838,6 +840,7 @@ class _ScheduleBody extends StatelessWidget {
     final undated = undatedOwnTitles(listings);
     return Scaffold(
       appBar: AppBar(title: const Text('My schedule')),
+      bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

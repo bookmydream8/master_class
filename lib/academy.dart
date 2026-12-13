@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'app_footer.dart';
 import 'app_theme.dart';
 import 'class_roster.dart';
 import 'firestore_database.dart';
@@ -112,6 +113,7 @@ class AcademyDashboard extends StatelessWidget {
       length: 6,
       initialIndex: tab,
       child: Scaffold(
+        bottomNavigationBar: const AppFooter(),
         appBar: AppBar(
           title: Text(name),
           actions: [
@@ -1408,6 +1410,7 @@ class TeacherAcademyView extends StatelessWidget {
         .where('teacherUid', isEqualTo: uid);
     return Scaffold(
       appBar: AppBar(title: Text(name)),
+      bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

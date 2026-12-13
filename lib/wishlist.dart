@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_footer.dart';
 import 'app_theme.dart';
 import 'firestore_database.dart';
 
@@ -111,6 +112,7 @@ class SavedClassesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Saved classes')),
+      bottomNavigationBar: const AppFooter(),
       body: ListenableBuilder(
         listenable: WishlistStore.instance,
         builder: (context, _) {

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'admin_moderation.dart';
+import 'app_footer.dart';
 import 'app_theme.dart';
 import 'card_thumb.dart';
 import 'category_style.dart';
@@ -97,6 +98,7 @@ class MasterClassDetailPage extends StatelessWidget {
     final colors = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     return Scaffold(
+      bottomNavigationBar: const AppFooter(),
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
