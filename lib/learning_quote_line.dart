@@ -48,6 +48,13 @@ class _LearningQuoteLineState extends State<LearningQuoteLine> {
   @override
   Widget build(BuildContext context) {
     final line = quotes.map((quote) => quote.line).join('    •    ');
+    const colors = [Color(0xFF175C9C), Color(0xFF8B2865), Color(0xFF276443), Color(0xFF95521C), Color(0xFF6040A0)];
+    final spans = TextSpan(children: [
+      for (var i = 0; i < quotes.length; i++) ...[
+        if (i > 0) const TextSpan(text: '    •    '),
+        TextSpan(text: quotes[i].line, style: TextStyle(color: colors[i % colors.length])),
+      ],
+    ]);
     final reduce = MediaQuery.disableAnimationsOf(context);
     final animate = widget.animate ?? !reduce;
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -60,8 +67,8 @@ class _LearningQuoteLineState extends State<LearningQuoteLine> {
       child: SizedBox(
         height: 18,
         child: animate
-            ? _QuoteMarquee(text: line, style: style)
-            : Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+            ? _QuoteMarquee(text: spans, style: style)
+            : Text.rich(spans, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
       ),
     );
   }
@@ -70,7 +77,7 @@ class _LearningQuoteLineState extends State<LearningQuoteLine> {
 class _QuoteMarquee extends StatefulWidget {
   const _QuoteMarquee({required this.text, required this.style});
 
-  final String text;
+  final TextSpan text;
   final TextStyle? style;
 
   @override
@@ -101,13 +108,18 @@ class _QuoteMarqueeState extends State<_QuoteMarquee>
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: widget.style),
+          text: TextSpan(children: [widget.text], style: widget.style),
           textDirection: TextDirection.ltr,
           maxLines: 1,
         )..layout();
         final textWidth = painter.width;
         final gap = 48.0;
         final travel = textWidth + gap;
+        final duration = Duration(milliseconds: (travel / 24 * 1000).round().clamp(1000, 86400000));
+        if (_controller.duration != duration) {
+          _controller.duration = duration;
+          _controller.repeat();
+        }
         return ClipRect(
           child: AnimatedBuilder(
             animation: _controller,
@@ -122,9 +134,9 @@ class _QuoteMarqueeState extends State<_QuoteMarquee>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(widget.text, maxLines: 1, style: widget.style),
+                  Text.rich(widget.text, maxLines: 1, style: widget.style),
                   SizedBox(width: gap),
-                  Text(widget.text, maxLines: 1, style: widget.style),
+                  Text.rich(widget.text, maxLines: 1, style: widget.style),
                 ],
               ),
             ),

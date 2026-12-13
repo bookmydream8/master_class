@@ -1,3 +1,7 @@
+import 'dart:math';
+
+import 'ist_calendar.dart';
+import 'listing_visibility.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -2438,91 +2442,49 @@ class _DemoCard extends StatelessWidget {
   }
 }
 
-class FreshPostsSheet extends StatelessWidget {
-  const FreshPostsSheet({
-    super.key,
-    required this.controller,
-    required this.onOpen,
-  });
-
+class FreshPostsSheet extends StatefulWidget {
+  const FreshPostsSheet({super.key, required this.controller, required this.onOpen});
   final ScrollController controller;
   final ValueChanged<Map<String, dynamic>> onOpen;
+  @override
+  State<FreshPostsSheet> createState() => _FreshPostsSheetState();
+}
+
+class _FreshPostsSheetState extends State<FreshPostsSheet> {
+  final random = Random();
+  final selectedIds = <String, String>{};
+  late final posts = firestore.collection('listings')
+      .where('start_date', isGreaterThanOrEqualTo: asIst(DateTime.now()).toIso8601String().substring(0, 10))
+      .where('start_date', isLessThanOrEqualTo: asIst(DateTime.now()).add(const Duration(days: 7)).toIso8601String().substring(0, 10))
+      .snapshots();
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final recent = firestore
-        .collection('listings')
-        .orderBy('updatedAt', descending: true)
-        .limit(40)
-        .snapshots();
-    final demos = firestore
-        .collection('listings')
-        .where('is_demo', isEqualTo: true)
-        .limit(40)
-        .snapshots();
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: recent,
-      builder: (context, recentSnap) {
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: demos,
-          builder: (context, demoSnap) {
-        final byId = <String, Map<String, dynamic>>{};
-        for (final doc in [
-          ...?recentSnap.data?.docs,
-          ...?demoSnap.data?.docs,
-        ]) {
-          byId[doc.id] = {...doc.data(), 'id': doc.id};
-        }
-        final source = catalogueOrDemo(byId.values.toList());
-        final today = source.where(belongsInOpeningPopup).toList();
-        final yesterday = source.where(postedYesterday).toList();
-        final error = recentSnap.error ?? demoSnap.error;
-        return DefaultTabController(
-          length: 2,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Just posted', style: text.titleLarge),
-                ),
-              ),
-              const TabBar(
-                tabs: [
-                  Tab(text: 'Today'),
-                  Tab(text: 'Yesterday'),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _FreshList(
-                      items: today,
-                      controller: controller,
-                      onOpen: onOpen,
-                      empty: error == null
-                          ? 'Nothing new today yet.'
-                          : 'Could not load today\'s posts. Check your connection and try again.',
-                    ),
-                    _FreshList(
-                      items: yesterday,
-                      controller: null,
-                      onOpen: onOpen,
-                      empty: 'Nothing was posted yesterday.',
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-          },
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: posts,
+    builder: (context, snapshot) {
+      final items = <Map<String, dynamic>>[];
+      for (final kind in ['competition', 'event']) {
+        final candidates = (snapshot.data?.docs ?? [])
+            .map((doc) => {...doc.data(), 'id': doc.id})
+            .where((data) => board.listingFormat(data) == kind && isPubliclyListed(data)).toList();
+        if (candidates.isEmpty) continue;
+        final existing = candidates.where((data) => data['id'] == selectedIds[kind]);
+        final chosen = existing.isNotEmpty ? existing.first : candidates[random.nextInt(candidates.length)];
+        selectedIds[kind] = chosen['id'] as String;
+        items.add(chosen);
+      }
+      return Column(children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text('Coming up this week', style: Theme.of(context).textTheme.titleLarge),
+        ),
+        Expanded(child: _FreshList(
+          items: items, controller: widget.controller, onOpen: widget.onOpen,
+          empty: snapshot.hasError ? 'Could not load upcoming posts. Please try again.' : 'No competitions or events starting within a week.',
+        )),
+      ]);
+    },
+  );
 }
 
 class _FreshList extends StatelessWidget {

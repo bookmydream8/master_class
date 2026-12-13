@@ -354,7 +354,7 @@ class _BranchClassCardState extends State<_BranchClassCard> {
       onAddBranch: owner
           ? () => openBranchEditor(context, academyId: widget.academyId)
           : null,
-      onTeachers: owner ? () => _open(context, 0) : null,
+      onTeachers: owner ? () => _open(context, 1) : null,
       onLearners: owner ? () => _open(context, 3) : null,
     );
   }

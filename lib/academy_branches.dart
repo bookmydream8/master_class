@@ -1,3 +1,4 @@
+import 'home_actions.dart';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -310,15 +311,7 @@ class AcademyBranchesTab extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text('No branches yet.'),
-                  if (owner) ...[
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: () =>
-                          openBranchEditor(context, academyId: academyId),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add branch'),
-                    ),
-                  ],
+
                 ],
               ),
             );
@@ -352,11 +345,13 @@ class AcademyBranchesTab extends StatelessWidget {
           );
         },
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: owner
-          ? FloatingActionButton.extended(
-              onPressed: () => openBranchEditor(context, academyId: academyId),
-              icon: const Icon(Icons.add),
-              label: const Text('Add branch'),
+          ? EmbossedCircleButton(
+              onTap: () => openBranchEditor(context, academyId: academyId),
+              icon: Icons.add,
+              color: const Color(0xFFF6D886),
+              label: 'Branch',
             )
           : null,
     );

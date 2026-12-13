@@ -1,3 +1,4 @@
+import 'home_actions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -108,7 +109,7 @@ class AcademyDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tab = startOnBranches ? 1 : initialTab.clamp(0, 5);
+    final tab = startOnBranches ? 0 : initialTab.clamp(0, 5);
     return DefaultTabController(
       length: 6,
       initialIndex: tab,
@@ -117,11 +118,6 @@ class AcademyDashboard extends StatelessWidget {
         appBar: AppBar(
           title: Text(name),
           actions: [
-            TextButton.icon(
-              onPressed: () => openBranchEditor(context, academyId: academyId),
-              icon: const Icon(Icons.add_location_alt_outlined),
-              label: const Text('Add branch'),
-            ),
             IconButton(
               tooltip: 'Delete academy',
               icon: const Icon(Icons.delete_outline),
@@ -190,8 +186,8 @@ class AcademyDashboard extends StatelessWidget {
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
-              Tab(text: 'Teachers'),
               Tab(text: 'Branches'),
+              Tab(text: 'Teachers'),
               Tab(text: 'Batches'),
               Tab(text: 'Students'),
               Tab(text: 'Summary'),
@@ -201,8 +197,8 @@ class AcademyDashboard extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            _TeachersTab(academyId: academyId),
             AcademyBranchesTab(academyId: academyId, owner: true),
+            _TeachersTab(academyId: academyId),
             _BatchesTab(academyId: academyId),
             _StudentsTab(academyId: academyId),
             _SummaryTab(academyId: academyId),
@@ -301,10 +297,12 @@ class _TeachersTab extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _invite(context),
-        icon: const Icon(Icons.person_add_alt),
-        label: const Text('Invite'),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: EmbossedCircleButton(
+        onTap: () => _invite(context),
+        icon: Icons.add,
+        color: const Color(0xFFF6D886),
+        label: 'Teacher',
       ),
     );
   }
@@ -683,10 +681,12 @@ class _BatchesTab extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _add(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Batch'),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: EmbossedCircleButton(
+        onTap: () => _add(context),
+        icon: Icons.add,
+        color: const Color(0xFFF6D886),
+        label: 'Batch',
       ),
     );
   }
@@ -863,10 +863,12 @@ class _StudentsTab extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _add(context),
-        icon: const Icon(Icons.person_add),
-        label: const Text('Student'),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: EmbossedCircleButton(
+        onTap: () => _add(context),
+        icon: Icons.add,
+        color: const Color(0xFFF6D886),
+        label: 'Student',
       ),
     );
   }

@@ -9,6 +9,21 @@ import 'package:master_class_mc/learning_quotes.dart';
 import 'package:master_class_mc/profile_role.dart';
 
 void main() {
+  testWidgets('animated quotes can change length without layout errors', (tester) async {
+    Widget view(String text) => MaterialApp(
+      home: Scaffold(body: LearningQuoteLine(
+        animate: true,
+        quotes: [LearningQuote(text: text, author: 'Ada')],
+      )),
+    );
+    await tester.pumpWidget(view('Keep learning'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(view('A much longer quote about practising and learning every day'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   test('quotes fall back when the network and cache are empty', () async {
     final library = QuoteLibrary(
       fetch: () async => throw StateError('offline'),

@@ -8,7 +8,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app_theme.dart';
 import 'attendance_place.dart';
 import 'class_groups.dart';
-import 'city_areas.dart';
 import 'firestore_database.dart';
 import 'image_store.dart';
 import 'photo_field.dart';
@@ -18,6 +17,7 @@ class BranchDraft {
   const BranchDraft({
     required this.name,
     this.address = '',
+    this.locationUrl = '',
     this.city = '',
     this.lat,
     this.lng,
@@ -32,6 +32,7 @@ class BranchDraft {
 
   final String name;
   final String address;
+  final String locationUrl;
   final String city;
   final double? lat;
   final double? lng;
@@ -46,6 +47,7 @@ class BranchDraft {
   Map<String, dynamic> toMap() => {
     'name': name,
     'address': address,
+    'location_url': locationUrl,
     'city': city,
     if (lat != null) 'lat': lat,
     if (lng != null) 'lng': lng,
@@ -396,6 +398,7 @@ BranchDraft branchDraftFrom(Map<String, dynamic>? data) {
   return BranchDraft(
     name: (source['name'] ?? '').toString(),
     address: (source['address'] ?? '').toString(),
+    locationUrl: (source['location_url'] ?? source['map_link'] ?? '').toString(),
     city: (source['city'] ?? '').toString(),
     lat: (source['lat'] as num?)?.toDouble(),
     lng: (source['lng'] as num?)?.toDouble(),
@@ -494,6 +497,7 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
   late final address = TextEditingController(
     text: widget.initial?.address ?? '',
   );
+  late final locationUrl = TextEditingController(text: widget.initial?.locationUrl ?? '');
   late final city = TextEditingController(text: widget.initial?.city ?? '');
   double? lat;
   double? lng;
@@ -503,7 +507,7 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
   late final areas = {...?widget.initial?.areas};
   Uint8List? photo;
   var locating = false;
-  var choosingAreas = false;
+  var savingBranch = false;
 
   @override
   void initState() {
@@ -518,6 +522,7 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
     name.dispose();
     address.dispose();
     city.dispose();
+    locationUrl.dispose();
     super.dispose();
   }
 
@@ -533,6 +538,7 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
     return BranchDraft(
       name: name.text.trim(),
       address: address.text.trim(),
+      locationUrl: locationUrl.text.trim(),
       city: city.text.trim(),
       lat: lat,
       lng: lng,
@@ -544,77 +550,6 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
       imageRef: widget.initial?.imageRef ?? '',
       areas: areas.toList()..sort(),
     );
-  }
-
-  Future<void> _pickAreas() async {
-    final place = city.text.trim();
-    if (place.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter the city before choosing areas.')),
-      );
-      return;
-    }
-    setState(() => choosingAreas = true);
-    try {
-      final names = await CityAreaDirectory().namesFor(place);
-      if (!mounted) return;
-      final picked = await showDialog<Set<String>>(
-        context: context,
-        builder: (dialog) {
-          final chosen = {...areas};
-          return StatefulBuilder(
-            builder: (context, setDialog) => AlertDialog(
-              title: Text('Areas in $place'),
-              content: SizedBox(
-                width: 320,
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final name in names)
-                      CheckboxListTile(
-                        value: chosen.contains(name),
-                        title: Text(name),
-                        onChanged: (value) => setDialog(() {
-                          if (value == true) {
-                            chosen.add(name);
-                          } else {
-                            chosen.remove(name);
-                          }
-                        }),
-                      ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialog),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialog, chosen),
-                  child: const Text('Use areas'),
-                ),
-              ],
-            ),
-          );
-        },
-      );
-      if (picked != null && mounted) {
-        setState(() {
-          areas
-            ..clear()
-            ..addAll(picked);
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not load areas: $error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => choosingAreas = false);
-    }
   }
 
   Future<void> _locate() async {
@@ -644,6 +579,15 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
   }
 
   Future<void> _save() async {
+    if (savingBranch) return;
+    final link = locationUrl.text.trim();
+    final uri = Uri.tryParse(link);
+    if (link.isNotEmpty && (uri == null || !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid http or https location URL.')),
+      );
+      return;
+    }
     final saved = draft();
     if (saved.name.isEmpty) return;
     final academyId = widget.academyId;
@@ -651,6 +595,7 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
       Navigator.pop(context, saved);
       return;
     }
+    setState(() => savingBranch = true);
     try {
       final ref = firestore
           .collection('academies')
@@ -691,13 +636,20 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
           'branchName': saved.name,
         }, SetOptions(merge: true));
       }
-      if (mounted) Navigator.pop(context, saved);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Branch saved.')),
+        );
+        Navigator.pop(context, saved);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not save branch: $error')),
         );
       }
+    } finally {
+      if (mounted) setState(() => savingBranch = false);
     }
   }
 
@@ -757,16 +709,13 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
           decoration: const InputDecoration(labelText: 'City'),
         ),
         const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: choosingAreas ? null : _pickAreas,
-            icon: const Icon(Icons.place_outlined),
-            label: Text(
-              areas.isEmpty
-                  ? 'Areas in this city'
-                  : areas.join(', '),
-            ),
+        TextField(
+          controller: locationUrl,
+          keyboardType: TextInputType.url,
+          maxLength: 1000,
+          decoration: const InputDecoration(
+            labelText: 'Location URL (optional)',
+            hintText: 'https://maps.google.com/...',
           ),
         ),
         const SizedBox(height: 8),
@@ -833,8 +782,8 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed: name.text.trim().isEmpty ? null : _save,
-            child: const Text('Save branch'),
+            onPressed: savingBranch || name.text.trim().isEmpty ? null : _save,
+            child: Text(savingBranch ? 'Saving branch…' : 'Save branch'),
           ),
         ),
         if (widget.canDelete)

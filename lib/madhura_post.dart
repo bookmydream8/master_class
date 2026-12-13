@@ -91,6 +91,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   DateTime? startDate;
   DateTime? expiryDate;
   TimeOfDay? startTime;
+  final minimumAge = TextEditingController();
   final ageGroups = <String>{};
   final spokenLanguages = <String>{};
   final customSpokenLanguage = TextEditingController();
@@ -162,6 +163,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     startDate = DateTime.tryParse((data['start_date'] ?? '').toString());
     expiryDate =
         DateTime.tryParse((data['expiry_date'] ?? '').toString()) ?? startDate;
+    minimumAge.text = (data['minimum_age'] ?? '').toString();
     ageGroups.addAll(
       (data['age_groups'] as List? ?? const []).map(
         (value) => value.toString(),
@@ -305,6 +307,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       customCategory,
       customSubcategory,
       customSpokenLanguage,
+      minimumAge,
       cancelHours,
       refundPolicy,
     ]) {
@@ -464,6 +467,12 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   }
 
   Future<void> publish() async {
+    final ageText = minimumAge.text.trim();
+    final age = int.tryParse(ageText);
+    if (ageText.isNotEmpty && (age == null || age < 0 || age > 120)) {
+      setState(() => error = 'Enter an age from 0 to 120.');
+      return;
+    }
     if (title.text.trim().isEmpty || description.text.trim().isEmpty) {
       setState(() => error = 'Add a class name and description.');
       return;
@@ -635,8 +644,9 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                   '${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}',
             if (!academyClass) 'duration_days': int.tryParse(durationDays.text.trim()),
             'spoken_languages': spokenLanguages.toList()..sort(),
-            'age_groups': ageGroups.toList()..sort(),
-            'age_group': ageGroups.join(', '),
+            'minimum_age': int.tryParse(minimumAge.text.trim()),
+            'age_groups': minimumAge.text.trim().isEmpty ? ageGroups.toList() : ['${minimumAge.text.trim()}+ years'],
+            'age_group': minimumAge.text.trim().isEmpty ? ageGroups.join(', ') : '${minimumAge.text.trim()}+ years',
             if (!academyClass) 'expiry_date': _expiryDateString(resolvedExpiry),
             if (!academyClass) 'expires_at': Timestamp.fromDate(resolvedExpiry),
             if (format == 'online') 'postedAt': postedAt,
@@ -965,29 +975,17 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                         setState(() => spokenLanguages.remove(language)),
                   ),
                 const SizedBox(height: 14),
-                Text(
-                  'Suitable age groups · optional',
-                  style: text.bodySmall?.copyWith(color: colors.muted),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ageGroupOptions
-                      .map(
-                        (value) => FilterChip(
-                          label: Text(value),
-                          selected: ageGroups.contains(value),
-                          onSelected: (selected) => setState(() {
-                            if (selected) {
-                              ageGroups.add(value);
-                            } else {
-                              ageGroups.remove(value);
-                            }
-                          }),
-                        ),
-                      )
-                      .toList(),
+                TextFormField(
+                  controller: minimumAge,
+                  keyboardType: TextInputType.number,
+                  decoration: _decoration(context, 'Suitable from age (years) · optional').copyWith(
+                    helperText: 'For example, 10 means suitable for ages 10 and above.',
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) return null;
+                    final age = int.tryParse(value.trim());
+                    return age == null || age < 0 || age > 120 ? 'Enter an age from 0 to 120.' : null;
+                  },
                 ),
               ],
             ),

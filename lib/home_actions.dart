@@ -24,15 +24,17 @@ class EmbossedCircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = Material(
+    final button = SizedBox(
+      width: 76.8, height: 76.8,
+      child: Material(
       color: Colors.transparent,
       shape: const CircleBorder(),
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
         child: Container(
-          width: 96,
-          height: 96,
+          width: 76.8,
+          height: 76.8,
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
@@ -62,13 +64,14 @@ class EmbossedCircleButton extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: Colors.black,
                   fontWeight: FontWeight.w800,
-                  fontSize: 11,
+                  fontSize: 9.5,
                 ),
               ),
             ],
           ),
         ),
       ),
+    ),
     );
     if (tooltip == null) return button;
     return Tooltip(message: tooltip!, child: button);
