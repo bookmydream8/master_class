@@ -106,7 +106,9 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
             for (final doc in snap.docs)
               doc.id: (doc.data()['name'] ?? '').toString(),
           });
+        error = null;
       },
+      reportError: true,
     );
     _listen(
       firestore
@@ -180,21 +182,20 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
 
   void _listen(
     Stream<QuerySnapshot<Map<String, dynamic>>> stream,
-    void Function(QuerySnapshot<Map<String, dynamic>> snap) apply,
-  ) {
+    void Function(QuerySnapshot<Map<String, dynamic>> snap) apply, {
+    bool reportError = false,
+  }) {
     subscriptions.add(
       stream.listen(
         (snap) {
           if (!mounted) return;
-          setState(() {
-            apply(snap);
-            error = null;
-          });
+          setState(() => apply(snap));
         },
         onError: (Object _) {
-          if (!mounted) return;
+          if (!mounted || !reportError) return;
           setState(() {
-            error ??= 'Some academies could not be loaded.';
+            error ??=
+                'Could not load your academies. Check your connection and try again.';
           });
         },
       ),

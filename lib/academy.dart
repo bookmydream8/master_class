@@ -402,73 +402,37 @@ class _TeachersTab extends StatelessWidget {
   }
 
   Future<void> _invite(BuildContext context) async {
-    final mcId = TextEditingController();
-    final phone = TextEditingController();
-    final email = TextEditingController();
-    final salary = TextEditingController(text: '15000');
-    final name = TextEditingController();
-    final ok = await showDialog<bool>(
+    final values = await showDialog<List<String>>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Invite a teacher'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(labelText: 'Name'),
-            ),
-            TextField(
-              controller: mcId,
-              decoration: const InputDecoration(labelText: 'MC ID'),
-            ),
-            TextField(
-              controller: phone,
-              decoration: const InputDecoration(labelText: 'Phone'),
-            ),
-            TextField(
-              controller: email,
-              decoration: const InputDecoration(labelText: 'Email'),
-            ),
-            TextField(
-              controller: salary,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Monthly salary (₹)',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Send'),
-          ),
+      builder: (_) => const FieldPromptDialog(
+        title: 'Invite a teacher',
+        confirm: 'Send',
+        fields: [
+          FieldPrompt('Name'),
+          FieldPrompt('MC ID'),
+          FieldPrompt('Phone'),
+          FieldPrompt('Email'),
+          FieldPrompt('Monthly salary (₹)', initial: '15000'),
         ],
       ),
     );
-    if (ok != true) return;
+    if (values == null) return;
     final owner = FirebaseAuth.instance.currentUser;
     if (owner == null) return;
-    final academy = await firestore
-        .collection('academies')
-        .doc(academyId)
-        .get();
+    final academy = await firestore.collection('academies').doc(academyId).get();
+    if (!context.mounted) return;
     final academyName = (academy.data()?['name'] ?? 'Academy').toString();
     final inviteId = '${DateTime.now().microsecondsSinceEpoch}';
+    String at(int index) => index < values.length ? values[index] : '';
     final payload = {
       'academyId': academyId,
       'academyName': academyName,
       'ownerId': owner.uid,
-      'inviteMcId': mcId.text.trim(),
-      'invitePhone': phone.text.trim(),
-      'inviteEmail': email.text.trim().toLowerCase(),
-      'teacherName': name.text.trim(),
-      'salaryAmount': int.tryParse(salary.text.trim()) ?? 0,
+      'inviteMcId': at(1),
+      'invitePhone': at(2),
+      'inviteEmail': at(3).toLowerCase(),
+      'teacherName': at(0),
+      'salaryAmount': int.tryParse(at(4)) ?? 0,
       'status': 'invited',
       'createdAt': FieldValue.serverTimestamp(),
     };
@@ -514,12 +478,19 @@ class _TeachersTab extends StatelessWidget {
         payload,
       );
     }
-    await batch.commit();
-    mcId.dispose();
-    phone.dispose();
-    email.dispose();
-    salary.dispose();
-    name.dispose();
+    try {
+      await batch.commit();
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not send the invite. Check your connection and try again.',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _removeTeacher(
@@ -561,31 +532,16 @@ class _TeachersTab extends StatelessWidget {
     String teacherUid,
     Map<String, dynamic> teacher,
   ) async {
-    final amount = TextEditingController();
-    final ok = await showDialog<bool>(
+    final values = await showDialog<List<String>>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Record salary payment'),
-        content: TextField(
-          controller: amount,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Amount paid now (₹)'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => const FieldPromptDialog(
+        title: 'Record salary payment',
+        fields: [FieldPrompt('Amount paid now (₹)')],
       ),
     );
-    final paidNow = int.tryParse(amount.text.trim()) ?? 0;
-    amount.dispose();
-    if (ok != true || paidNow <= 0) return;
+    if (values == null || values.isEmpty) return;
+    final paidNow = int.tryParse(values.first) ?? 0;
+    if (paidNow <= 0) return;
     final key = monthKey(DateTime.now());
     final ref = firestore
         .collection('academies')
@@ -593,17 +549,29 @@ class _TeachersTab extends StatelessWidget {
         .collection('salaries')
         .doc('${teacherUid}_$key');
     final total = (teacher['salaryAmount'] as num?)?.toInt() ?? 0;
-    await firestore.runTransaction((tx) async {
-      final snap = await tx.get(ref);
-      final already = (snap.data()?['paid'] as num?)?.toInt() ?? 0;
-      tx.set(ref, {
-        'teacherUid': teacherUid,
-        'month': key,
-        'total': total,
-        'paid': already + paidNow,
-        'teacherName': teacher['name'] ?? '',
+    try {
+      await firestore.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final already = (snap.data()?['paid'] as num?)?.toInt() ?? 0;
+        tx.set(ref, {
+          'teacherUid': teacherUid,
+          'month': key,
+          'total': total,
+          'paid': already + paidNow,
+          'teacherName': teacher['name'] ?? '',
+        });
       });
-    });
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not record the payment. Check your connection and try again.',
+            ),
+          ),
+        );
+      }
+    }
   }
 }
 
@@ -658,20 +626,89 @@ class _BatchesTab extends StatelessWidget {
         .collection('teachers')
         .get();
     if (!context.mounted) return;
-    final name = TextEditingController();
-    final schedule = TextEditingController(text: 'Mon, Wed · 17:00');
-    final capacity = TextEditingController(text: '20');
-    String? teacherUid = teachers.docs.isEmpty ? null : teachers.docs.first.id;
-    final ok = await showDialog<bool>(
+    final teacherChoices = [
+      for (final doc in teachers.docs)
+        (doc.id, (doc.data()['name'] ?? doc.id).toString()),
+    ];
+    final draft = await showDialog<_BatchDraft>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('New batch'),
-        content: Column(
+      builder: (_) => _BatchDialog(teachers: teacherChoices),
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await firestore.collection('academies').doc(academyId).collection('batches').add({
+        'name': draft.name,
+        'schedule': draft.schedule,
+        'capacity': draft.capacity,
+        'teacherUid': draft.teacherUid,
+      });
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not add the batch. Check your connection and try again.',
+            ),
+          ),
+        );
+      }
+    }
+  }
+}
+
+class _BatchDraft {
+  const _BatchDraft({
+    required this.name,
+    required this.schedule,
+    required this.capacity,
+    required this.teacherUid,
+  });
+
+  final String name;
+  final String schedule;
+  final int capacity;
+  final String teacherUid;
+}
+
+class _BatchDialog extends StatefulWidget {
+  const _BatchDialog({required this.teachers});
+
+  final List<(String, String)> teachers;
+
+  @override
+  State<_BatchDialog> createState() => _BatchDialogState();
+}
+
+class _BatchDialogState extends State<_BatchDialog> {
+  final name = TextEditingController();
+  final schedule = TextEditingController(text: 'Mon, Wed · 17:00');
+  final capacity = TextEditingController(text: '20');
+  late String? teacherUid = widget.teachers.isEmpty ? null : widget.teachers.first.$1;
+
+  @override
+  void dispose() {
+    name.dispose();
+    schedule.dispose();
+    capacity.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = widget.teachers;
+    final selected = choices.any((item) => item.$1 == teacherUid)
+        ? teacherUid
+        : (choices.isEmpty ? null : choices.first.$1);
+    return AlertDialog(
+      title: const Text('New batch'),
+      content: SingleChildScrollView(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
               decoration: const InputDecoration(labelText: 'Batch name'),
+              onChanged: (_) => setState(() {}),
             ),
             TextField(
               controller: schedule,
@@ -682,48 +719,40 @@ class _BatchesTab extends StatelessWidget {
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Capacity'),
             ),
-            if (teachers.docs.isNotEmpty)
+            if (choices.isNotEmpty && selected != null)
               DropdownButtonFormField<String>(
-                initialValue: teacherUid,
+                initialValue: selected,
                 items: [
-                  for (final doc in teachers.docs)
-                    DropdownMenuItem(
-                      value: doc.id,
-                      child: Text((doc.data()['name'] ?? doc.id).toString()),
-                    ),
+                  for (final item in choices)
+                    DropdownMenuItem(value: item.$1, child: Text(item.$2)),
                 ],
-                onChanged: (value) => teacherUid = value,
+                onChanged: (value) => setState(() => teacherUid = value),
                 decoration: const InputDecoration(labelText: 'Teacher'),
               ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: selected == null || name.text.trim().isEmpty
+              ? null
+              : () => Navigator.pop(
+                  context,
+                  _BatchDraft(
+                    name: name.text.trim(),
+                    schedule: schedule.text.trim(),
+                    capacity: int.tryParse(capacity.text.trim()) ?? 20,
+                    teacherUid: selected,
+                  ),
+                ),
+          child: const Text('Save'),
+        ),
+      ],
     );
-    if (ok == true && name.text.trim().isNotEmpty && teacherUid != null) {
-      await firestore
-          .collection('academies')
-          .doc(academyId)
-          .collection('batches')
-          .add({
-            'name': name.text.trim(),
-            'schedule': schedule.text.trim(),
-            'capacity': int.tryParse(capacity.text.trim()) ?? 20,
-            'teacherUid': teacherUid,
-          });
-    }
-    name.dispose();
-    schedule.dispose();
-    capacity.dispose();
   }
 }
 
@@ -777,103 +806,178 @@ class _StudentsTab extends StatelessWidget {
         .collection('batches')
         .get();
     if (!context.mounted) return;
-    final name = TextEditingController();
-    final mcId = TextEditingController();
-    final fee = TextEditingController(text: '2000');
-    var period = 'month';
-    String? batchId = batches.docs.isEmpty ? null : batches.docs.first.id;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: const Text('Add student'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'Name'),
-              ),
-              TextField(
-                controller: mcId,
-                decoration: const InputDecoration(labelText: 'MC ID'),
-              ),
-              TextField(
-                controller: fee,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Fee amount (₹)'),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: period,
-                items: const [
-                  DropdownMenuItem(value: 'month', child: Text('Per month')),
-                  DropdownMenuItem(
-                    value: 'course',
-                    child: Text('One-time course fee'),
-                  ),
-                ],
-                onChanged: (value) => setLocal(() => period = value ?? 'month'),
-              ),
-              if (batches.docs.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: batchId,
-                  items: [
-                    for (final doc in batches.docs)
-                      DropdownMenuItem(
-                        value: doc.id,
-                        child: Text((doc.data()['name'] ?? doc.id).toString()),
-                      ),
-                  ],
-                  onChanged: (value) => batchId = value,
-                  decoration: const InputDecoration(labelText: 'Batch'),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Save'),
-            ),
-          ],
+    final batchChoices = [
+      for (final doc in batches.docs)
+        (
+          doc.id,
+          (doc.data()['name'] ?? doc.id).toString(),
+          (doc.data()['teacherUid'] ?? '').toString(),
         ),
-      ),
+    ];
+    final draft = await showDialog<_StudentDraft>(
+      context: context,
+      builder: (_) => _StudentDialog(batches: batchChoices),
     );
-    if (ok == true && name.text.trim().isNotEmpty) {
-      final id = mcId.text.trim().isEmpty
-          ? 'student_${DateTime.now().millisecondsSinceEpoch}'
-          : mcId.text.trim();
-      String teacherUid = '';
-      if (batchId != null) {
-        final batch = batches.docs.where((doc) => doc.id == batchId);
-        if (batch.isNotEmpty) {
-          teacherUid = (batch.first.data()['teacherUid'] ?? '').toString();
-        }
-      }
+    if (draft == null || !context.mounted) return;
+    final id = draft.mcId.isEmpty
+        ? 'student_${DateTime.now().millisecondsSinceEpoch}'
+        : draft.mcId;
+    try {
       await firestore
           .collection('academies')
           .doc(academyId)
           .collection('students')
           .doc(id)
           .set({
-            'name': name.text.trim(),
-            'mcId': mcId.text.trim(),
+            'name': draft.name,
+            'mcId': draft.mcId,
             'userId': '',
-            'batchId': batchId ?? '',
-            'batchTeacherUid': teacherUid,
-            'unitAmount': int.tryParse(fee.text.trim()) ?? 0,
-            'feePeriod': period,
+            'batchId': draft.batchId,
+            'batchTeacherUid': draft.teacherUid,
+            'unitAmount': draft.fee,
+            'feePeriod': draft.period,
             'monthsBilled': 1,
             'amountPaid': 0,
             'status': 'active',
           });
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not add the learner. Check your connection and try again.',
+            ),
+          ),
+        );
+      }
     }
+  }
+}
+
+class _StudentDraft {
+  const _StudentDraft({
+    required this.name,
+    required this.mcId,
+    required this.fee,
+    required this.period,
+    required this.batchId,
+    required this.teacherUid,
+  });
+
+  final String name;
+  final String mcId;
+  final int fee;
+  final String period;
+  final String batchId;
+  final String teacherUid;
+}
+
+class _StudentDialog extends StatefulWidget {
+  const _StudentDialog({required this.batches});
+
+  final List<(String, String, String)> batches;
+
+  @override
+  State<_StudentDialog> createState() => _StudentDialogState();
+}
+
+class _StudentDialogState extends State<_StudentDialog> {
+  final name = TextEditingController();
+  final mcId = TextEditingController();
+  final fee = TextEditingController(text: '2000');
+  var period = 'month';
+  String? batchId;
+
+  @override
+  void initState() {
+    super.initState();
+    batchId = widget.batches.isEmpty ? null : widget.batches.first.$1;
+  }
+
+  @override
+  void dispose() {
     name.dispose();
     mcId.dispose();
     fee.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final batchIds = widget.batches.map((item) => item.$1).toSet();
+    final selectedBatch = batchIds.contains(batchId) ? batchId : null;
+    return AlertDialog(
+      title: const Text('Add student'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Name'),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: mcId,
+              decoration: const InputDecoration(labelText: 'MC ID'),
+            ),
+            TextField(
+              controller: fee,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Fee amount (₹)'),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: period == 'course' ? 'course' : 'month',
+              items: const [
+                DropdownMenuItem(value: 'month', child: Text('Per month')),
+                DropdownMenuItem(
+                  value: 'course',
+                  child: Text('One-time course fee'),
+                ),
+              ],
+              onChanged: (value) => setState(() => period = value ?? 'month'),
+            ),
+            if (widget.batches.isNotEmpty && selectedBatch != null)
+              DropdownButtonFormField<String>(
+                initialValue: selectedBatch,
+                items: [
+                  for (final item in widget.batches)
+                    DropdownMenuItem(value: item.$1, child: Text(item.$2)),
+                ],
+                onChanged: (value) => setState(() => batchId = value),
+                decoration: const InputDecoration(labelText: 'Batch'),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: name.text.trim().isEmpty
+              ? null
+              : () {
+                  final match = widget.batches.where(
+                    (item) => item.$1 == selectedBatch,
+                  );
+                  Navigator.pop(
+                    context,
+                    _StudentDraft(
+                      name: name.text.trim(),
+                      mcId: mcId.text.trim(),
+                      fee: int.tryParse(fee.text.trim()) ?? 0,
+                      period: period == 'course' ? 'course' : 'month',
+                      batchId: selectedBatch ?? '',
+                      teacherUid: match.isEmpty ? '' : match.first.$3,
+                    ),
+                  );
+                },
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }
 
@@ -894,36 +998,73 @@ class _StudentTile extends StatelessWidget {
     final pending = feePending(total: total, paid: paid);
     final status = (data['status'] ?? 'active').toString();
     final approved = status == 'active' || status == 'approved';
-    return ListTile(
-      title: Text((data['name'] ?? 'Student').toString()),
-      subtitle: Text(
-        '${approved ? 'Enrolled' : 'Waiting for approval'} · Total ₹$total · Paid ₹$paid · Pending ₹$pending',
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!approved)
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text((data['name'] ?? 'Student').toString()),
+          subtitle: Text(
+            '${approved ? 'Enrolled' : 'Waiting for approval'} · Total ₹$total · Paid ₹$paid · Pending ₹$pending',
+          ),
+        ),
+        Wrap(
+          spacing: 4,
+          children: [
+            if (!approved)
+              TextButton(
+                onPressed: () => approveAcademyLearner(context, doc.reference),
+                child: const Text('Approve'),
+              ),
             TextButton(
-              onPressed: () => doc.reference.update({'status': 'active'}),
-              child: const Text('Approve'),
+              onPressed: () async {
+                final next = paid + (pending > 0 ? pending : 0);
+                try {
+                  await doc.reference.update({
+                    'amountPaid': next == paid ? paid + 1 : next,
+                  });
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Could not update the fee. Check your connection and try again.',
+                        ),
+                      ),
+                    );
+                  }
+                }
+              },
+              child: const Text('Mark paid'),
             ),
-          TextButton(
-            onPressed: () async {
-              final next = paid + (pending > 0 ? pending : 0);
-              await doc.reference.update({
-                'amountPaid': next == paid ? paid + 1 : next,
-              });
-            },
-            child: const Text('Mark paid'),
-          ),
-          IconButton(
-            tooltip: 'Remove learner',
-            icon: const Icon(Icons.person_remove_outlined),
-            onPressed: () => removeAcademyLearner(context, doc.reference),
-          ),
-        ],
-      ),
+            IconButton(
+              tooltip: 'Remove learner',
+              icon: const Icon(Icons.person_remove_outlined),
+              onPressed: () => removeAcademyLearner(context, doc.reference),
+            ),
+          ],
+        ),
+      ],
     );
+  }
+}
+
+Future<void> approveAcademyLearner(
+  BuildContext context,
+  DocumentReference<Map<String, dynamic>> learner,
+) async {
+  try {
+    await learner.update({'status': 'active'});
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not approve the learner. Check your connection and try again.',
+          ),
+        ),
+      );
+    }
   }
 }
 
@@ -1063,8 +1204,10 @@ class _BranchClassLearners extends StatelessWidget {
                                       .toString() ==
                                   'pending')
                                 TextButton(
-                                  onPressed: () => person.reference
-                                      .update({'status': 'active'}),
+                                  onPressed: () => approveAcademyLearner(
+                                    context,
+                                    person.reference,
+                                  ),
                                   child: const Text('Approve'),
                                 ),
                               IconButton(

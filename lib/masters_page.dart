@@ -506,7 +506,12 @@ class _MastersPageState extends State<MastersPage> {
       await publishMasterProfile().timeout(const Duration(seconds: 10));
       if (mounted) setState(() => publishError = null);
     } catch (error) {
-      if (mounted) setState(() => publishError = '$error');
+      if (mounted) {
+        setState(
+          () => publishError =
+              'Your master card could not be published. Check your connection and try again.',
+        );
+      }
     }
     if (!mounted) return;
     try {
@@ -522,12 +527,20 @@ class _MastersPageState extends State<MastersPage> {
         },
         onError: (Object error) {
           if (mounted) {
-            setState(() => loadError = 'Could not load masters: $error');
+            setState(
+              () => loadError =
+                  'Could not load masters. Check your connection and try again.',
+            );
           }
         },
       );
     } catch (error) {
-      if (mounted) setState(() => loadError = 'Could not load masters: $error');
+      if (mounted) {
+        setState(
+          () => loadError =
+              'Could not load masters. Check your connection and try again.',
+        );
+      }
     }
   }
 

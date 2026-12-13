@@ -4,6 +4,7 @@ import 'package:master_class_mc/academy_branches.dart';
 import 'package:master_class_mc/app_theme.dart';
 import 'package:master_class_mc/schedule_academies.dart';
 import 'package:master_class_mc/spark_logic.dart';
+import 'package:master_class_mc/madhura_board.dart';
 import 'package:master_class_mc/spark_pages.dart';
 
 void main() {
@@ -132,5 +133,29 @@ void main() {
     expect(find.text('Learners'), findsOneWidget);
     expect(find.textContaining('View only'), findsOneWidget);
     expect(find.text('Morning · Ongoing'), findsOneWidget);
+  });
+
+  testWidgets('the post sheet offers create academy through one callback', (
+    tester,
+  ) async {
+    var academies = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: PostCreateSheet(
+            onClass: () {},
+            onRequest: () {},
+            onDemo: () {},
+            onAcademy: () => academies++,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Create academy'), findsOneWidget);
+    await tester.tap(find.text('Create academy'));
+    await tester.pump();
+    expect(academies, 1);
+    expect(tester.takeException(), isNull);
   });
 }
