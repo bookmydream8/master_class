@@ -1,11 +1,17 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_theme.dart';
 import 'attendance_place.dart';
 import 'class_groups.dart';
+import 'city_areas.dart';
 import 'firestore_database.dart';
+import 'image_store.dart';
+import 'photo_field.dart';
 import 'pinned_logo_header.dart';
 
 class BranchDraft {
@@ -21,6 +27,7 @@ class BranchDraft {
     this.classIds = const [],
     this.classNames = const [],
     this.imageRef = '',
+    this.areas = const [],
   });
 
   final String name;
@@ -34,6 +41,7 @@ class BranchDraft {
   final List<String> classIds;
   final List<String> classNames;
   final String imageRef;
+  final List<String> areas;
 
   Map<String, dynamic> toMap() => {
     'name': name,
@@ -47,6 +55,7 @@ class BranchDraft {
     'classIds': classIds,
     'classNames': classNames,
     if (imageRef.isNotEmpty) 'image_ref': imageRef,
+    if (areas.isNotEmpty) 'areas': areas,
   };
 }
 
@@ -372,6 +381,8 @@ String branchSubtitle(Map<String, dynamic> data) {
   return [
     (data['address'] ?? '').toString(),
     (data['city'] ?? '').toString(),
+    if (data['areas'] is List && (data['areas'] as List).isNotEmpty)
+      (data['areas'] as List).join(', '),
     if (teachers > 0) '$teachers teachers',
     if (classes > 0) '$classes classes',
   ].where((part) => part.isNotEmpty).join(' · ');
@@ -394,6 +405,7 @@ BranchDraft branchDraftFrom(Map<String, dynamic>? data) {
     classIds: strings('classIds'),
     classNames: strings('classNames'),
     imageRef: (source['image_ref'] ?? '').toString(),
+    areas: strings('areas'),
   );
 }
 
@@ -488,7 +500,10 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
   double? accuracy;
   late final teacherIds = {...?widget.initial?.teacherIds};
   late final classIds = {...?widget.initial?.classIds};
+  late final areas = {...?widget.initial?.areas};
+  Uint8List? photo;
   var locating = false;
+  var choosingAreas = false;
 
   @override
   void initState() {
@@ -527,7 +542,79 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
       classIds: classIds.toList(),
       classNames: classNames,
       imageRef: widget.initial?.imageRef ?? '',
+      areas: areas.toList()..sort(),
     );
+  }
+
+  Future<void> _pickAreas() async {
+    final place = city.text.trim();
+    if (place.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter the city before choosing areas.')),
+      );
+      return;
+    }
+    setState(() => choosingAreas = true);
+    try {
+      final names = await CityAreaDirectory().namesFor(place);
+      if (!mounted) return;
+      final picked = await showDialog<Set<String>>(
+        context: context,
+        builder: (dialog) {
+          final chosen = {...areas};
+          return StatefulBuilder(
+            builder: (context, setDialog) => AlertDialog(
+              title: Text('Areas in $place'),
+              content: SizedBox(
+                width: 320,
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final name in names)
+                      CheckboxListTile(
+                        value: chosen.contains(name),
+                        title: Text(name),
+                        onChanged: (value) => setDialog(() {
+                          if (value == true) {
+                            chosen.add(name);
+                          } else {
+                            chosen.remove(name);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialog),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog, chosen),
+                  child: const Text('Use areas'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+      if (picked != null && mounted) {
+        setState(() {
+          areas
+            ..clear()
+            ..addAll(picked);
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load areas: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => choosingAreas = false);
+    }
   }
 
   Future<void> _locate() async {
@@ -572,7 +659,28 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
       final docRef = widget.branchId == null
           ? ref.doc()
           : ref.doc(widget.branchId);
-      await docRef.set(saved.toMap(), SetOptions(merge: true));
+      await docRef.set({
+        ...saved.toMap(),
+        if (areas.isNotEmpty) 'areas': (areas.toList()..sort()),
+      }, SetOptions(merge: true));
+      final user = FirebaseAuth.instance.currentUser;
+      if (photo != null && user != null) {
+        try {
+          final stored = await imageStore.saveWithThumbnail(
+            jpeg: photo!,
+            ownerUid: user.uid,
+          );
+          await docRef.update({'image_ref': stored.imageId});
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Branch saved. The photo could not be stored.'),
+              ),
+            );
+          }
+        }
+      }
       final teachers = firestore
           .collection('academies')
           .doc(academyId)
@@ -646,6 +754,27 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
           controller: city,
           maxLength: 80,
           decoration: const InputDecoration(labelText: 'City'),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: choosingAreas ? null : _pickAreas,
+            icon: const Icon(Icons.place_outlined),
+            label: Text(
+              areas.isEmpty
+                  ? 'Areas in this city'
+                  : areas.join(', '),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        PhotoPickerField(
+          onChanged: (bytes) => photo = bytes,
+        ),
+        Text(
+          'Optional photo. Shown for this branch.',
+          style: text.bodySmall?.copyWith(color: colors.muted),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(

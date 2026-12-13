@@ -34,7 +34,14 @@ Future<void> openAcademyShortcut(BuildContext context) async {
     if (!context.mounted) return;
     final plan = academyShortcutFor(signedIn: true, owned: owned.docs.length);
     if (plan == AcademyShortcut.create) {
-      await createIndependentAcademy(context);
+      final id = await createIndependentAcademy(context);
+      if (id != null && context.mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => AcademyPage(academyId: id, startOnBranches: true),
+          ),
+        );
+      }
       return;
     }
     if (owned.docs.length == 1) {

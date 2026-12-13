@@ -10,14 +10,123 @@ import 'firestore_database.dart';
 import 'image_store.dart';
 import 'photo_field.dart';
 
-Future<void> createIndependentAcademy(BuildContext context) async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null || user.isAnonymous) return;
+class FieldPrompt {
+  const FieldPrompt(this.label, {this.initial = '', this.maxLength = 120});
+
+  final String label;
+  final String initial;
+  final int maxLength;
+}
+
+/// Owns its text fields so they are disposed with the dialog, not while the
+/// route is still closing.
+class FieldPromptDialog extends StatefulWidget {
+  const FieldPromptDialog({
+    super.key,
+    required this.title,
+    required this.fields,
+    this.confirm = 'Save',
+  });
+
+  final String title;
+  final List<FieldPrompt> fields;
+  final String confirm;
+
+  @override
+  State<FieldPromptDialog> createState() => _FieldPromptDialogState();
+}
+
+class _FieldPromptDialogState extends State<FieldPromptDialog> {
+  late final controllers = [
+    for (final field in widget.fields)
+      TextEditingController(text: field.initial),
+  ];
+
+  @override
+  void dispose() {
+    for (final controller in controllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < widget.fields.length; i++)
+              TextField(
+                controller: controllers[i],
+                maxLength: widget.fields[i].maxLength,
+                decoration: InputDecoration(labelText: widget.fields[i].label),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            [for (final controller in controllers) controller.text.trim()],
+          ),
+          child: Text(widget.confirm),
+        ),
+      ],
+    );
+  }
+}
+
+class AcademyCreateResult {
+  const AcademyCreateResult({required this.name, this.photo});
+
+  final String name;
+  final Uint8List? photo;
+}
+
+/// The dialog owns its text field and disposes it only after the field is
+/// unmounted. Disposing the controller as soon as the route pops leaves the
+/// closing field attached and trips a framework assertion.
+class CreateAcademyDialog extends StatefulWidget {
+  const CreateAcademyDialog({super.key});
+
+  @override
+  State<CreateAcademyDialog> createState() => _CreateAcademyDialogState();
+}
+
+class _CreateAcademyDialogState extends State<CreateAcademyDialog> {
   final name = TextEditingController();
   Uint8List? photo;
-  final accepted = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
+  String? error;
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = name.text.trim();
+    if (value.isEmpty) {
+      setState(() => error = 'Enter an academy name.');
+      return;
+    }
+    Navigator.pop(
+      context,
+      AcademyCreateResult(name: value, photo: photo),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       title: const Text('Create academy'),
       content: SingleChildScrollView(
         child: Column(
@@ -27,35 +136,55 @@ Future<void> createIndependentAcademy(BuildContext context) async {
               controller: name,
               maxLength: 120,
               decoration: const InputDecoration(labelText: 'Academy name'),
+              onSubmitted: (_) => _submit(),
             ),
             PhotoPickerField(onChanged: (bytes) => photo = bytes),
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
           ],
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialog, false),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialog, true),
-          child: const Text('Create'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Create')),
       ],
-    ),
+    );
+  }
+}
+
+String friendlyAcademyError(Object error) {
+  final text = error.toString();
+  if (text.contains('permission-denied') || text.contains('PERMISSION_DENIED')) {
+    return 'You do not have permission to create this academy.';
+  }
+  return 'Could not create the academy. Check your connection and try again.';
+}
+
+Future<String?> createIndependentAcademy(BuildContext context) async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null || user.isAnonymous) return null;
+  final result = await showDialog<AcademyCreateResult>(
+    context: context,
+    builder: (_) => const CreateAcademyDialog(),
   );
-  final value = name.text.trim();
-  name.dispose();
-  if (accepted != true || value.isEmpty) return;
+  if (result == null) return null;
   try {
     final doc = await firestore.collection('academies').add({
-      'name': value,
+      'name': result.name,
       'ownerId': user.uid,
       'createdAt': FieldValue.serverTimestamp(),
     });
-    if (photo != null) {
+    if (result.photo != null) {
       final stored = await imageStore.saveWithThumbnail(
-        jpeg: photo!,
+        jpeg: result.photo!,
         ownerUid: user.uid,
       );
       await doc.update({
@@ -65,17 +194,17 @@ Future<void> createIndependentAcademy(BuildContext context) async {
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Academy created. Open Manage to add branches.'),
-        ),
+        const SnackBar(content: Text('Academy created. Add a branch next.')),
       );
     }
+    return doc.id;
   } catch (error) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not create academy: $error')),
+        SnackBar(content: Text(friendlyAcademyError(error))),
       );
     }
+    return null;
   }
 }
 
@@ -176,7 +305,23 @@ class AcademyBranchesTab extends StatelessWidget {
           }
           final docs = snapshot.data?.docs ?? [];
           if (docs.isEmpty) {
-            return const Center(child: Text('No branches yet.'));
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('No branches yet.'),
+                  if (owner) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () =>
+                          openBranchEditor(context, academyId: academyId),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add branch'),
+                    ),
+                  ],
+                ],
+              ),
+            );
           }
           return ListView(
             children: [
@@ -211,7 +356,7 @@ class AcademyBranchesTab extends StatelessWidget {
           ? FloatingActionButton.extended(
               onPressed: () => openBranchEditor(context, academyId: academyId),
               icon: const Icon(Icons.add),
-              label: const Text('Branch'),
+              label: const Text('Add branch'),
             )
           : null,
     );
@@ -345,48 +490,26 @@ class AcademyBranchPage extends StatelessWidget {
     BuildContext context,
     DocumentSnapshot<Map<String, dynamic>> branch,
   ) async {
-    final name = TextEditingController(
-      text: (branch.data()?['name'] ?? '').toString(),
-    );
-    final address = TextEditingController(
-      text: (branch.data()?['address'] ?? '').toString(),
-    );
-    final accepted = await showDialog<bool>(
+    final values = await showDialog<List<String>>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Edit branch'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Branch name'),
-            ),
-            TextField(
-              controller: address,
-              maxLength: 200,
-              decoration: const InputDecoration(labelText: 'Address'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+      builder: (_) => FieldPromptDialog(
+        title: 'Edit branch',
+        fields: [
+          FieldPrompt(
+            'Branch name',
+            initial: (branch.data()?['name'] ?? '').toString(),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Save'),
+          FieldPrompt(
+            'Address',
+            initial: (branch.data()?['address'] ?? '').toString(),
+            maxLength: 200,
           ),
         ],
       ),
     );
-    final branchName = name.text.trim();
-    final branchAddress = address.text.trim();
-    name.dispose();
-    address.dispose();
-    if (accepted != true || branchName.isEmpty) return;
+    if (values == null || values.first.isEmpty) return;
+    final branchName = values.first;
+    final branchAddress = values.length > 1 ? values[1] : '';
     try {
       await branch.reference.update({
         'name': branchName,
@@ -440,52 +563,22 @@ class _BranchClasses extends StatelessWidget {
     floatingActionButton: canManage
         ? FloatingActionButton.extended(
             onPressed: () async {
-              final name = TextEditingController();
-              final schedule = TextEditingController();
-              final accepted = await showDialog<bool>(
+              final values = await showDialog<List<String>>(
                 context: context,
-                builder: (dialog) => AlertDialog(
-                  title: const Text('New class'),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: name,
-                        maxLength: 120,
-                        decoration: const InputDecoration(
-                          labelText: 'Class name',
-                        ),
-                      ),
-                      TextField(
-                        controller: schedule,
-                        maxLength: 200,
-                        decoration: const InputDecoration(
-                          labelText: 'Schedule',
-                        ),
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialog, false),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialog, true),
-                      child: const Text('Create'),
-                    ),
+                builder: (_) => const FieldPromptDialog(
+                  title: 'New class',
+                  confirm: 'Create',
+                  fields: [
+                    FieldPrompt('Class name'),
+                    FieldPrompt('Schedule', maxLength: 200),
                   ],
                 ),
               );
-              final className = name.text.trim();
-              final classSchedule = schedule.text.trim();
-              name.dispose();
-              schedule.dispose();
-              if (accepted != true || className.isEmpty) return;
+              if (values == null || values.first.isEmpty) return;
               try {
                 await classes.add({
-                  'name': className,
-                  'schedule': classSchedule,
+                  'name': values[0],
+                  'schedule': values.length > 1 ? values[1] : '',
                   'createdAt': FieldValue.serverTimestamp(),
                 });
                 final listed = await classes.get();
@@ -510,48 +603,26 @@ class _BranchClasses extends StatelessWidget {
     BuildContext context,
     QueryDocumentSnapshot<Map<String, dynamic>> doc,
   ) async {
-    final name = TextEditingController(
-      text: (doc.data()['name'] ?? '').toString(),
-    );
-    final schedule = TextEditingController(
-      text: (doc.data()['schedule'] ?? '').toString(),
-    );
-    final accepted = await showDialog<bool>(
+    final values = await showDialog<List<String>>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Edit class'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Class name'),
-            ),
-            TextField(
-              controller: schedule,
-              maxLength: 200,
-              decoration: const InputDecoration(labelText: 'Schedule'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+      builder: (_) => FieldPromptDialog(
+        title: 'Edit class',
+        fields: [
+          FieldPrompt(
+            'Class name',
+            initial: (doc.data()['name'] ?? '').toString(),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Save'),
+          FieldPrompt(
+            'Schedule',
+            initial: (doc.data()['schedule'] ?? '').toString(),
+            maxLength: 200,
           ),
         ],
       ),
     );
-    final className = name.text.trim();
-    final classSchedule = schedule.text.trim();
-    name.dispose();
-    schedule.dispose();
-    if (accepted != true || className.isEmpty) return;
+    if (values == null || values.first.isEmpty) return;
+    final className = values.first;
+    final classSchedule = values.length > 1 ? values[1] : '';
     try {
       await doc.reference.update({
         'name': className,

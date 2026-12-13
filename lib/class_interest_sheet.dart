@@ -191,6 +191,10 @@ class _InterestSheetState extends State<_InterestSheet> {
         final storedMc = (data?['mcId'] ?? '').toString().trim();
         if (mcId.isEmpty) mcId = storedMc;
       } catch (_) {}
+      final listing = widget.listing ?? const <String, dynamic>{};
+      final date = (listing['start_date'] ?? '').toString();
+      final clock = (listing['start_time'] ?? listing['class_time'] ?? '')
+          .toString();
       await firestore
           .collection('listings')
           .doc(widget.listingId)
@@ -205,9 +209,36 @@ class _InterestSheetState extends State<_InterestSheet> {
             if (mcId.isNotEmpty) 'mcId': mcId,
             if (contactValue.isNotEmpty) 'contactNumber': contactValue,
             'status': 'interested',
+            'schedule': [
+              date,
+              clock,
+            ].where((part) => part.isNotEmpty).join(' · '),
+            'city': (listing['city'] ?? '').toString(),
             'createdAt': DateTime.now().toUtc().toIso8601String(),
             'interestedAt': FieldValue.serverTimestamp(),
           });
+      final title = widget.title.trim().isEmpty ? 'Class' : widget.title.trim();
+      var masterName = (listing['creatorName'] ?? 'Master').toString().trim();
+      if (masterName.isEmpty) masterName = 'Master';
+      if (masterName.length > 120) masterName = masterName.substring(0, 120);
+      var city = (listing['city'] ?? '').toString();
+      if (city.length > 80) city = city.substring(0, 80);
+      var schedule = [date, clock].where((part) => part.isNotEmpty).join(' · ');
+      if (schedule.length > 120) schedule = schedule.substring(0, 120);
+      try {
+        await firestore
+            .collection('profiles')
+            .doc(user.uid)
+            .collection('joined')
+            .doc(widget.listingId)
+            .set({
+              'listingId': widget.listingId,
+              'title': title.length > 200 ? title.substring(0, 200) : title,
+              'masterName': masterName,
+              'schedule': schedule,
+              'city': city,
+            });
+      } catch (_) {}
       if (widget.listing != null) {
         await scheduleClassReminders(widget.listing!);
       }

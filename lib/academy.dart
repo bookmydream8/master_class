@@ -36,10 +36,12 @@ class AcademyPage extends StatelessWidget {
     super.key,
     required this.academyId,
     this.teacherOnly = false,
+    this.startOnBranches = false,
   });
 
   final String academyId;
   final bool teacherOnly;
+  final bool startOnBranches;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +58,7 @@ class AcademyPage extends StatelessWidget {
               academyId: academyId,
               name: name,
               founderId: founderId,
+              startOnBranches: startOnBranches,
             );
           }
           return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -70,6 +73,7 @@ class AcademyPage extends StatelessWidget {
                     academyId: academyId,
                     name: name,
                     founderId: founderId,
+                    startOnBranches: startOnBranches,
                   )
                 : TeacherAcademyView(academyId: academyId, name: name),
           );
@@ -86,20 +90,28 @@ class AcademyDashboard extends StatelessWidget {
     required this.academyId,
     required this.name,
     required this.founderId,
+    this.startOnBranches = false,
   });
 
   final String academyId;
   final String name;
   final String founderId;
+  final bool startOnBranches;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 6,
+      initialIndex: startOnBranches ? 1 : 0,
       child: Scaffold(
         appBar: AppBar(
           title: Text(name),
           actions: [
+            TextButton.icon(
+              onPressed: () => openBranchEditor(context, academyId: academyId),
+              icon: const Icon(Icons.add_location_alt_outlined),
+              label: const Text('Add branch'),
+            ),
             IconButton(
               tooltip: 'Delete academy',
               icon: const Icon(Icons.delete_outline),

@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:master_class_mc/academy_branches.dart';
+import 'package:master_class_mc/spark_logic.dart';
+
+void main() {
+  testWidgets('the academy form keeps its field until the dialog closes', (
+    tester,
+  ) async {
+    AcademyCreateResult? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              saved = await showDialog<AcademyCreateResult>(
+                context: context,
+                builder: (_) => const CreateAcademyDialog(),
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Raga House');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(saved?.name, 'Raga House');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an empty academy name stays on the form', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: CreateAcademyDialog())),
+    );
+    await tester.tap(find.text('Create'));
+    await tester.pump();
+    expect(find.text('Enter an academy name.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('my schedule includes a class posted for this IST week and a new enrolment', () {
+    final now = DateTime.utc(2026, 12, 11, 18, 40);
+    final week = weekSchedule([
+      {
+        'id': 'new-demo',
+        'title': 'Evening raag',
+        'listing_type': 'online',
+        'start_date': '2026-12-12',
+        'start_time': '18:00',
+        'city': 'Pune',
+        'creatorId': 'me',
+      },
+      {
+        'listingId': 'joined-1',
+        'title': 'Joined tabla',
+        'schedule': '2026-12-13 · 09:30',
+        'city': 'Pune',
+      },
+      {
+        'id': 'old',
+        'title': 'Last month',
+        'listing_type': 'physical',
+        'start_date': '2026-11-01',
+      },
+      {
+        'id': 'academy-class',
+        'title': 'Branch batch',
+        'listing_type': 'physical',
+        'is_academy': true,
+      },
+    ], now);
+    expect(week.map((item) => item.title), ['Evening raag', 'Joined tabla']);
+    expect(
+      undatedOwnTitles(const [
+        {'title': 'Branch batch', 'is_academy': true, 'listing_type': 'physical'},
+        {'title': 'Evening raag', 'start_date': '2026-12-12'},
+      ]),
+      ['Branch batch'],
+    );
+  });
+}
