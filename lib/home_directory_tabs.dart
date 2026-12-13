@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'academy_shortcut.dart';
 import 'app_theme.dart';
+import 'home_actions.dart';
 import 'card_thumb.dart';
 import 'home_catalogue.dart' show CourseCard;
 import 'listing_pages.dart';
@@ -155,6 +157,7 @@ class HomeDirectoryTabs extends StatefulWidget {
     this.random,
     this.locate = true,
     this.previewAcademies,
+    this.onAcademy,
   });
 
   final List<Map<String, dynamic>> listings;
@@ -168,6 +171,9 @@ class HomeDirectoryTabs extends StatefulWidget {
   final Random? random;
   final bool locate;
   final List<NearbyAcademy>? previewAcademies;
+
+  /// Tests inject this. The Home button otherwise opens or creates an academy.
+  final VoidCallback? onAcademy;
 
   @override
   State<HomeDirectoryTabs> createState() => _HomeDirectoryTabsState();
@@ -268,6 +274,7 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
             city: widget.physicalCity,
             origin: _origin,
             preview: widget.previewAcademies,
+            onAcademy: widget.onAcademy,
           )
         else
           _EventRows(
@@ -673,12 +680,14 @@ class _AcademyTab extends StatelessWidget {
     required this.city,
     required this.origin,
     this.preview,
+    this.onAcademy,
   });
 
   final List<Map<String, dynamic>> listings;
   final String city;
   final GeoPointKm? origin;
   final List<NearbyAcademy>? preview;
+  final VoidCallback? onAcademy;
 
   @override
   Widget build(BuildContext context) {
@@ -689,6 +698,19 @@ class _AcademyTab extends StatelessWidget {
     );
     final remote = preview == null && listingFirebaseReady();
     return PageWindow<NearbyAcademy>(
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Center(
+          child: EmbossedCircleButton(
+            key: const Key('home-academy-button'),
+            label: 'Academy',
+            tooltip: 'Create or open your academy',
+            icon: Icons.account_balance_outlined,
+            color: const Color(0xFF7EB6E0),
+            onTap: onAcademy ?? () => openAcademyShortcut(context),
+          ),
+        ),
+      ),
       localItems: remote ? const [] : rankedPreview,
       remote: remote,
       loadRemote: (cursor) async {

@@ -77,6 +77,14 @@ test('profile completion accepts Both and still protects ownership and verificat
   await assertFails(setDoc(doc(db('stranger'), 'profiles/member'), profile));
   await assertFails(updateDoc(doc(db('member'), 'profiles/member'), { verified: true }));
   await assertFails(updateDoc(doc(db('member'), 'profiles/member'), { role: 'Admin' }));
+  await assertSucceeds(updateDoc(doc(db('member'), 'profiles/member'), {
+    role: 'Learner',
+    topicInterests: ['Pottery'],
+  }));
+  await assertSucceeds(updateDoc(doc(db('member'), 'profiles/member'), {
+    role: 'Master',
+    topicInterests: ['Music · Guitar', 'Pottery'],
+  }));
 });
 
 test('only the listing master can delete an attendance session', async () => {
@@ -451,6 +459,41 @@ function emailDb(uid, email) {
   return testEnv.authenticatedContext(uid, { email }).firestore();
 }
 
+test('city areas can be created by auto-fill and extended by one name', async () => {
+  const path = 'city_areas/bangalore';
+  await assertFails(setDoc(doc(db(null), path), {
+    names: ['Indiranagar'],
+    source: 'seed',
+    updatedAt: now(),
+  }));
+  await assertFails(setDoc(doc(db('master'), path), {
+    names: ['Indiranagar'],
+    source: 'custom',
+    updatedAt: now(),
+  }));
+  await assertSucceeds(setDoc(doc(db('master'), path), {
+    names: ['Indiranagar', 'Jayanagar'],
+    source: 'seed',
+    updatedAt: now(),
+  }));
+  await assertSucceeds(updateDoc(doc(db('learner'), path), {
+    names: ['Indiranagar', 'Jayanagar', 'Whitefield'],
+    added: 'Whitefield',
+    updatedAt: now(),
+  }));
+  await assertFails(updateDoc(doc(db('learner'), path), {
+    names: ['Indiranagar'],
+    added: 'Indiranagar',
+    updatedAt: now(),
+  }));
+  await assertFails(updateDoc(doc(db('learner'), path), {
+    names: ['Indiranagar', 'Jayanagar', 'Whitefield', 'A'],
+    added: 'A',
+    updatedAt: now(),
+  }));
+  await assertFails(deleteDoc(doc(db('master'), path)));
+});
+
 test('an online listing cannot expire more than 31 days out', async () => {
   const postedAt = Timestamp.fromMillis(Date.now());
   const soon = Timestamp.fromMillis(Date.now() + 10 * 24 * 60 * 60 * 1000);
@@ -813,7 +856,7 @@ test('a master offer stores only that master fee and a public profile stays publ
     timing: 'Tue, Thu · 6 pm',
   });
   await assertFails(mismatch.commit());
-  await assertSucceeds(setDoc(doc(masterDb, 'master_profiles/master'), {
+  const card = {
     name: 'Meera',
     pictureUrl: '',
     city: 'Bangalore',
@@ -825,6 +868,15 @@ test('a master offer stores only that master fee and a public profile stays publ
     verified: false,
     classCount: 2,
     updatedAt: now(),
+  };
+  await assertSucceeds(setDoc(doc(masterDb, 'master_profiles/master'), card));
+  await assertFails(setDoc(doc(masterDb, 'master_profiles/master'), {
+    ...card,
+    nearbyAreas: ['Indiranagar'],
+  }));
+  await assertSucceeds(setDoc(doc(masterDb, 'master_profiles/master'), {
+    ...card,
+    areas: ['Indiranagar', 'Jayanagar'],
   }));
   await assertFails(updateDoc(doc(masterDb, 'master_profiles/master'), { verified: true }));
   await assertSucceeds(updateDoc(doc(db('admin1'), 'master_profiles/master'), { verified: true }));

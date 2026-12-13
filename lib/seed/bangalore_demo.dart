@@ -2,6 +2,7 @@
 // so the board is not blank before real posts exist. Not written to Firestore.
 
 import '../category_photos.dart';
+import '../ist_calendar.dart';
 
 int enrolledCount(Map<String, dynamic> data) {
   final value = data['enrolled_count'];
@@ -16,11 +17,8 @@ double? ratingOf(Map<String, dynamic> data) {
   return double.tryParse('$value');
 }
 
-DateTime? postedAt(Map<String, dynamic> data) {
-  final raw = data['createdAt'] ?? data['updatedAt'];
-  if (raw == null) return null;
-  return DateTime.tryParse(raw.toString());
-}
+DateTime? postedAt(Map<String, dynamic> data) =>
+    readListingInstant(data['createdAt'] ?? data['updatedAt']);
 
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -28,20 +26,42 @@ bool _sameDay(DateTime a, DateTime b) =>
 bool postedToday(Map<String, dynamic> data, [DateTime? now]) {
   final posted = postedAt(data);
   if (posted == null) return false;
-  final clock = now ?? DateTime.now();
-  return _sameDay(posted.toLocal(), clock);
+  return sameIstDay(posted, now ?? DateTime.now());
 }
 
 bool postedYesterday(Map<String, dynamic> data, [DateTime? now]) {
   final posted = postedAt(data);
   if (posted == null) return false;
-  final clock = now ?? DateTime.now();
+  final clock = asIst(now ?? DateTime.now());
   final yesterday = DateTime(
     clock.year,
     clock.month,
     clock.day,
   ).subtract(const Duration(days: 1));
-  return _sameDay(posted.toLocal(), yesterday);
+  final postedDay = asIst(posted);
+  return postedDay.year == yesterday.year &&
+      postedDay.month == yesterday.month &&
+      postedDay.day == yesterday.day;
+}
+
+/// Launch popup row: a demo posted or starting on this IST day, plus anything
+/// else posted today. Date-only start dates are that IST day, not UTC midnight.
+bool belongsInOpeningPopup(Map<String, dynamic> data, [DateTime? now]) {
+  if (data['hidden'] == true) return false;
+  if ((data['listing_kind'] ?? '').toString() == 'class_request') return false;
+  final clock = now ?? DateTime.now();
+  if (postedToday(data, clock)) return true;
+  if (!isDemoListing(data)) return false;
+  final format = (data['listing_type'] ?? data['type'] ?? '').toString();
+  final onlineOrPhysical =
+      format.isEmpty ||
+      format == 'online' ||
+      format == 'online_class' ||
+      format == 'physical' ||
+      format == 'offline_class';
+  if (!onlineOrPhysical) return false;
+  final start = readListingInstant(data['start_date']);
+  return start != null && sameIstDay(start, clock);
 }
 
 bool postedThisMonth(Map<String, dynamic> data, [DateTime? now]) {

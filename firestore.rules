@@ -74,6 +74,8 @@ service cloud.firestore {
         && stringField(data, 'preferredPhysicalCity', 100)
         && stringField(data, 'preferredEventCity', 100)
         && stringField(data, 'preferredPhysicalArea', 100)
+        && stringField(data, 'area', 60)
+        && (!('areas' in data) || (data.areas is list && data.areas.size() <= 20))
         && stringField(data, 'expertDetails', 2000)
         && stringField(data, 'upiId', 100)
         && (!('role' in data) || data.role in ['Learner', 'Master', 'Both'])
@@ -408,7 +410,7 @@ service cloud.firestore {
     function masterPublicShape() {
       let data = request.resource.data;
       return data.keys().hasOnly([
-          'name', 'pictureUrl', 'city', 'area', 'categoryId', 'skills',
+          'name', 'pictureUrl', 'city', 'area', 'areas', 'categoryId', 'skills',
           'experience', 'rating', 'verified', 'classCount', 'updatedAt'
         ])
         && data.name is string
@@ -420,6 +422,7 @@ service cloud.firestore {
         && data.city.size() <= 100
         && data.area is string
         && data.area.size() <= 100
+        && (!('areas' in data) || (data.areas is list && data.areas.size() <= 20))
         && data.categoryId is string
         && data.categoryId.size() <= 40
         && data.skills is list
@@ -1264,6 +1267,34 @@ service cloud.firestore {
         )
       );
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Shared locality lists. Auto-fill creates the document. A signed-in person
+    // may append one area name and cannot remove or replace the others.
+    match /city_areas/{citySlug} {
+      allow get, list: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['names', 'source', 'updatedAt'])
+        && request.resource.data.source in ['overpass', 'nominatim', 'seed']
+        && request.resource.data.names is list
+        && request.resource.data.names.size() > 0
+        && request.resource.data.names.size() <= 400
+        && request.resource.data.updatedAt is timestamp;
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['names', 'added', 'updatedAt'])
+        && request.resource.data.names is list
+        && resource.data.names is list
+        && request.resource.data.names.size() == resource.data.names.size() + 1
+        && request.resource.data.names.hasAll(resource.data.names)
+        && request.resource.data.added is string
+        && request.resource.data.added.size() >= 2
+        && request.resource.data.added.size() <= 60
+        && request.resource.data.added in request.resource.data.names
+        && !(request.resource.data.added in resource.data.names)
+        && request.resource.data.source == resource.data.source
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
     }
 
     match /master_profiles/{uid} {
