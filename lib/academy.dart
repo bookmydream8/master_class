@@ -11,6 +11,7 @@ import 'member_id.dart';
 import 'attendance_place.dart';
 import 'academy_branches.dart';
 import 'add_teacher.dart';
+import 'roster_pages.dart';
 import 'academy_staff.dart';
 import 'academy_broadcast.dart';
 import 'learner_table.dart';
@@ -226,6 +227,40 @@ class _AcademyOutline extends StatelessWidget {
                     const SizedBox(height: 8),
                     _AcademySwitcher(currentId: academyId),
                     const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => RosterPersonPage(
+                                  academyId: academyId,
+                                  teachers: true,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.person_add_alt_1),
+                            label: const Text('Add teacher'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => RosterPersonPage(
+                                  academyId: academyId,
+                                  teachers: false,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.school_outlined),
+                            label: const Text('Add student'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -234,14 +269,6 @@ class _AcademyOutline extends StatelessWidget {
                           onPressed: () => openBranchEditor(context, academyId: academyId),
                           icon: const Icon(Icons.add_location_alt_outlined),
                           label: const Text('Add branch'),
-                        ),
-                        OutlinedButton(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => AddTeacherPage(academyId: academyId),
-                            ),
-                          ),
-                          child: const Text('Add teacher'),
                         ),
                         OutlinedButton(
                           onPressed: () => tools._invite(context),
@@ -511,6 +538,41 @@ class _PeopleTile extends StatelessWidget {
             : Text(subtitle),
         childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => RosterPersonPage(
+                      academyId: academyId,
+                      teachers: true,
+                      branchId: branchId,
+                      branchName: branchName,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text('Add teacher'),
+              ),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => RosterPersonPage(
+                      academyId: academyId,
+                      teachers: false,
+                      branchId: branchId,
+                      branchName: branchName,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.school_outlined),
+                label: const Text('Add student'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
             child: Text('Teachers', style: text.titleSmall),
@@ -521,28 +583,47 @@ class _PeopleTile extends StatelessWidget {
               child: Text('No teachers in this group.'),
             ),
           for (final doc in teachers)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text((doc.data()['name'] ?? 'Teacher').toString()),
-              subtitle: Text('Salary ₹${doc.data()['salaryAmount'] ?? 0} / month'),
-              trailing: Wrap(
-                spacing: 4,
-                children: [
-                  TextButton(
-                    onPressed: () => tools._paySalary(context, doc.id, doc.data()),
-                    child: const Text('Pay'),
-                  ),
-                  IconButton(
-                    tooltip: 'Remove teacher',
-                    icon: const Icon(Icons.person_remove_outlined),
-                    onPressed: () => tools._removeTeacher(
-                      context,
-                      doc.reference,
-                      (doc.data()['name'] ?? 'Teacher').toString(),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text((doc.data()['name'] ?? 'Teacher').toString()),
+                Text(
+                  [
+                    'Salary ₹${doc.data()['salaryAmount'] ?? 0}',
+                    scheduleSummary(hoursFrom(doc.data()['hours'])),
+                    if ((doc.data()['branchName'] ?? '').toString().isNotEmpty)
+                      (doc.data()['branchName'] ?? '').toString(),
+                  ].join(' · '),
+                  style: text.bodySmall,
+                ),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    TextButton(
+                      onPressed: () => editAcademyTeacher(
+                        context,
+                        academyId: academyId,
+                        teacherId: doc.id,
+                        data: doc.data(),
+                      ),
+                      child: const Text('Edit'),
                     ),
-                  ),
-                ],
-              ),
+                    TextButton(
+                      onPressed: () => tools._paySalary(context, doc.id, doc.data()),
+                      child: const Text('Pay'),
+                    ),
+                    IconButton(
+                      tooltip: 'Remove teacher',
+                      icon: const Icon(Icons.person_remove_outlined),
+                      onPressed: () => tools._removeTeacher(
+                        context,
+                        doc.reference,
+                        (doc.data()['name'] ?? 'Teacher').toString(),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           const SizedBox(height: 8),
           Align(
@@ -554,20 +635,14 @@ class _PeopleTile extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text('No learners in this group.'),
             ),
-          for (final doc in students) _OutlineLearner(doc: doc),
+          for (final doc in students)
+            _OutlineLearner(academyId: academyId, doc: doc),
           if (branchId.isNotEmpty)
             _BranchClassLearners(
               academyId: academyId,
               branchId: branchId,
               branchName: branchName,
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => _StudentsTab(academyId: academyId)._add(context),
-              child: const Text('Add learner'),
-            ),
-          ),
         ],
       ),
     );
@@ -575,8 +650,9 @@ class _PeopleTile extends StatelessWidget {
 }
 
 class _OutlineLearner extends StatelessWidget {
-  const _OutlineLearner({required this.doc});
+  const _OutlineLearner({required this.academyId, required this.doc});
 
+  final String academyId;
   final QueryDocumentSnapshot<Map<String, dynamic>> doc;
 
   @override
@@ -591,48 +667,67 @@ class _OutlineLearner extends StatelessWidget {
     final pending = feePending(total: total, paid: paid);
     final status = (data['status'] ?? 'active').toString();
     final approved = status == 'active' || status == 'approved';
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text((data['name'] ?? 'Learner').toString()),
-      subtitle: Text(
-        '${approved ? 'Enrolled' : 'Waiting for approval'} · Paid ₹$paid · Pending ₹$pending',
-      ),
-      trailing: Wrap(
-        spacing: 4,
-        children: [
-          if (!approved)
+    final grade = (data['gradeLevel'] ?? '').toString();
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text((data['name'] ?? 'Learner').toString()),
+        Text(
+          [
+            approved ? 'Enrolled' : 'Waiting for approval',
+            if (grade.isNotEmpty) grade,
+            'Paid ₹$paid',
+            'Pending ₹$pending',
+          ].join(' · '),
+          style: text.bodySmall,
+        ),
+        Wrap(
+          spacing: 4,
+          children: [
             TextButton(
-              onPressed: () => approveAcademyLearner(context, doc.reference),
-              child: const Text('Approve'),
+              onPressed: () => editAcademyStudent(
+                context,
+                academyId: academyId,
+                studentId: doc.id,
+                data: data,
+              ),
+              child: const Text('Edit'),
             ),
-          TextButton(
-            onPressed: () async {
-              final next = paid + (pending > 0 ? pending : 0);
-              try {
-                await doc.reference.update({
-                  'amountPaid': next == paid ? paid + 1 : next,
-                });
-              } catch (_) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Could not update the fee. Check your connection and try again.',
+            if (!approved)
+              TextButton(
+                onPressed: () => approveAcademyLearner(context, doc.reference),
+                child: const Text('Approve'),
+              ),
+            TextButton(
+              onPressed: () async {
+                final next = paid + (pending > 0 ? pending : 0);
+                try {
+                  await doc.reference.update({
+                    'amountPaid': next == paid ? paid + 1 : next,
+                  });
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Could not update the fee. Check your connection and try again.',
+                        ),
                       ),
-                    ),
-                  );
+                    );
+                  }
                 }
-              }
-            },
-            child: const Text('Mark paid'),
-          ),
-          IconButton(
-            tooltip: 'Remove learner',
-            icon: const Icon(Icons.person_remove_outlined),
-            onPressed: () => removeAcademyLearner(context, doc.reference),
-          ),
-        ],
-      ),
+              },
+              child: const Text('Mark paid'),
+            ),
+            IconButton(
+              tooltip: 'Remove learner',
+              icon: const Icon(Icons.person_remove_outlined),
+              onPressed: () => removeAcademyLearner(context, doc.reference),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -781,11 +876,9 @@ class _TeachersTab extends StatelessWidget {
   }
 
   Future<void> _magic(BuildContext context) async {
-    final rows = await _savedRows();
-    if (!context.mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => MagicCreatePage(academyId: academyId, rows: rows),
+        builder: (_) => MagicRosterPage(academyId: academyId),
       ),
     );
   }
@@ -1255,300 +1348,6 @@ class _BatchDialogState extends State<_BatchDialog> {
   }
 }
 
-class _StudentsTab extends StatelessWidget {
-  const _StudentsTab({required this.academyId});
-  final String academyId;
-
-  @override
-  Widget build(BuildContext context) {
-    final students = firestore
-        .collection('academies')
-        .doc(academyId)
-        .collection('students');
-    return Scaffold(
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: students.snapshots(),
-        builder: (context, snapshot) {
-          final docs = snapshot.data?.docs ?? [];
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (docs.isEmpty)
-                const ListTile(
-                  title: Text('No students yet'),
-                  subtitle: Text('Add a student and their fee.'),
-                ),
-              for (final doc in docs)
-                _StudentTile(academyId: academyId, doc: doc),
-              const SizedBox(height: 12),
-              Text(
-                'Branch classes',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              _BranchLearnerBoard(academyId: academyId),
-            ],
-          );
-        },
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: EmbossedCircleButton(
-        onTap: () => _add(context),
-        icon: Icons.add,
-        color: const Color(0xFFF6D886),
-        label: 'Student',
-      ),
-    );
-  }
-
-  Future<void> _add(BuildContext context) async {
-    final batches = await firestore
-        .collection('academies')
-        .doc(academyId)
-        .collection('batches')
-        .get();
-    if (!context.mounted) return;
-    final batchChoices = [
-      for (final doc in batches.docs)
-        (
-          doc.id,
-          (doc.data()['name'] ?? doc.id).toString(),
-          (doc.data()['teacherUid'] ?? '').toString(),
-        ),
-    ];
-    final draft = await showDialog<_StudentDraft>(
-      context: context,
-      builder: (_) => _StudentDialog(batches: batchChoices),
-    );
-    if (draft == null || !context.mounted) return;
-    final id = draft.mcId.isEmpty
-        ? 'student_${DateTime.now().millisecondsSinceEpoch}'
-        : draft.mcId;
-    try {
-      await firestore
-          .collection('academies')
-          .doc(academyId)
-          .collection('students')
-          .doc(id)
-          .set({
-            'name': draft.name,
-            'mcId': draft.mcId,
-            'userId': '',
-            'batchId': draft.batchId,
-            'batchTeacherUid': draft.teacherUid,
-            'unitAmount': draft.fee,
-            'feePeriod': draft.period,
-            'monthsBilled': 1,
-            'amountPaid': 0,
-            'status': 'active',
-          });
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not add the learner. Check your connection and try again.',
-            ),
-          ),
-        );
-      }
-    }
-  }
-}
-
-class _StudentDraft {
-  const _StudentDraft({
-    required this.name,
-    required this.mcId,
-    required this.fee,
-    required this.period,
-    required this.batchId,
-    required this.teacherUid,
-  });
-
-  final String name;
-  final String mcId;
-  final int fee;
-  final String period;
-  final String batchId;
-  final String teacherUid;
-}
-
-class _StudentDialog extends StatefulWidget {
-  const _StudentDialog({required this.batches});
-
-  final List<(String, String, String)> batches;
-
-  @override
-  State<_StudentDialog> createState() => _StudentDialogState();
-}
-
-class _StudentDialogState extends State<_StudentDialog> {
-  final name = TextEditingController();
-  final mcId = TextEditingController();
-  final fee = TextEditingController(text: '2000');
-  var period = 'month';
-  String? batchId;
-
-  @override
-  void initState() {
-    super.initState();
-    batchId = widget.batches.isEmpty ? null : widget.batches.first.$1;
-  }
-
-  @override
-  void dispose() {
-    name.dispose();
-    mcId.dispose();
-    fee.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final batchIds = widget.batches.map((item) => item.$1).toSet();
-    final selectedBatch = batchIds.contains(batchId) ? batchId : null;
-    return AlertDialog(
-      title: const Text('Add student'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(labelText: 'Name'),
-              onChanged: (_) => setState(() {}),
-            ),
-            TextField(
-              controller: mcId,
-              decoration: const InputDecoration(labelText: 'MC ID'),
-            ),
-            TextField(
-              controller: fee,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Fee amount (₹)'),
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: period == 'course' ? 'course' : 'month',
-              items: const [
-                DropdownMenuItem(value: 'month', child: Text('Per month')),
-                DropdownMenuItem(
-                  value: 'course',
-                  child: Text('One-time course fee'),
-                ),
-              ],
-              onChanged: (value) => setState(() => period = value ?? 'month'),
-            ),
-            if (widget.batches.isNotEmpty && selectedBatch != null)
-              DropdownButtonFormField<String>(
-                initialValue: selectedBatch,
-                items: [
-                  for (final item in widget.batches)
-                    DropdownMenuItem(value: item.$1, child: Text(item.$2)),
-                ],
-                onChanged: (value) => setState(() => batchId = value),
-                decoration: const InputDecoration(labelText: 'Batch'),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: name.text.trim().isEmpty
-              ? null
-              : () {
-                  final match = widget.batches.where(
-                    (item) => item.$1 == selectedBatch,
-                  );
-                  Navigator.pop(
-                    context,
-                    _StudentDraft(
-                      name: name.text.trim(),
-                      mcId: mcId.text.trim(),
-                      fee: int.tryParse(fee.text.trim()) ?? 0,
-                      period: period == 'course' ? 'course' : 'month',
-                      batchId: selectedBatch ?? '',
-                      teacherUid: match.isEmpty ? '' : match.first.$3,
-                    ),
-                  );
-                },
-          child: const Text('Save'),
-        ),
-      ],
-    );
-  }
-}
-
-class _StudentTile extends StatelessWidget {
-  const _StudentTile({required this.academyId, required this.doc});
-  final String academyId;
-  final QueryDocumentSnapshot<Map<String, dynamic>> doc;
-
-  @override
-  Widget build(BuildContext context) {
-    final data = doc.data();
-    final total = feeTotal(
-      unitAmount: (data['unitAmount'] as num?)?.toInt() ?? 0,
-      feePeriod: (data['feePeriod'] ?? 'month').toString(),
-      months: (data['monthsBilled'] as num?)?.toInt() ?? 1,
-    );
-    final paid = (data['amountPaid'] as num?)?.toInt() ?? 0;
-    final pending = feePending(total: total, paid: paid);
-    final status = (data['status'] ?? 'active').toString();
-    final approved = status == 'active' || status == 'approved';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text((data['name'] ?? 'Student').toString()),
-          subtitle: Text(
-            '${approved ? 'Enrolled' : 'Waiting for approval'} · Total ₹$total · Paid ₹$paid · Pending ₹$pending',
-          ),
-        ),
-        Wrap(
-          spacing: 4,
-          children: [
-            if (!approved)
-              TextButton(
-                onPressed: () => approveAcademyLearner(context, doc.reference),
-                child: const Text('Approve'),
-              ),
-            TextButton(
-              onPressed: () async {
-                final next = paid + (pending > 0 ? pending : 0);
-                try {
-                  await doc.reference.update({
-                    'amountPaid': next == paid ? paid + 1 : next,
-                  });
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Could not update the fee. Check your connection and try again.',
-                        ),
-                      ),
-                    );
-                  }
-                }
-              },
-              child: const Text('Mark paid'),
-            ),
-            IconButton(
-              tooltip: 'Remove learner',
-              icon: const Icon(Icons.person_remove_outlined),
-              onPressed: () => removeAcademyLearner(context, doc.reference),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
 
 Future<void> approveAcademyLearner(
   BuildContext context,
@@ -1592,48 +1391,16 @@ Future<void> removeAcademyLearner(
   if (confirmed != true) return;
   try {
     await learner.delete();
-  } catch (error) {
+  } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not remove learner: $error')),
+        const SnackBar(
+          content: Text(
+            'Could not remove the learner. Check your connection and try again.',
+          ),
+        ),
       );
     }
-  }
-}
-
-class _BranchLearnerBoard extends StatelessWidget {
-  const _BranchLearnerBoard({required this.academyId});
-
-  final String academyId;
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: firestore
-          .collection('academies')
-          .doc(academyId)
-          .collection('branches')
-          .snapshots(),
-      builder: (context, snapshot) {
-        final branches = snapshot.data?.docs ?? [];
-        if (branches.isEmpty) {
-          return const ListTile(
-            title: Text('No branches yet'),
-            subtitle: Text('Branch classes and their learners show up here.'),
-          );
-        }
-        return Column(
-          children: [
-            for (final branch in branches)
-              _BranchClassLearners(
-                academyId: academyId,
-                branchId: branch.id,
-                branchName: (branch.data()['name'] ?? 'Branch').toString(),
-              ),
-          ],
-        );
-      },
-    );
   }
 }
 
