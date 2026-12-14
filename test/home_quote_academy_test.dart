@@ -79,8 +79,42 @@ void main() {
       academyShortcutFor(signedIn: true, owned: 0),
       AcademyShortcut.create,
     );
-    expect(academyShortcutFor(signedIn: true, owned: 2), AcademyShortcut.open);
+    expect(academyShortcutFor(signedIn: true, owned: 1), AcademyShortcut.open);
+    expect(academyShortcutFor(signedIn: true, owned: 2), AcademyShortcut.choose);
     expect(profileIsMaster('Learner'), isFalse);
+  });
+
+  testWidgets('several academies offer each one and create new', (tester) async {
+    String? choice;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              choice = await showDialog<String>(
+                context: context,
+                builder: (_) => const AcademyPickerDialog(
+                  academies: [
+                    ManagedAcademy(id: 'a', name: 'Raga House'),
+                    ManagedAcademy(id: 'b', name: 'Tabla Studio'),
+                  ],
+                ),
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Raga House'), findsOneWidget);
+    expect(find.text('Create new academy'), findsOneWidget);
+    await tester.tap(find.text('Create new academy'));
+    await tester.pumpAndSettle();
+    expect(choice, academyCreateChoice);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the quote line stays still and readable for tests', (tester) async {
