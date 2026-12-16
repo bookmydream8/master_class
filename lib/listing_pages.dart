@@ -261,7 +261,7 @@ class _PageWindowState<T> extends State<PageWindow<T>> {
 
   @override
   Widget build(BuildContext context) {
-    if (_items.isEmpty && !_loading) {
+    if (_items.isEmpty && !_loading && !_hasMore) {
       return Column(
         children: [
           ?widget.header,

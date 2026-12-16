@@ -15,6 +15,8 @@ Future<void> openCommunityPost(
   String kind, {
   String? listingId,
   Map<String, dynamic>? existing,
+  String initialRequestMode = 'online',
+  bool requirement = false,
 }) async {
   if (!await requireLogin(context) || !context.mounted) return;
   await showModalBottomSheet<bool>(
@@ -27,6 +29,8 @@ Future<void> openCommunityPost(
         kind: kind,
         listingId: listingId,
         existing: existing,
+        initialRequestMode: initialRequestMode,
+        requirement: requirement,
       ),
     ),
   );
@@ -78,10 +82,14 @@ class CommunityPostForm extends StatefulWidget {
     required this.kind,
     this.listingId,
     this.existing,
+    this.initialRequestMode = 'online',
+    this.requirement = false,
   });
   final String kind;
   final String? listingId;
   final Map<String, dynamic>? existing;
+  final String initialRequestMode;
+  final bool requirement;
 
   @override
   State<CommunityPostForm> createState() => _CommunityPostFormState();
@@ -104,6 +112,7 @@ class _CommunityPostFormState extends State<CommunityPostForm> {
   @override
   void initState() {
     super.initState();
+    requestMode = widget.initialRequestMode;
     final data = widget.existing;
     if (data == null) return;
     title.text = (data['title'] ?? '').toString();
@@ -257,7 +266,7 @@ class _CommunityPostFormState extends State<CommunityPostForm> {
       ),
       children: [
         Text(
-          isPoll ? 'Demo class vote' : 'Request a class',
+          isPoll ? 'Demo class vote' : widget.requirement ? 'Post requirement' : 'Request a class',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 8),

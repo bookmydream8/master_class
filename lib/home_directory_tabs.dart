@@ -14,6 +14,7 @@ import 'listing_visibility.dart';
 import 'madhura_board.dart' as board;
 import 'nearby_home.dart';
 import 'request_board.dart';
+import 'requirements_page.dart';
 import 'seed/bangalore_demo.dart';
 
 bool directoryFirebaseReady() {
@@ -92,6 +93,7 @@ const homeTabNames = [
   'Request',
   'Events',
   'Summer Camp',
+  'Requirement',
 ];
 
 bool homeTabHasItems(
@@ -238,6 +240,10 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
                         label: _tabs[column + row * 4],
                         selected: _selected == column + row * 4,
                         onTap: () {
+                          if (_tabs[column + row * 4] == 'Requirement') {
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequirementsPage(initialCity: widget.physicalCity)));
+                            return;
+                          }
                           setState(() => _selected = column + row * 4);
                           widget.onTabSelected?.call(_tabs[column + row * 4]);
                         },
@@ -310,6 +316,7 @@ class _DiscoveryCircle extends StatelessWidget {
             'Demo' => Icons.play_circle_outline,
             'Request' => Icons.volunteer_activism_outlined,
             'Summer Camp' => Icons.wb_sunny_outlined,
+            'Requirement' => Icons.assignment_outlined,
             _ => Icons.event_outlined,
           },
           color: _tabTint(label), onTap: onTap,
