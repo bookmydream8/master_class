@@ -1891,48 +1891,18 @@ class _HomeHeaderStatsState extends State<HomeHeaderStats> {
   }
 
   Widget _stats(BuildContext context, int? masterTotal, int? learnerTotal) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: _HeaderStat(value: learnerTotal?.toString() ?? '—', label: 'Learners'),
-          ),
-        ),
-        widget.logo,
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: _HeaderStat(
-              value: masterTotal?.toString() ?? '—',
-              label: 'Masters',
-            ),
-          ),
-        ),
-      ],
+    Widget count(IconData icon, int? value, String label) => Tooltip(
+      message: label,
+      child: Semantics(label: '$label: ${value ?? "unavailable"}', child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Icon(icon, size: 16), const SizedBox(width: 3), Text(value?.toString() ?? '—', style: Theme.of(context).textTheme.labelSmall)],
+      )),
     );
-  }
-}
-
-class _HeaderStat extends StatelessWidget {
-  const _HeaderStat({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final colors = AppPalette.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(value, style: text.titleMedium?.copyWith(color: colors.ink)),
-        const SizedBox(height: 1),
-        Text(label, style: text.labelSmall?.copyWith(color: colors.muted)),
-      ],
-    );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      count(Icons.school_outlined, masterTotal, 'Masters'),
+      const SizedBox(width: 10),
+      count(Icons.person_outline, learnerTotal, 'Learners'),
+    ]);
   }
 }
 

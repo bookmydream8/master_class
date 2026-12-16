@@ -1108,16 +1108,18 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           Stack(
             children: [
               Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: HomeHeaderStats(
-                  logo: Image.asset(
-                    'logo_jna.png',
-                    width: 83,
-                    height: 77,
-                    fit: BoxFit.contain,
+                padding: const EdgeInsets.only(top: 24),
+                child: Row(children: [
+                  IconButton(
+                    tooltip: 'My Schedule',
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MySchedulePage())),
+                    icon: const HomeIllustration('curriculum', size: 28),
                   ),
-                ),
+                  Expanded(child: Center(child: Image.asset('logo_jna.png', width: 70.55, height: 65.45, fit: BoxFit.contain))),
+                  const SizedBox(width: 48),
+                ]),
               ),
+              const Positioned(right: 88, top: 5, child: HomeHeaderStats(logo: SizedBox.shrink())),
               Positioned(
                 right: 40,
                 top: 0,

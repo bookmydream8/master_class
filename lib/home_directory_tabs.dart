@@ -757,7 +757,7 @@ class _AcademyTab extends StatelessWidget {
                   if (place.branchName.isNotEmpty) place.branchName,
                   if (place.city.isNotEmpty) place.city,
                   '${place.classCount} ${place.classCount == 1 ? 'class' : 'classes'}',
-                  if (place.km != null) formatDistance(place.km!),
+                  if (place.km != null) '${formatDistance(place.km!)} ${origin == null ? 'from city centre' : 'away'}',
                 ].join(' · '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
