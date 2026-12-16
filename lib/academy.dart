@@ -1,3 +1,4 @@
+import 'academy_management_actions.dart';
 import 'home_actions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -227,40 +228,6 @@ class _AcademyOutline extends StatelessWidget {
                     const SizedBox(height: 8),
                     _AcademySwitcher(currentId: academyId),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => RosterPersonPage(
-                                  academyId: academyId,
-                                  teachers: true,
-                                ),
-                              ),
-                            ),
-                            icon: const Icon(Icons.person_add_alt_1),
-                            label: const Text('Add teacher'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => RosterPersonPage(
-                                  academyId: academyId,
-                                  teachers: false,
-                                ),
-                              ),
-                            ),
-                            icon: const Icon(Icons.school_outlined),
-                            label: const Text('Add student'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -351,10 +318,10 @@ class _AcademyOutline extends StatelessWidget {
                           onPressed: () => editAcademyPhoto(context, academyId),
                           icon: const Icon(Icons.add_a_photo_outlined),
                         ),
-                        IconButton(
-                          tooltip: 'Delete academy',
-                          onPressed: () => _deleteAcademy(context),
-                          icon: const Icon(Icons.delete_outline),
+                        OutlinedButton.icon(
+                          onPressed: () => updateAcademy(context, academyId, name),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Update academy'),
                         ),
                       ],
                     ),
@@ -401,39 +368,6 @@ class _AcademyOutline extends StatelessWidget {
     );
   }
 
-  Future<void> _deleteAcademy(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Delete academy?'),
-        content: const Text('Delete all branches first. This removes the academy from the directory.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    try {
-      final academy = firestore.collection('academies').doc(academyId);
-      final branches = await academy.collection('branches').limit(1).get();
-      if (branches.docs.isNotEmpty) {
-        throw StateError('branches');
-      }
-      await academy.delete();
-      if (context.mounted) Navigator.of(context).pop();
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not delete the academy. Remove its branches first, then try again.',
-            ),
-          ),
-        );
-      }
-    }
-  }
 }
 
 class _AcademySwitcher extends StatelessWidget {
@@ -532,12 +466,34 @@ class _PeopleTile extends StatelessWidget {
         side: BorderSide(color: colors.line),
       ),
       child: ExpansionTile(
-        title: Text(title),
+        title: Row(children: [
+          Expanded(child: Text(title)),
+          if (branchId.isNotEmpty) PopupMenuButton<String>(
+            tooltip: 'Branch options',
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'update', child: Text('Update branch')),
+              PopupMenuItem(value: 'delete', child: Text('Delete branch')),
+            ],
+            onSelected: (action) async {
+              if (action == 'update') {
+                try {
+                  final doc = await firestore.collection('academies').doc(academyId).collection('branches').doc(branchId).get();
+                  if (context.mounted) await openBranchEditor(context, academyId: academyId, branchId: branchId, initial: branchDraftFrom(doc.data()));
+                } catch (error) {
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load branch: $error')));
+                }
+              } else {
+                await deleteAcademyBranch(context, academyId, branchId);
+              }
+            },
+          ),
+        ]),
         subtitle: subtitle.isEmpty
             ? Text('${teachers.length} teachers · ${students.length} learners')
             : Text(subtitle),
         childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         children: [
+          if (branchId.isNotEmpty)
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -612,8 +568,8 @@ class _PeopleTile extends StatelessWidget {
                       onPressed: () => tools._paySalary(context, doc.id, doc.data()),
                       child: const Text('Pay'),
                     ),
-                    IconButton(
-                      tooltip: 'Remove teacher',
+                    TextButton.icon(
+                      label: const Text('Delete teacher'),
                       icon: const Icon(Icons.person_remove_outlined),
                       onPressed: () => tools._removeTeacher(
                         context,
@@ -720,8 +676,8 @@ class _OutlineLearner extends StatelessWidget {
               },
               child: const Text('Mark paid'),
             ),
-            IconButton(
-              tooltip: 'Remove learner',
+            TextButton.icon(
+              label: const Text('Delete learner'),
               icon: const Icon(Icons.person_remove_outlined),
               onPressed: () => removeAcademyLearner(context, doc.reference),
             ),
@@ -804,7 +760,7 @@ class _TeachersTab extends StatelessWidget {
                         child: const Text('Pay'),
                       ),
                       IconButton(
-                        tooltip: 'Remove teacher',
+                        tooltip: 'Delete teacher',
                         icon: const Icon(Icons.person_remove_outlined),
                         onPressed: () => _removeTeacher(
                           context,
@@ -1482,7 +1438,7 @@ class _BranchClassLearners extends StatelessWidget {
                                         child: const Text('Approve'),
                                       ),
                                     IconButton(
-                                      tooltip: 'Remove learner',
+                                      tooltip: 'Delete learner',
                                       icon: const Icon(Icons.person_remove_outlined),
                                       onPressed: () => removeAcademyLearner(
                                         context,

@@ -15,9 +15,9 @@ class MasterRoleSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SwitchListTile(
     contentPadding: EdgeInsets.zero,
-    title: const Text('Master'),
+    title: const Text('Discoverable as a Teacher'),
     subtitle: const Text(
-      'Turn on to be discoverable by learners and academies.',
+      'Select this if you teach and want users to find and contact you, for example for online classes. You can still join and post classes either way.',
     ),
     value: profileIsMaster(role),
     onChanged: (master) => onChanged(

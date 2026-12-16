@@ -1,7 +1,5 @@
-import 'dart:math';
-
 import 'ist_calendar.dart';
-import 'listing_visibility.dart';
+import 'opening_popup.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -2421,36 +2419,53 @@ class FreshPostsSheet extends StatefulWidget {
 }
 
 class _FreshPostsSheetState extends State<FreshPostsSheet> {
-  final random = Random();
-  final selectedIds = <String, String>{};
-  late final posts = firestore.collection('listings')
-      .where('start_date', isGreaterThanOrEqualTo: asIst(DateTime.now()).toIso8601String().substring(0, 10))
-      .where('start_date', isLessThanOrEqualTo: asIst(DateTime.now()).add(const Duration(days: 7)).toIso8601String().substring(0, 10))
-      .snapshots();
+  static Future<List<Map<String, dynamic>>>? _cachedPosts;
+  static DateTime? _fetchedAt;
+  static String? _cacheDay;
+  late final Future<List<Map<String, dynamic>>> posts = _loadPosts();
+
+  static Future<List<Map<String, dynamic>>> _loadPosts() {
+    final now = DateTime.now();
+    final day = asIst(now).toIso8601String().substring(0, 10);
+    if (_cachedPosts != null && _cacheDay == day && _fetchedAt != null &&
+        now.difference(_fetchedAt!) < const Duration(minutes: 10)) {
+      return _cachedPosts!;
+    }
+    _cacheDay = day;
+    _fetchedAt = now;
+    _cachedPosts = firestore.collection('listings')
+      .where('start_date', isGreaterThanOrEqualTo: day)
+      .where('start_date', isLessThanOrEqualTo: asIst(now).add(const Duration(days: 7)).toIso8601String().substring(0, 10))
+      .orderBy('start_date')
+      .limit(20)
+      .get()
+      .then((snapshot) => snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList())
+      .catchError((Object error, StackTrace stack) {
+        _cachedPosts = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+    return _cachedPosts!;
+  }
+
+  late final Future<List<Map<String, dynamic>>> selected = posts.then(
+    (records) => pickOpeningPosts(records, now: DateTime.now()),
+  );
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: posts,
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: selected,
     builder: (context, snapshot) {
-      final items = <Map<String, dynamic>>[];
-      for (final kind in ['competition', 'event']) {
-        final candidates = (snapshot.data?.docs ?? [])
-            .map((doc) => {...doc.data(), 'id': doc.id})
-            .where((data) => board.listingFormat(data) == kind && isPubliclyListed(data)).toList();
-        if (candidates.isEmpty) continue;
-        final existing = candidates.where((data) => data['id'] == selectedIds[kind]);
-        final chosen = existing.isNotEmpty ? existing.first : candidates[random.nextInt(candidates.length)];
-        selectedIds[kind] = chosen['id'] as String;
-        items.add(chosen);
-      }
+      final items = snapshot.data ?? const <Map<String, dynamic>>[];
       return Column(children: [
         Padding(
           padding: const EdgeInsets.all(16),
           child: Text('Coming up this week', style: Theme.of(context).textTheme.titleLarge),
         ),
-        Expanded(child: _FreshList(
+        Expanded(child: snapshot.connectionState == ConnectionState.waiting
+          ? const Center(child: CircularProgressIndicator())
+          : _FreshList(
           items: items, controller: widget.controller, onOpen: widget.onOpen,
-          empty: snapshot.hasError ? 'Could not load upcoming posts. Please try again.' : 'No competitions or events starting within a week.',
+          empty: snapshot.hasError ? 'Could not load upcoming posts. Please try again.' : 'No classes, competitions, or events starting within a week.',
         )),
       ]);
     },

@@ -4,8 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'academy.dart';
-import 'academy_staff.dart';
-import 'app_theme.dart';
+import 'academy_management_actions.dart';
+import 'academy_branches.dart';
+import 'auth_profile.dart' show requireLogin;
 import 'firestore_database.dart';
 
 class AcademyMembership {
@@ -97,7 +98,6 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
       firestore
           .collection('academies')
           .where('ownerId', isEqualTo: widget.uid)
-          .limit(20)
           .snapshots(),
       (snap) {
         ownedNames
@@ -114,7 +114,6 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
       firestore
           .collectionGroup('owners')
           .where('userId', isEqualTo: widget.uid)
-          .limit(20)
           .snapshots(),
       (snap) {
         coOwnerIds
@@ -126,7 +125,6 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
       firestore
           .collectionGroup('teachers')
           .where('userId', isEqualTo: widget.uid)
-          .limit(20)
           .snapshots(),
       (snap) {
         teacherIds
@@ -138,7 +136,6 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
       firestore
           .collectionGroup('members')
           .where('userId', isEqualTo: widget.uid)
-          .limit(20)
           .snapshots(),
       (snap) {
         memberIds
@@ -150,7 +147,6 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
       firestore
           .collectionGroup('students')
           .where('userId', isEqualTo: widget.uid)
-          .limit(20)
           .snapshots(),
       (snap) {
         learning
@@ -220,11 +216,15 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
       teaching: {...teacherIds, ...memberIds},
       learning: learning,
     );
-    if (memberships.isEmpty && error == null) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Academies', style: Theme.of(context).textTheme.titleLarge),
+        TextButton.icon(
+          icon: const Icon(Icons.add), label: const Text('Add new academy'),
+          onPressed: () => createAcademyFromSchedule(context),
+        ),
+        if (memberships.isEmpty && error == null) const Text('No academies added yet.'),
         if (error != null) Text(error!),
         for (final membership in memberships)
           _LiveAcademyCard(membership: membership),
@@ -247,218 +247,49 @@ class _LiveAcademyCard extends StatelessWidget {
         final data = academy.data?.data();
         final name = (data?['name'] ?? membership.name).toString();
         final place = (data?['address'] ?? data?['city'] ?? '').toString();
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: firestore
-              .collection('academies')
-              .doc(membership.id)
-              .collection('branches')
-              .snapshots(),
-          builder: (context, branches) => _BranchClassCard(
-            academyId: membership.id,
-            name: name.isEmpty ? 'Academy' : name,
-            place: place,
-            role: membership.role,
-            branches: branches.data?.docs ?? const [],
-          ),
+        if (academy.hasError) return const Text('Could not load academy. Please try again.');
+        if (academy.connectionState == ConnectionState.waiting && !academy.hasData) {
+          return const LinearProgressIndicator();
+        }
+        if (data == null) return const SizedBox.shrink();
+        return AcademyScheduleCard(
+          name: name.isEmpty ? 'Academy' : name,
+          place: place,
+          onDelete: membership.role == 'owner' ? () => deleteAcademyFromSchedule(context, membership.id) : null,
+          onOpen: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => AcademyPage(academyId: membership.id),
+          )),
         );
       },
     );
   }
 }
 
-class _BranchClassCard extends StatefulWidget {
-  const _BranchClassCard({
-    required this.academyId,
-    required this.name,
-    required this.place,
-    required this.role,
-    required this.branches,
-  });
-
-  final String academyId;
-  final String name;
-  final String place;
-  final String role;
-  final List<QueryDocumentSnapshot<Map<String, dynamic>>> branches;
-
-  @override
-  State<_BranchClassCard> createState() => _BranchClassCardState();
-}
-
-class _BranchClassCardState extends State<_BranchClassCard> {
-  final classes = <String, List<String>>{};
-  final subscriptions =
-      <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
-
-  @override
-  void initState() {
-    super.initState();
-    _bind();
-  }
-
-  @override
-  void didUpdateWidget(_BranchClassCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final before = oldWidget.branches.map((doc) => doc.id).join(',');
-    final after = widget.branches.map((doc) => doc.id).join(',');
-    if (before != after) _bind();
-  }
-
-  void _bind() {
-    for (final sub in subscriptions) {
-      sub.cancel();
-    }
-    subscriptions.clear();
-    final known = widget.branches.map((doc) => doc.id).toSet();
-    classes.removeWhere((id, _) => !known.contains(id));
-    for (final branch in widget.branches) {
-      subscriptions.add(
-        branch.reference.collection('classes').snapshots().listen(
-          (snap) {
-            if (!mounted) return;
-            setState(() {
-              classes[branch.id] = [
-                for (final doc in snap.docs)
-                  (doc.data()['name'] ?? 'Class').toString(),
-              ];
-            });
-          },
-          onError: (_) {},
-        ),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final sub in subscriptions) {
-      sub.cancel();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final owner = widget.role == 'owner';
-    return AcademyScheduleCard(
-      name: widget.name,
-      place: widget.place,
-      role: widget.role,
-      branches: [
-        for (final branch in widget.branches)
-          ScheduleBranchLine(
-            name: (branch.data()['name'] ?? 'Branch').toString(),
-            classes: classes[branch.id] ?? const [],
-          ),
-      ],
-      onAddBranch: owner
-          ? () => openBranchEditor(context, academyId: widget.academyId)
-          : null,
-      onTeachers: owner ? () => _open(context, 1) : null,
-      onLearners: owner ? () => _open(context, 3) : null,
-    );
-  }
-
-  void _open(BuildContext context, int tab) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AcademyPage(
-          academyId: widget.academyId,
-          initialTab: tab,
-        ),
-      ),
-    );
+Future<void> createAcademyFromSchedule(BuildContext context) async {
+  if (!await requireLogin(context) || !context.mounted) return;
+  final id = await createIndependentAcademy(context);
+  if (id != null && context.mounted) {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AcademyPage(academyId: id)));
   }
 }
 
+/// My Schedule links to academy management without loading branch rosters.
 class AcademyScheduleCard extends StatelessWidget {
-  const AcademyScheduleCard({
-    super.key,
-    required this.name,
-    required this.role,
-    this.place = '',
-    this.branches = const [],
-    this.onAddBranch,
-    this.onTeachers,
-    this.onLearners,
-  });
-
+  const AcademyScheduleCard({super.key, required this.name, this.place = '', this.onOpen, this.onDelete});
   final String name;
-  final String role;
   final String place;
-  final List<ScheduleBranchLine> branches;
-  final VoidCallback? onAddBranch;
-  final VoidCallback? onTeachers;
-  final VoidCallback? onLearners;
+  final VoidCallback? onOpen;
+  final VoidCallback? onDelete;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    final owner = role == 'owner';
-    final roleLabel = owner
-        ? 'Owner'
-        : role == 'teacher'
-        ? 'Teacher'
-        : 'Learner';
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.physicalWell,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(name, style: text.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            [
-              roleLabel,
-              if (!owner) 'View only',
-              if (place.isNotEmpty) place,
-            ].join(' · '),
-            style: text.bodySmall?.copyWith(color: colors.muted),
-          ),
-          const SizedBox(height: 8),
-          if (branches.isEmpty)
-            Text('No branches yet', style: text.bodyMedium)
-          else
-            for (final branch in branches) ...[
-              Text(branch.name, style: text.titleSmall),
-              if (branch.classes.isEmpty)
-                Text('No classes yet · Ongoing', style: text.bodySmall)
-              else
-                for (final title in branch.classes)
-                  Text('$title · Ongoing', style: text.bodyMedium),
-              const SizedBox(height: 6),
-            ],
-          if (owner) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: onAddBranch,
-                  icon: const Icon(Icons.add_location_alt_outlined),
-                  label: const Text('Add branch'),
-                ),
-                OutlinedButton(
-                  onPressed: onTeachers,
-                  child: const Text('Teachers'),
-                ),
-                OutlinedButton(
-                  onPressed: onLearners,
-                  child: const Text('Learners'),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.account_balance_outlined),
+    title: Text(name),
+    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+      if (onDelete != null) IconButton(tooltip: 'Delete academy', icon: const Icon(Icons.delete_outline), onPressed: onDelete),
+      const Icon(Icons.chevron_right),
+    ]),
+    onTap: onOpen,
+  );
 }

@@ -19,6 +19,8 @@ import 'home_illustrations.dart';
 import 'notification_inbox.dart';
 import 'schedule_academies.dart';
 import 'spark_logic.dart';
+import 'madhura_detail.dart' show showMasterClassDetails;
+import 'ist_calendar.dart';
 
 const followFanOutCap = 30;
 const materialByteLimit = 10 * 1024 * 1024;
@@ -758,13 +760,30 @@ class _LiveSchedule extends StatelessWidget {
 
   final String uid;
 
+  Future<List<Map<String, dynamic>>> _resolveListings(List<Map<String, dynamic>> records) async {
+    final unique = <String, Map<String, dynamic>>{};
+    for (final record in records) {
+      final id = (record['id'] ?? record['listingId'] ?? '').toString();
+      if (id.isNotEmpty) unique.putIfAbsent(id, () => record);
+    }
+    return Future.wait(unique.entries.map((entry) async {
+      if (entry.value['creatorId'] == uid) return entry.value;
+      try {
+        final listing = await firestore.collection('listings').doc(entry.key).get();
+        if (listing.exists) return {...entry.value, ...listing.data()!, 'id': entry.key};
+      } catch (_) {
+        // Retain the saved schedule when offline.
+      }
+      return entry.value;
+    }));
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: firestore
           .collection('listings')
           .where('creatorId', isEqualTo: uid)
-          .limit(40)
           .snapshots(),
       builder: (context, ownSnap) {
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -772,14 +791,12 @@ class _LiveSchedule extends StatelessWidget {
               .collection('profiles')
               .doc(uid)
               .collection('joined')
-              .limit(40)
               .snapshots(),
           builder: (context, joinedSnap) {
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: firestore
                   .collectionGroup('interests')
                   .where('userId', isEqualTo: uid)
-                  .limit(40)
                   .snapshots(),
               builder: (context, interestSnap) {
                 final error = ownSnap.error ?? joinedSnap.error;
@@ -812,7 +829,12 @@ class _LiveSchedule extends StatelessWidget {
                       'city': (doc.data()['city'] ?? '').toString(),
                     },
                 ];
-                return _ScheduleBody(listings: listings, liveUid: uid);
+                return FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _resolveListings(listings),
+                  builder: (context, snapshot) => _ScheduleBody(
+                    listings: snapshot.data ?? listings, liveUid: uid,
+                  ),
+                );
               },
             );
           },
@@ -836,8 +858,10 @@ class _ScheduleBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final week = weekSchedule(listings, now);
-    final undated = undatedOwnTitles(listings);
+    final camps = scheduleSummerCamps(listings);
+    final ordinary = listings.where((item) => item['is_summer_camp'] != true).toList();
+    final week = weekSchedule(ordinary, now, currentWeekOnly: false);
+    final undated = undatedOwnTitles(ordinary);
     return Scaffold(
       appBar: AppBar(title: const Text('My schedule')),
       bottomNavigationBar: const AppFooter(),
@@ -845,27 +869,46 @@ class _ScheduleBody extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           if (liveUid != null) AcademyScheduleSection(uid: liveUid!),
+          if (liveUid == null && academies.isNotEmpty) ...[
+            Text('Academies', style: Theme.of(context).textTheme.titleLarge),
+            TextButton.icon(icon: const Icon(Icons.add), label: const Text('Add new academy'),
+              onPressed: () => createAcademyFromSchedule(context)),
+          ],
           for (final academy in academies)
             AcademyScheduleCard(
               name: academy.name,
-              role: academy.role,
               place: academy.place,
-              branches: academy.branches,
-              onAddBranch: academy.role == 'owner' ? () {} : null,
-              onTeachers: academy.role == 'owner' ? () {} : null,
-              onLearners: academy.role == 'owner' ? () {} : null,
+              onOpen: () {},
             ),
           if (academies.isNotEmpty) const SizedBox(height: 16),
-          Text('This week', style: Theme.of(context).textTheme.titleLarge),
-          if (week.isEmpty && undated.isEmpty && academies.isEmpty && liveUid == null)
+          if (camps.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('Summer Camps', style: Theme.of(context).textTheme.titleLarge),
+            for (final camp in camps)
+              ListTile(
+                leading: const Icon(Icons.wb_sunny_outlined),
+                title: Text((camp['title'] ?? 'Summer camp').toString()),
+                subtitle: Text([
+                  if (listingStart(camp) != null) asIst(listingStart(camp)!).toIso8601String().substring(0, 16).replaceFirst('T', ' '),
+                  if ((camp['city'] ?? '').toString().isNotEmpty) camp['city'].toString(),
+                ].join(' · ')),
+                onTap: () => showMasterClassDetails(context, camp),
+              ),
+          ],
+          Text('Classes, Events & Competitions', style: Theme.of(context).textTheme.titleLarge),
+          if (week.isEmpty && undated.isEmpty && camps.isEmpty && academies.isEmpty && liveUid == null)
             const Text(
               'Nothing on the schedule yet. New classes and enrolments show up here.',
             ),
           for (final item in week)
             ListTile(
               title: Text(item.title),
+              onTap: () {
+                final matches = ordinary.where((data) => (data['id'] ?? data['listingId']) == item.listingId);
+                if (matches.isNotEmpty) showMasterClassDetails(context, matches.first);
+              },
               subtitle: Text(
-                '${item.start.day}/${item.start.month} ${item.start.hour.toString().padLeft(2, '0')}:${item.start.minute.toString().padLeft(2, '0')} · ${item.place}',
+                '${asIst(item.start).day}/${asIst(item.start).month}/${asIst(item.start).year} ${asIst(item.start).hour.toString().padLeft(2, '0')}:${asIst(item.start).minute.toString().padLeft(2, '0')} · ${item.place}',
               ),
               trailing: IconButton(
                 tooltip: 'Add to calendar',

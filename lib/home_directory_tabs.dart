@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'academy_shortcut.dart';
 import 'app_theme.dart';
 import 'home_actions.dart';
+import 'summer_camps.dart';
 import 'card_thumb.dart';
 import 'home_catalogue.dart' show CourseCard;
 import 'listing_pages.dart';
@@ -90,6 +91,7 @@ const homeTabNames = [
   'Demo',
   'Request',
   'Events',
+  'Summer Camp',
 ];
 
 bool homeTabHasItems(
@@ -165,7 +167,7 @@ class HomeDirectoryTabs extends StatefulWidget {
   final String eventCity;
   final ValueChanged<Map<String, dynamic>> onOpenListing;
 
-  /// When set, tests and screenshots open this tab instead of a random one.
+  /// Academy is the default; a saved selection can override it.
   final String? initialTab;
   final ValueChanged<String>? onTabSelected;
   final Random? random;
@@ -181,10 +183,9 @@ class HomeDirectoryTabs extends StatefulWidget {
 
 class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
     with AutomaticKeepAliveClientMixin {
-  static const _tabs = homeTabNames;
+  late final List<String> _tabs = ['Academy', ...([...homeTabNames]..remove('Academy')..shuffle(widget.random ?? Random()))];
   late int _selected = _startIndex();
   GeoPointKm? _origin;
-  final _tabKeys = List.generate(_tabs.length, (_) => GlobalKey());
 
   @override
   bool get wantKeepAlive => true;
@@ -197,7 +198,6 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
         if (mounted) setState(() => _origin = value);
       });
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _revealTab());
   }
 
   int _startIndex() {
@@ -208,12 +208,6 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
     return _tabs.indexOf('Academy');
   }
 
-  void _revealTab() {
-    final context = _tabKeys[_selected].currentContext;
-    if (context == null) return;
-    Scrollable.ensureVisible(context, alignment: 0.8, duration: Duration.zero);
-  }
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -222,28 +216,34 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (var index = 0; index < _tabs.length; index++)
-                KeyedSubtree(
-                  key: _tabKeys[index],
-                  child: _TabButton(
-                    label: _tabs[index],
-                    selected: _selected == index,
-                    color: _tabTint(_tabs[index]),
-                    ink: _tabInk(_tabs[index]),
-                    onTap: () {
-                      setState(() => _selected = index);
-                      widget.onTabSelected?.call(_tabs[index]);
-                      WidgetsBinding.instance.addPostFrameCallback(
-                        (_) => _revealTab(),
-                      );
-                    },
-                  ),
-                ),
-            ],
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFFE8F3FF), Color(0xFFF3EBFF), Color(0xFFFFF2DF)],
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: SingleChildScrollView(
+            key: const Key('home-discovery-circles'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var column = 0; column < 4; column++)
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  for (var row = 0; row < 2; row++)
+                    if (column + row * 4 < _tabs.length)
+                      _DiscoveryCircle(
+                        label: _tabs[column + row * 4],
+                        selected: _selected == column + row * 4,
+                        onTap: () {
+                          setState(() => _selected = column + row * 4);
+                          widget.onTabSelected?.call(_tabs[column + row * 4]);
+                        },
+                      ),
+                ]),
+            ]),
           ),
         ),
         const SizedBox(height: 8),
@@ -268,6 +268,8 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
             origin: _origin,
             onOpen: widget.onOpenListing,
           )
+        else if (selected == 'Summer Camp')
+          SummerCampsSection(city: widget.physicalCity)
         else if (selected == 'Academy')
           _AcademyTab(
             listings: widget.listings,
@@ -287,52 +289,38 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
   }
 }
 
-class _TabButton extends StatelessWidget {
-  const _TabButton({
-    required this.label,
-    required this.selected,
-    required this.color,
-    required this.ink,
-    required this.onTap,
-  });
-
+class _DiscoveryCircle extends StatelessWidget {
+  const _DiscoveryCircle({required this.label, required this.selected, required this.onTap});
   final String label;
   final bool selected;
-  final Color color;
-  final Color ink;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: Material(
-        color: selected ? color : Colors.transparent,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: selected ? ink : Colors.transparent,
-                  width: 3,
-                ),
-              ),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? ink : AppPalette.of(context).ink,
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) => Semantics(
+    selected: selected, button: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        EmbossedCircleButton(
+          key: ValueKey('discovery-$label'),
+          label: label, icon: switch (label) {
+            'Academy' => Icons.account_balance_outlined,
+            'Online' => Icons.laptop_chromebook_outlined,
+            'Physical' => Icons.location_on_outlined,
+            'Demo' => Icons.play_circle_outline,
+            'Request' => Icons.volunteer_activism_outlined,
+            'Summer Camp' => Icons.wb_sunny_outlined,
+            _ => Icons.event_outlined,
+          },
+          color: _tabTint(label), onTap: onTap,
         ),
-      ),
-    );
-  }
+        const SizedBox(height: 7),
+        Container(width: 28, height: 3,
+          decoration: BoxDecoration(color: selected ? _tabInk(label) : Colors.transparent,
+            borderRadius: BorderRadius.circular(2))),
+      ]),
+    ),
+  );
 }
 
 class _OnlineCards extends StatelessWidget {
@@ -698,19 +686,12 @@ class _AcademyTab extends StatelessWidget {
     );
     final remote = preview == null && listingFirebaseReady();
     return PageWindow<NearbyAcademy>(
-      header: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Center(
-          child: EmbossedCircleButton(
-            key: const Key('home-academy-button'),
-            label: 'Academy',
-            tooltip: 'Create or open your academy',
-            icon: Icons.account_balance_outlined,
-            color: const Color(0xFF7EB6E0),
-            onTap: onAcademy ?? () => openAcademyShortcut(context),
-          ),
-        ),
-      ),
+      header: Center(child: TextButton.icon(
+        key: const Key('home-academy-button'),
+        icon: const Icon(Icons.add_business_outlined),
+        label: const Text('Create or open your academy'),
+        onPressed: onAcademy ?? () => openAcademyShortcut(context),
+      )),
       localItems: remote ? const [] : rankedPreview,
       remote: remote,
       loadRemote: (cursor) async {

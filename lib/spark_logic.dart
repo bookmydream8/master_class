@@ -156,8 +156,9 @@ bool startsWithinIstWeek(DateTime start, DateTime now) {
 
 List<ScheduleItem> weekSchedule(
   Iterable<Map<String, dynamic>> listings,
-  DateTime now,
-) {
+  DateTime now, {
+  bool currentWeekOnly = true,
+}) {
   final items = <ScheduleItem>[];
   final seen = <String>{};
   for (final data in listings) {
@@ -165,7 +166,7 @@ List<ScheduleItem> weekSchedule(
     final id = (data['id'] ?? data['listingId'] ?? '').toString();
     if (id.isNotEmpty && !seen.add(id)) continue;
     final start = listingStart(data);
-    if (start == null || !startsWithinIstWeek(start, now)) continue;
+    if (start == null || (currentWeekOnly && !startsWithinIstWeek(start, now))) continue;
     items.add(
       ScheduleItem(
         title: (data['title'] ?? 'Class').toString(),
@@ -177,6 +178,18 @@ List<ScheduleItem> weekSchedule(
     );
   }
   return sortSchedule(items);
+}
+
+/// Camps stay on My Schedule even when their date is outside this week.
+List<Map<String, dynamic>> scheduleSummerCamps(Iterable<Map<String, dynamic>> records) {
+  final unique = <String, Map<String, dynamic>>{};
+  for (final record in records) {
+    if (record['is_summer_camp'] != true) continue;
+    final id = (record['id'] ?? record['listingId'] ?? '').toString();
+    if (id.isNotEmpty) unique.putIfAbsent(id, () => record);
+  }
+  return unique.values.toList()..sort((a, b) =>
+    (listingStart(a) ?? DateTime.utc(9999)).compareTo(listingStart(b) ?? DateTime.utc(9999)));
 }
 
 /// Own posts with no start date, such as academy classes, still belong on the schedule.

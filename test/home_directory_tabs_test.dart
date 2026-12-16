@@ -130,29 +130,39 @@ void main() {
 
     tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
     await tester.pump();
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump();
     await tester.ensureVisible(find.text('Demo'));
     await tester.tap(find.text('Demo'));
     await tester.pump();
     expect(find.text('Hindustani demo, one raag'), findsOneWidget);
     expect(find.text('No demo classes yet'), findsNothing);
 
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump();
     await tester.ensureVisible(find.text('Request'));
     await tester.tap(find.text('Request'));
     await tester.pump();
     expect(find.text('Hindustani evening batch'), findsOneWidget);
 
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump();
     await tester.ensureVisible(find.text('Physical'));
     await tester.tap(find.text('Physical'));
     await tester.pump();
     expect(find.text('Tabla hands-on'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump();
     await tester.ensureVisible(find.text('Academy'));
     await tester.tap(find.text('Academy'));
     await tester.pump();
     await tester.pump();
     expect(find.text('Raga House'), findsOneWidget);
 
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump();
     await tester.ensureVisible(find.text('Events'));
     await tester.tap(find.text('Events'));
     await tester.pump();
@@ -181,6 +191,8 @@ void main() {
     await tester.tap(find.text('Demo'));
     await tester.pump();
     expect(find.text('No demo classes yet'), findsOneWidget);
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump();
     await tester.ensureVisible(find.text('Physical'));
     await tester.tap(find.text('Physical'));
     await tester.pump();

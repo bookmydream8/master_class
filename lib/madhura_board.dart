@@ -18,6 +18,7 @@ import 'catalogue_pages.dart';
 import 'city_areas.dart';
 import 'home_directory_tabs.dart';
 import 'learning_quote_line.dart';
+import 'home_class_banner.dart';
 import 'listing_visibility.dart';
 import 'home_catalogue.dart';
 import 'home_illustrations.dart';
@@ -1019,9 +1020,11 @@ class _MasterClassBoardState extends State<MasterClassBoard>
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
         children: [
-          _homeHeader(context),
-          const SizedBox(height: 2),
-          _homeSearch(context, catalogue),
+          HomeClassBanner(
+            listings: catalogue,
+            header: (active) => _homeHeader(context, banner: active),
+            search: (active) => _homeSearch(context, catalogue, banner: active),
+          ),
           const SizedBox(height: 10),
           const LearningQuoteLine(),
           const SizedBox(height: 12),
@@ -1098,11 +1101,11 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     );
   }
 
-  Widget _homeHeader(BuildContext context) {
+  Widget _homeHeader(BuildContext context, {bool banner = false}) {
     final colors = AppPalette.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
-      decoration: BoxDecoration(color: colors.card),
+      decoration: BoxDecoration(color: banner ? Colors.transparent : colors.card),
       child: Column(
         children: [
           Stack(
@@ -1160,11 +1163,13 @@ class _MasterClassBoardState extends State<MasterClassBoard>
 
   Widget _homeSearch(
     BuildContext context,
-    List<Map<String, dynamic>> catalogue,
+    List<Map<String, dynamic>> catalogue, {
+    bool banner = false,
+  }
   ) {
     final colors = AppPalette.of(context);
     return Material(
-      color: colors.card,
+      color: banner ? colors.card.withValues(alpha: .65) : colors.card,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -1741,12 +1746,14 @@ class PostCreateSheet extends StatelessWidget {
     required this.onRequest,
     required this.onDemo,
     required this.onAcademy,
+    this.onSummerCamp,
   });
 
   final VoidCallback onClass;
   final VoidCallback onRequest;
   final VoidCallback onDemo;
   final VoidCallback onAcademy;
+  final VoidCallback? onSummerCamp;
 
   @override
   Widget build(BuildContext context) {
@@ -1775,6 +1782,12 @@ class PostCreateSheet extends StatelessWidget {
                 title: const Text('Post a class or event'),
                 subtitle: const Text('Share a lesson, competition, or event'),
                 onTap: onClass,
+              ),
+              ListTile(
+                leading: leading(Icons.wb_sunny_outlined),
+                title: const Text('Summer camp'),
+                subtitle: const Text('Post a summer camp class or event'),
+                onTap: onSummerCamp,
               ),
               ListTile(
                 leading: leading(Icons.volunteer_activism_outlined),
@@ -1810,6 +1823,10 @@ Future<void> openPost(BuildContext context) async {
     context: context,
     showDragHandle: true,
     builder: (sheetContext) => PostCreateSheet(
+      onSummerCamp: () {
+        Navigator.pop(sheetContext);
+        showPostSheet(context, initialSummerCamp: true);
+      },
       onClass: () {
         Navigator.pop(sheetContext);
         showPostSheet(context);

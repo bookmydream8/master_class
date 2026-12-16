@@ -10,6 +10,55 @@ import 'package:master_class_mc/madhura_board.dart';
 import 'package:master_class_mc/spark_pages.dart';
 
 void main() {
+  testWidgets('academy schedule row opens management and exposes deletion only when permitted', (tester) async {
+    var opened = 0;
+    var deleted = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [
+      AcademyScheduleCard(name: 'Owned academy', onOpen: () => opened++, onDelete: () => deleted++),
+      AcademyScheduleCard(name: 'Joined academy', onOpen: () => opened++),
+    ]))));
+    expect(find.byTooltip('Delete academy'), findsOneWidget);
+    await tester.tap(find.text('Owned academy'));
+    expect(opened, 1);
+    await tester.tap(find.byTooltip('Delete academy'));
+    expect(deleted, 1);
+    expect(opened, 1);
+  });
+  testWidgets('all schedule listing types stay visible outside the current week', (tester) async {
+    final later = DateTime.now().add(const Duration(days: 100)).toIso8601String().substring(0, 10);
+    final records = <Map<String, dynamic>>[
+      for (final type in ['online', 'physical', 'event', 'competition'])
+        {'id': type, 'title': 'Scheduled $type', 'listing_type': type, 'start_date': later},
+    ];
+    expect(weekSchedule(records, DateTime.now()), isEmpty);
+    expect(weekSchedule([...records, records.first], DateTime.now(), currentWeekOnly: false).length, 4);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: MySchedulePage(
+      listen: false, listings: records,
+      academies: const [AcademySchedulePreview(name: 'My academy', role: 'owner')],
+    )));
+    await tester.pumpAndSettle();
+    for (final type in ['online', 'physical', 'event', 'competition']) {
+      expect(find.text('Scheduled $type'), findsOneWidget);
+    }
+    expect(find.text('My academy'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('posted and joined summer camps appear beyond this week without duplicates', (tester) async {
+    final later = DateTime.now().add(const Duration(days: 90)).toIso8601String().substring(0, 10);
+    final posted = <String, dynamic>{'id': 'camp-post', 'title': 'Posted summer camp', 'is_summer_camp': true, 'listing_type': 'physical', 'start_date': later};
+    final joined = <String, dynamic>{'id': 'camp-join', 'title': 'Joined summer event', 'is_summer_camp': true, 'listing_type': 'event', 'start_date': later};
+    expect(scheduleSummerCamps([posted, joined, posted]).length, 2);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: MySchedulePage(
+      listen: false, listings: [posted, joined, posted],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Summer Camps'), findsOneWidget);
+    expect(find.text('Posted summer camp'), findsOneWidget);
+    expect(find.text('Joined summer event'), findsOneWidget);
+    expect(find.textContaining('Joined / Interested'), findsNothing);
+    expect(find.textContaining('Posted by you'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('the academy form keeps its field until the dialog closes', (
     tester,
   ) async {
@@ -101,7 +150,7 @@ void main() {
     expect(roleOf('c'), 'learner');
   });
 
-  testWidgets('my schedule lists academies and ongoing branch classes', (
+  testWidgets('my schedule shows compact academy links without branch management', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -129,12 +178,13 @@ void main() {
       ),
     );
     expect(find.text('Raga House'), findsOneWidget);
-    expect(find.text('Evening raag · Ongoing'), findsOneWidget);
-    expect(find.text('Add branch'), findsOneWidget);
-    expect(find.text('Teachers'), findsOneWidget);
-    expect(find.text('Learners'), findsOneWidget);
-    expect(find.textContaining('View only'), findsOneWidget);
-    expect(find.text('Morning · Ongoing'), findsOneWidget);
+    expect(find.text('Evening raag · Ongoing'), findsNothing);
+    expect(find.text('Add branch'), findsNothing);
+    expect(find.text('Add new academy'), findsOneWidget);
+    expect(find.text('Teachers'), findsNothing);
+    expect(find.text('Learners'), findsNothing);
+    expect(find.textContaining('View only'), findsNothing);
+    expect(find.text('Morning · Ongoing'), findsNothing);
   });
 
   testWidgets('the post sheet offers create academy through one callback', (

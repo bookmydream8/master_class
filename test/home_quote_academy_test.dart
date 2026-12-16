@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/academy_shortcut.dart';
@@ -9,6 +10,32 @@ import 'package:master_class_mc/learning_quotes.dart';
 import 'package:master_class_mc/profile_role.dart';
 
 void main() {
+  test('random quote rotation alternates topics and includes general reflections', () {
+    final random = Random(7);
+    var index = 0;
+    final topics = <String>{};
+    for (var i = 0; i < 100; i++) {
+      final next = nextLearningQuoteIndex(bundledLearningQuotes, index, random);
+      expect(bundledLearningQuotes[next].topic, isNot(bundledLearningQuotes[index].topic));
+      topics.add(bundledLearningQuotes[next].topic);
+      index = next;
+    }
+    expect(topics, contains('scripture'));
+    expect(topics.length, greaterThan(5));
+  });
+  testWidgets('wisdom card rotates after twelve seconds with a new gradient', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: LearningQuoteLine(
+      quotes: [LearningQuote(text: 'First wisdom', author: 'Source one'), LearningQuote(text: 'Second wisdom', author: 'Source two')],
+    ))));
+    expect(find.text('First wisdom'), findsOneWidget);
+    final first = tester.widget<Container>(find.ancestor(of: find.text('First wisdom'), matching: find.byType(Container)).first).decoration;
+    await tester.pump(const Duration(seconds: 12));
+    expect(find.text('Second wisdom'), findsOneWidget);
+    final second = tester.widget<Container>(find.ancestor(of: find.text('Second wisdom'), matching: find.byType(Container)).first).decoration;
+    expect(first, isNot(second));
+    expect(tester.widget<Text>(find.byKey(const Key('wisdom-quote'))).maxLines, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('animated quotes can change length without layout errors', (tester) async {
     Widget view(String text) => MaterialApp(
       home: Scaffold(body: LearningQuoteLine(
@@ -33,7 +60,7 @@ void main() {
     );
     final quotes = await library.load();
     expect(quotes, bundledLearningQuotes);
-    expect(quotes.length, greaterThanOrEqualTo(30));
+    expect(quotes.length, greaterThanOrEqualTo(9));
     expect(quotes.first.line, contains(' by '));
   });
 
@@ -129,7 +156,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Keep learning by Ada'), findsOneWidget);
+    expect(find.text('Keep learning'), findsOneWidget);
+    expect(find.text('Ada'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     expect(tester.takeException(), isNull);
   });
@@ -180,6 +208,11 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.byKey(const ValueKey('discovery-Academy')), findsOneWidget);
+    expect(find.byKey(const ValueKey('discovery-Summer Camp')), findsOneWidget);
+    final rows = {for (final name in homeTabNames)
+      tester.getTopLeft(find.byKey(ValueKey('discovery-$name'))).dy};
+    expect(rows.length, 2);
     expect(find.byKey(const Key('home-academy-button')), findsOneWidget);
     await tester.tap(find.byKey(const Key('home-academy-button')));
     await tester.pump();

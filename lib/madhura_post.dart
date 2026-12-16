@@ -65,11 +65,13 @@ class MasterClassPostForm extends StatefulWidget {
     this.listingId,
     this.initialFormat,
     this.initialDemo = false,
+    this.initialSummerCamp = false,
   });
   final Map<String, dynamic>? existing;
   final String? listingId;
   final String? initialFormat;
   final bool initialDemo;
+  final bool initialSummerCamp;
   @override
   State<MasterClassPostForm> createState() => _MasterClassPostFormState();
 }
@@ -98,6 +100,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   XFile? selectedPhoto;
   bool clearPhoto = false;
   bool isDemo = false;
+  bool isSummerCamp = false;
   bool choosingPhoto = false;
   String profilePhone = '';
   final title = TextEditingController();
@@ -127,6 +130,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     if (data == null) {
       if (widget.initialFormat != null) format = widget.initialFormat!;
       isDemo = widget.initialDemo;
+      isSummerCamp = widget.initialSummerCamp;
       _loadProfileDefaults();
       return;
     }
@@ -147,6 +151,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     }
     isFree = data['is_free'] == true || data['priceType'] == 'free';
     isDemo = data['is_demo'] == true;
+    isSummerCamp = data['is_summer_camp'] == true;
     asAcademy = data['is_academy'] == true;
     feePeriod = data['fee_period'] == 'course' ? 'course' : 'month';
     title.text = (data['title'] ?? '').toString();
@@ -467,6 +472,10 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   }
 
   Future<void> publish() async {
+    if (isSummerCamp && const ['online', 'physical', 'event'].contains(format) && (city.isEmpty || (city == '_custom' && customCity.text.trim().isEmpty))) {
+      setState(() => error = 'Select the summer camp city.');
+      return;
+    }
     final ageText = minimumAge.text.trim();
     final age = int.tryParse(ageText);
     if (ageText.isNotEmpty && (age == null || age < 0 || age > 120)) {
@@ -609,6 +618,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             'id': ref.id,
             'type': legacyType,
             'listing_type': format,
+            'is_summer_camp': isSummerCamp && const ['online', 'physical', 'event'].contains(format),
             'category': category == 'Custom'
                 ? customCategory.text.trim()
                 : board.categoryIds[category],
@@ -652,7 +662,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             if (format == 'online') 'postedAt': postedAt,
             if (previousLinks.text.trim().isNotEmpty)
               'previous_class_links': previousLinks.text.trim(),
-            if (format != 'online' && selectedCity.isNotEmpty)
+            if ((format != 'online' || isSummerCamp) && selectedCity.isNotEmpty)
               'city': selectedCity,
             if ((format == 'physical' || format == 'competition') &&
                 area.text.trim().isNotEmpty)
@@ -673,13 +683,6 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             'updatedAt': now.toIso8601String(),
           })
           .timeout(const Duration(seconds: 20));
-      if (format == 'online' || format == 'physical') {
-        final profileRef = firestore.collection('profiles').doc(user.uid);
-        final profile = (await profileRef.get()).data();
-        if ((profile?['role'] ?? '').toString() == 'Learner') {
-          await profileRef.set({'role': 'Both'}, SetOptions(merge: true));
-        }
-      }
       if (contact.isNotEmpty) {
         var upiId = '';
         var masterName = user.displayName ?? 'Class master';
@@ -819,6 +822,14 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                       )
                       .toList(),
                 ),
+                if (const ['online', 'physical', 'event'].contains(format))
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Summer camp'),
+                    subtitle: const Text('List this class or event in Summer Camps by city.'),
+                    value: isSummerCamp,
+                    onChanged: (value) => setState(() => isSummerCamp = value),
+                  ),
                 if (format == 'physical')
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -1249,7 +1260,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
               ],
             ),
           ),
-          if (format != 'online')
+          if (format != 'online' || isSummerCamp)
             _FormCard(
               format == 'physical' || format == 'competition'
                   ? 'LOCATION · REQUIRED FOR PHYSICAL LISTINGS'

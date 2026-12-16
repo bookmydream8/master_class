@@ -956,7 +956,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 18),
               _profileCard(
                 context,
-                'ROLE',
+                'TEACHER DISCOVERY',
                 editing
                     ? _RoleSelector(
                         role: role,
@@ -1337,7 +1337,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _ProfileLabel('ROLE'),
+                    const _ProfileLabel('TEACHER DISCOVERY'),
                     if (editing)
                       _RoleSelector(
                         role: role,

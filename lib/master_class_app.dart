@@ -603,6 +603,7 @@ Future<bool?> showPostSheet(
   BuildContext context, {
   String initialFormat = 'physical',
   bool initialDemo = false,
+  bool initialSummerCamp = false,
 }) => showModalBottomSheet<bool>(
   context: context,
   isScrollControlled: true,
@@ -612,6 +613,7 @@ Future<bool?> showPostSheet(
     child: MasterClassPostForm(
       initialFormat: initialFormat,
       initialDemo: initialDemo,
+      initialSummerCamp: initialSummerCamp,
     ),
   ),
 );

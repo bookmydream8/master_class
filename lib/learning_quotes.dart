@@ -1,17 +1,19 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LearningQuote {
-  const LearningQuote({required this.text, required this.author});
+  const LearningQuote({required this.text, required this.author, this.topic = 'learning'});
 
   final String text;
   final String author;
+  final String topic;
 
   String get line => '$text by $author';
 
-  Map<String, String> toJson() => {'text': text, 'author': author};
+  Map<String, String> toJson() => {'text': text, 'author': author, 'topic': topic};
 
   static LearningQuote? fromJson(Object? value) {
     if (value is! Map) return null;
@@ -21,6 +23,7 @@ class LearningQuote {
     return LearningQuote(
       text: text,
       author: author.isEmpty ? 'Unknown' : author,
+      topic: (value['topic'] ?? 'learning').toString(),
     );
   }
 }
@@ -44,39 +47,47 @@ List<LearningQuote> parseZenQuotes(String body) {
   return quotes;
 }
 
-/// About 30 learning lines used offline and when the quote API fails.
+/// Short original paraphrases, with verse references, for Indian wisdom cards.
+/// Sources: holy-bhagavad-gita.org (2.47, 4.38, 4.39, 6.5, 6.26),
+/// thekural.org/chapter/40 (391, 396, 400), dhammapada.com/translation (25).
 const bundledLearningQuotes = <LearningQuote>[
-  LearningQuote(text: 'Live as if you were to die tomorrow. Learn as if you were to live forever.', author: 'Mahatma Gandhi'),
-  LearningQuote(text: 'The beautiful thing about learning is that nobody can take it away from you.', author: 'B.B. King'),
-  LearningQuote(text: 'Tell me and I forget. Teach me and I remember. Involve me and I learn.', author: 'Benjamin Franklin'),
-  LearningQuote(text: 'Education is the most powerful weapon which you can use to change the world.', author: 'Nelson Mandela'),
-  LearningQuote(text: 'An investment in knowledge pays the best interest.', author: 'Benjamin Franklin'),
-  LearningQuote(text: 'The more that you read, the more things you will know.', author: 'Dr. Seuss'),
-  LearningQuote(text: 'Learning never exhausts the mind.', author: 'Leonardo da Vinci'),
-  LearningQuote(text: 'Develop a passion for learning. If you do, you will never cease to grow.', author: 'Anthony J. D\'Angelo'),
-  LearningQuote(text: 'Change is the end result of all true learning.', author: 'Leo Buscaglia'),
-  LearningQuote(text: 'I am still learning.', author: 'Michelangelo'),
-  LearningQuote(text: 'Study the past if you would define the future.', author: 'Confucius'),
-  LearningQuote(text: 'The expert in anything was once a beginner.', author: 'Helen Hayes'),
-  LearningQuote(text: 'Wisdom is not a product of schooling but of the lifelong attempt to acquire it.', author: 'Albert Einstein'),
-  LearningQuote(text: 'It is what we know already that often prevents us from learning.', author: 'Claude Bernard'),
-  LearningQuote(text: 'Anyone who stops learning is old, whether at twenty or eighty.', author: 'Henry Ford'),
-  LearningQuote(text: 'Learning is a treasure that will follow its owner everywhere.', author: 'Chinese proverb'),
-  LearningQuote(text: 'The capacity to learn is a gift; the ability to learn is a skill; the willingness to learn is a choice.', author: 'Brian Herbert'),
-  LearningQuote(text: 'Education is not the filling of a pail, but the lighting of a fire.', author: 'William Butler Yeats'),
-  LearningQuote(text: 'A person who never made a mistake never tried anything new.', author: 'Albert Einstein'),
-  LearningQuote(text: 'The mind is not a vessel to be filled, but a fire to be kindled.', author: 'Plutarch'),
-  LearningQuote(text: 'Practice is the hardest part of learning, and training is the essence of transformation.', author: 'Ann Voskamp'),
-  LearningQuote(text: 'You do not learn to walk by following rules. You learn by doing, and by falling over.', author: 'Richard Branson'),
-  LearningQuote(text: 'Curiosity is the wick in the candle of learning.', author: 'William Arthur Ward'),
-  LearningQuote(text: 'The beautiful part of learning is that no one can take it away from you.', author: 'B.B. King'),
-  LearningQuote(text: 'Small daily improvements are the key to staggering long-term results.', author: 'Unknown'),
-  LearningQuote(text: 'Learn from yesterday, live for today, hope for tomorrow.', author: 'Albert Einstein'),
-  LearningQuote(text: 'A good teacher can inspire hope, ignite the imagination, and instill a love of learning.', author: 'Brad Henry'),
-  LearningQuote(text: 'The roots of education are bitter, but the fruit is sweet.', author: 'Aristotle'),
-  LearningQuote(text: 'To teach is to learn twice.', author: 'Joseph Joubert'),
-  LearningQuote(text: 'What we learn with pleasure we never forget.', author: 'Alfred Mercier'),
+  // Original reflections, labelled as such instead of attributing them to people.
+  LearningQuote(text: 'A good question can open a new world.', author: 'Curiosity · original reflection', topic: 'curiosity'),
+  LearningQuote(text: 'Small steps, repeated, become lasting progress.', author: 'Growth · original reflection', topic: 'growth'),
+  LearningQuote(text: 'A little kindness can change another person’s day.', author: 'Kindness · original reflection', topic: 'kindness'),
+  LearningQuote(text: 'Make room for a new idea before judging it.', author: 'Creativity · original reflection', topic: 'creativity'),
+  LearningQuote(text: 'Listen to understand, then speak with care.', author: 'Communication · original reflection', topic: 'communication'),
+  LearningQuote(text: 'Rest gives tomorrow’s effort a stronger start.', author: 'Balance · original reflection', topic: 'balance'),
+  LearningQuote(text: 'Practice turns a difficult step into a familiar one.', author: 'Practice · original reflection', topic: 'practice'),
+  LearningQuote(text: 'Courage can begin with one honest attempt.', author: 'Courage · original reflection', topic: 'courage'),
+  LearningQuote(text: 'Share what you know; learn what others can teach.', author: 'Community · original reflection', topic: 'community'),
+  LearningQuote(text: 'Notice one good thing in an ordinary day.', author: 'Gratitude · original reflection', topic: 'gratitude'),
+  LearningQuote(text: 'An error becomes useful when you learn from it.', author: 'Learning · original reflection', topic: 'learning'),
+  LearningQuote(text: 'Give your attention to the step you can take now.', author: 'Focus · original reflection', topic: 'focus'),
+  LearningQuote(text: 'Your next attempt can be wiser than your last.', author: 'Resilience · original reflection', topic: 'resilience'),
+  LearningQuote(text: 'Different minds can build something new together.', author: 'Teamwork · original reflection', topic: 'teamwork'),
+  LearningQuote(text: 'Leave a little time to wonder and explore.', author: 'Discovery · original reflection', topic: 'discovery'),
+  LearningQuote(text: 'Patient care helps both skills and friendships grow.', author: 'Patience · original reflection', topic: 'patience'),
+  LearningQuote(text: 'Let knowledge cleanse and illuminate your life.', author: 'Bhagavad Gita 4.38 · paraphrase', topic: 'scripture'),
+  LearningQuote(text: 'Act with care, without clinging to the reward.', author: 'Bhagavad Gita 2.47 · paraphrase', topic: 'scripture'),
+  LearningQuote(text: 'Dedication and self-discipline lead to wisdom.', author: 'Bhagavad Gita 4.39 · paraphrase', topic: 'scripture'),
+  LearningQuote(text: 'Lift yourself through a well-guided mind.', author: 'Bhagavad Gita 6.5 · paraphrase', topic: 'scripture'),
+  LearningQuote(text: 'When the mind wanders, gently bring it back.', author: 'Bhagavad Gita 6.26 · paraphrase', topic: 'scripture'),
+  LearningQuote(text: 'Learn thoroughly, then live what you have learned.', author: 'Tirukkural 391 · paraphrase', topic: 'scripture'),
+  LearningQuote(text: 'Wisdom deepens as learning deepens.', author: 'Tirukkural 396 · paraphrase', topic: 'scripture'),
+  LearningQuote(text: 'Learning is wealth that cannot be destroyed.', author: 'Tirukkural 400 · paraphrase', topic: 'scripture'),
+  LearningQuote(text: 'Diligence and awareness help wisdom flourish.', author: 'Dhammapada 25 · paraphrase', topic: 'scripture'),
 ];
+
+/// Prefer a different topic, including between scripture entries.
+int nextLearningQuoteIndex(List<LearningQuote> quotes, int current, Random random) {
+  if (quotes.length < 2) return 0;
+  final differentTopics = [for (var i = 0; i < quotes.length; i++)
+    if (i != current && quotes[i].topic != quotes[current].topic) i];
+  final choices = differentTopics.isNotEmpty ? differentTopics :
+    [for (var i = 0; i < quotes.length; i++) if (i != current) i];
+  return choices[random.nextInt(choices.length)];
+}
 
 class CachedQuotes {
   const CachedQuotes({required this.quotes, required this.savedAt});

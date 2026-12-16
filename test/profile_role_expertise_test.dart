@@ -11,8 +11,8 @@ void main() {
     expect(profileIsMaster('Learner'), isFalse);
     expect(profileIsMaster('Master'), isTrue);
     expect(profileIsMaster('Both'), isTrue);
-    expect(profileRoleLabel('Both'), 'Master');
-    expect(profileRoleLabel('Learner'), 'Learner');
+    expect(profileRoleLabel('Both'), 'Discoverable as a teacher');
+    expect(profileRoleLabel('Learner'), 'Not listed as a teacher');
     expect(
       roleAfterMasterToggle(current: 'Learner', master: false),
       'Learner',
@@ -26,7 +26,7 @@ void main() {
     expect(roleAfterMasterToggle(current: 'Both', master: false), 'Learner');
   });
 
-  testWidgets('the Master switch saves Master and keeps the helper text', (tester) async {
+  testWidgets('teacher discovery uses compatible storage without restricting features', (tester) async {
     var role = 'Learner';
     await tester.pumpWidget(
       MaterialApp(
@@ -41,7 +41,7 @@ void main() {
       ),
     );
     expect(
-      find.text('Turn on to be discoverable by learners and academies.'),
+      find.text('Select this if you teach and want users to find and contact you, for example for online classes. You can still join and post classes either way.'),
       findsOneWidget,
     );
     await tester.tap(find.byType(Switch));
