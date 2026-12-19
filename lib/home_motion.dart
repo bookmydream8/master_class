@@ -63,38 +63,44 @@ class _ClockwiseCircleCarouselState extends State<ClockwiseCircleCarousel>
   Widget build(BuildContext context) {
     final columns = (widget.children.length / 2).ceil();
     final count = columns * 2;
-    const cellWidth = 96.0;
-    const cellHeight = 104.0;
-    return Listener(
-      onPointerDown: (_) =>
-          _pausedUntil = DateTime.now().add(const Duration(seconds: 20)),
-      child: SingleChildScrollView(
-        key: const Key('home-discovery-circles'),
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: SizedBox(
-          width: columns * cellWidth,
-          height: cellHeight * 2,
-          child: Stack(
-            children: [
-              for (var i = 0; i < widget.children.length; i++)
-                // The bottom row travels left, completing the clockwise loop.
-                AnimatedPositioned(
-                  key: ValueKey(i),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(seconds: 4),
-                  curve: Curves.easeInOutSine,
-                  left: _column(i, columns, count) * cellWidth,
-                  top: _slot(i, columns, count) < columns ? 0 : cellHeight,
-                  width: cellWidth,
-                  height: cellHeight,
-                  child: widget.children[i],
-                ),
-            ],
+    const cellHeight = 96.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : columns * 84.0;
+        final cellWidth = columns == 0 ? 0.0 : width / columns;
+        return Listener(
+          onPointerDown: (_) =>
+              _pausedUntil = DateTime.now().add(const Duration(seconds: 20)),
+          child: SizedBox(
+            key: const Key('home-discovery-circles'),
+            width: width,
+            height: cellHeight * 2,
+            child: Stack(
+              children: [
+                for (var i = 0; i < widget.children.length; i++)
+                  AnimatedPositioned(
+                    key: ValueKey(i),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(seconds: 4),
+                    curve: Curves.easeInOutSine,
+                    left: _column(i, columns, count) * cellWidth,
+                    top: _slot(i, columns, count) < columns ? 0 : cellHeight,
+                    width: cellWidth,
+                    height: cellHeight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topCenter,
+                      child: widget.children[i],
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 

@@ -21,7 +21,6 @@ import 'card_thumb.dart';
 import 'catalogue_pages.dart';
 import 'city_areas.dart';
 import 'home_directory_tabs.dart';
-import 'learning_quote_line.dart';
 import 'home_class_banner.dart';
 import 'listing_visibility.dart';
 import 'home_catalogue.dart';
@@ -1058,13 +1057,8 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             search: (active) => _homeSearch(context, catalogue, banner: active),
           ),
           const SizedBox(height: 10),
-          const LearningQuoteLine(),
-          const SizedBox(height: 12),
-          AppSectionSurface(
-            rich: true,
-            tint: const Color(0xFFD9EAF9),
-            emphasized: true,
-            padding: const EdgeInsets.all(12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
             child: HomeDirectoryTabs(
               listings: catalogue,
               physicalCity: savedPhysicalCity,
@@ -1079,32 +1073,8 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           const SizedBox(height: 16),
           AppSectionSurface(
             rich: true,
-            tint: const Color(0xFFE5F2FA),
-            padding: const EdgeInsets.all(12),
-            child: ForeignLanguageHomeSection(
-              listings: catalogue,
-              selected: _foreignLanguage,
-              onSelected: (language) =>
-                  setState(() => _foreignLanguage = language),
-              onOpen: (data) => showMasterClassDetails(context, data),
-              onPost: () => openPost(context),
-              onViewAll: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ForeignLanguagePage(
-                    language: _foreignLanguage,
-                    listings: catalogue,
-                    onOpen: (data) => showMasterClassDetails(context, data),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          _homeDivider(context),
-          const SizedBox(height: 16),
-          AppSectionSurface(
-            rich: true,
-            tint: const Color(0xFFD9EAF9),
+            tint: const Color(0xFFFFE2B3),
+            shade: const Color(0xFFB3712B),
             emphasized: true,
             padding: const EdgeInsets.all(12),
             child: HomeCompetitionsBand(
@@ -1120,6 +1090,13 @@ class _MasterClassBoardState extends State<MasterClassBoard>
                 ),
               ),
             ),
+          ),
+          const SizedBox(height: 14),
+          _homeDivider(context),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: LanguageSection(listings: feed, onOpen: _openLanguage),
           ),
           const SizedBox(height: 14),
           _homeDivider(context),
@@ -1141,14 +1118,68 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             onOpen: (data) => showMasterClassDetails(context, data),
           ),
           const SizedBox(height: 18),
-          AppSectionSurface(
-            rich: true,
-            tint: AppDesign.peach,
+          Padding(
             padding: const EdgeInsets.all(12),
-            child: LanguageSection(listings: feed, onOpen: _openLanguage),
+            child: ForeignLanguageHomeSection(
+              listings: catalogue,
+              selected: _foreignLanguage,
+              onSelected: (language) =>
+                  setState(() => _foreignLanguage = language),
+              onOpen: (data) => showMasterClassDetails(context, data),
+              onPost: () => openPost(context),
+              onViewAll: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ForeignLanguagePage(
+                    language: _foreignLanguage,
+                    listings: catalogue,
+                    onOpen: (data) => showMasterClassDetails(context, data),
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 18),
           _homeDivider(context),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.auto_stories_rounded,
+                  color: AppDesign.headerBlue,
+                  size: 28,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'This is just the beginning of your learning journey.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppDesign.tealDark,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: Image.asset(
+                    'logo_jna.png',
+                    width: 83,
+                    height: 77,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Master Class logo',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Don’t wait—register and join a class today!',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    height: 1.5,
+                    color: AppDesign.headerBlue,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

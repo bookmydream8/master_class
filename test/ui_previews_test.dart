@@ -14,7 +14,6 @@ import 'package:master_class_mc/app_theme.dart';
 import 'package:master_class_mc/category_photos.dart';
 import 'package:master_class_mc/home_catalogue.dart';
 import 'package:master_class_mc/home_directory_tabs.dart';
-import 'package:master_class_mc/learning_quote_line.dart';
 import 'package:master_class_mc/language_section.dart';
 import 'package:master_class_mc/foreign_languages.dart';
 import 'package:master_class_mc/nearby_home.dart';
@@ -129,13 +128,13 @@ void main() {
           ),
           bottomNavigationBar: const AppFooter(),
           body: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(2, 12, 2, 16),
             children: [
-              const LearningQuoteLine(animate: false),
-              const SizedBox(height: 16),
-              AppSectionSurface(
-                rich: true,
-                padding: const EdgeInsets.all(12),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 12,
+                ),
                 child: HomeDirectoryTabs(
                   listings: listings,
                   physicalCity: 'Bangalore',
@@ -206,10 +205,11 @@ void main() {
           body: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
             children: [
-              AppSectionSurface(
-                rich: true,
-                tint: const Color(0xFFD9EAF9),
-                emphasized: true,
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 12,
+                ),
                 child: HomeDirectoryTabs(
                   listings: listings,
                   physicalCity: 'Bangalore',
@@ -221,9 +221,8 @@ void main() {
                 ),
               ),
               const SizedBox(height: 14),
-              AppSectionSurface(
-                rich: true,
-                tint: AppDesign.peach,
+              Padding(
+                padding: const EdgeInsets.all(12),
                 child: LanguageSection(listings: listings, onOpen: (_) {}),
               ),
             ],
@@ -238,11 +237,8 @@ void main() {
           body: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
             children: [
-              const LearningQuoteLine(animate: false),
-              const SizedBox(height: 14),
-              AppSectionSurface(
-                rich: true,
-                tint: const Color(0xFFE5F2FA),
+              Padding(
+                padding: const EdgeInsets.all(12),
                 child: ForeignLanguageHomeSection(
                   listings: listings,
                   selected: 'English',

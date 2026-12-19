@@ -97,19 +97,21 @@ class _LanguageSectionState extends State<LanguageSection> {
                 Padding(
                   padding: const EdgeInsets.only(right: 10),
                   child: SizedBox(
-                    width: 206,
-                    height: 94,
-                    child: _LanguageFilterCard(
-                      card: _languageCards[index],
-                      accentIndex: index,
-                      listings: widget.listings,
-                      onOpen: widget.onOpen,
+                    width: 168,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 58),
+                      child: _LanguageFilterCard(
+                        card: _languageCards[index],
+                        accentIndex: index,
+                        listings: widget.listings,
+                        onOpen: widget.onOpen,
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
-          if (row == 0) const SizedBox(height: 10),
+          if (row == 0) const SizedBox(height: 8),
         ],
       ],
     );
@@ -134,64 +136,63 @@ class _LanguageFilterCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
     const accents = [
-      (Color(0xFFE9F1FF), Color(0xFF315D9A)),
-      (Color(0xFFFFF0D8), Color(0xFF8A5A18)),
-      (Color(0xFFE5F5EE), Color(0xFF236A4D)),
+      Color(0xFF235C3B),
+      Color(0xFF854611),
+      Color(0xFF603B83),
+      Color(0xFF725815),
+      Color(0xFF28577E),
+      Color(0xFF873F5F),
+      Color(0xFF225D55),
     ];
     final accent = accents[accentIndex % accents.length];
     final count = listings
         .where((item) => listingMatchesLanguage(item, card.english))
         .length;
     return Material(
-      color: colors.card,
+      color: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.line),
+        side: BorderSide(color: accent, width: 1.5),
       ),
       child: InkWell(
         onTap: () => onOpen(card.english),
         borderRadius: BorderRadius.circular(16),
         child: Ink(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: accentIndex.isEven
-                  ? [const Color(0xFFBCD5ED), const Color(0xFF97BBDD)]
-                  : [const Color(0xFFF7F0E2), const Color(0xFFD8EAF7)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(
               children: [
-                LanguageBadge(card.english),
-                const SizedBox(width: 8),
+                LanguageBadge(card.english, size: 28),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        card.native,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall?.copyWith(color: colors.ink),
-                      ),
-                      Text(
-                        card.english == card.native
-                            ? '$count ${count == 1 ? 'class' : 'classes'}'
-                            : card.english,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: colors.muted),
-                      ),
-                      if (card.english != card.native)
-                        Text(
-                          '$count ${count == 1 ? 'class' : 'classes'}',
-                          style: text.labelSmall?.copyWith(color: accent.$2),
+                      Tooltip(
+                        message: card.english == card.native
+                            ? card.english
+                            : '${card.english} · ${card.native}',
+                        child: Text(
+                          card.english == card.native
+                              ? card.english
+                              : '${card.english} · ${card.native}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(
+                            color: colors.ink,
+                            fontSize: 12.5,
+                          ),
                         ),
+                      ),
+                      Text(
+                        '$count ${count == 1 ? 'class' : 'classes'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(color: accent),
+                      ),
                     ],
                   ),
                 ),

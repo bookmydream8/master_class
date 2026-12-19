@@ -7,10 +7,17 @@ import 'learning_quotes.dart';
 
 /// Indian wisdom cards. Home uses curated quotes instead of a generic API feed.
 class LearningQuoteLine extends StatefulWidget {
-  const LearningQuoteLine({super.key, this.quotes, this.library, this.animate});
+  const LearningQuoteLine({
+    super.key,
+    this.quotes,
+    this.library,
+    this.animate,
+    this.horizontalMargin = 10,
+  });
   final List<LearningQuote>? quotes;
   final QuoteLibrary? library;
   final bool? animate;
+  final double horizontalMargin;
   @override
   State<LearningQuoteLine> createState() => _LearningQuoteLineState();
 }
@@ -83,37 +90,16 @@ class _LearningQuoteLineState extends State<LearningQuoteLine> {
   @override
   Widget build(BuildContext context) {
     if (quotes.isEmpty) return const SizedBox.shrink();
-    const palettes = [
-      [Color(0xFFF3D080), Color(0xFFF2C17C), Color(0xFFF0B799)],
-      [Color(0xFFF1B58E), Color(0xFFF2CB8B), Color(0xFFF5D9A6)],
-      [Color(0xFFF1CC74), Color(0xFFF0B97C), Color(0xFFEDB09B)],
-    ];
-    const inks = [Color(0xFF67431F), Color(0xFF713E25), Color(0xFF654C1C)];
     final quote = quotes[index];
     return Semantics(
       label: quote.line,
       child: Container(
         width: double.infinity,
+        margin: EdgeInsets.symmetric(horizontal: widget.horizontalMargin),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFFD58A32)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x12885322),
-              blurRadius: 10,
-              offset: Offset(0, 4),
-            ),
-          ],
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: palettes[index % palettes.length]
-                .map(
-                  (color) => Color.lerp(color, const Color(0xFF995A23), .06)!,
-                )
-                .toList(),
-          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFD81B8C), width: 1.5),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -128,7 +114,7 @@ class _LearningQuoteLineState extends State<LearningQuoteLine> {
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 height: 1.5,
                 fontWeight: FontWeight.w600,
-                color: inks[index % inks.length],
+                color: Colors.black,
               ),
             ),
             const SizedBox(height: 6),
@@ -136,7 +122,7 @@ class _LearningQuoteLineState extends State<LearningQuoteLine> {
               quote.author,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(height: 1.4, color: inks[index % inks.length]),
+                  ?.copyWith(height: 1.4, color: Colors.black),
             ),
           ],
         ),

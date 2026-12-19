@@ -41,14 +41,7 @@ class EmbossedCircleButton extends StatelessWidget {
           child: Container(
             width: 76.8,
             height: 76.8,
-            decoration: AppDesign.embossed(color: color, circle: true).copyWith(
-              border: Border.all(
-                color: selected
-                    ? const Color(0xFFD66A24)
-                    : Colors.white.withValues(alpha: .85),
-                width: selected ? 2.5 : 1.5,
-              ),
-            ),
+            decoration: AppDesign.coloredCircle(color, selected: selected),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -143,23 +136,7 @@ class HomeActionTriangle extends StatelessWidget {
         child: Container(
           width: 96,
           height: 96,
-          decoration: BoxDecoration(
-            color: action.color,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: .72)),
-            boxShadow: [
-              BoxShadow(
-                color: action.ink.withValues(alpha: .18),
-                offset: const Offset(4, 5),
-                blurRadius: 9,
-              ),
-              const BoxShadow(
-                color: Colors.white70,
-                offset: Offset(-3, -3),
-                blurRadius: 7,
-              ),
-            ],
-          ),
+          decoration: AppDesign.coloredCircle(action.color),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

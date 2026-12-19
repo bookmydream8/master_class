@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/academy_shortcut.dart';
@@ -10,43 +11,100 @@ import 'package:master_class_mc/learning_quotes.dart';
 import 'package:master_class_mc/profile_role.dart';
 
 void main() {
-  test('random quote rotation alternates topics and includes general reflections', () {
-    final random = Random(7);
-    var index = 0;
-    final topics = <String>{};
-    for (var i = 0; i < 100; i++) {
-      final next = nextLearningQuoteIndex(bundledLearningQuotes, index, random);
-      expect(bundledLearningQuotes[next].topic, isNot(bundledLearningQuotes[index].topic));
-      topics.add(bundledLearningQuotes[next].topic);
-      index = next;
-    }
-    expect(topics, contains('scripture'));
-    expect(topics.length, greaterThan(5));
-  });
-  testWidgets('wisdom card rotates after twelve seconds with a new gradient', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: LearningQuoteLine(
-      quotes: [LearningQuote(text: 'First wisdom', author: 'Source one'), LearningQuote(text: 'Second wisdom', author: 'Source two')],
-    ))));
-    expect(find.text('First wisdom'), findsOneWidget);
-    final first = tester.widget<Container>(find.ancestor(of: find.text('First wisdom'), matching: find.byType(Container)).first).decoration;
-    await tester.pump(const Duration(seconds: 12));
-    expect(find.text('Second wisdom'), findsOneWidget);
-    final second = tester.widget<Container>(find.ancestor(of: find.text('Second wisdom'), matching: find.byType(Container)).first).decoration;
-    expect(first, isNot(second));
-    expect(tester.widget<Text>(find.byKey(const Key('wisdom-quote'))).maxLines, 2);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-  testWidgets('animated quotes can change length without layout errors', (tester) async {
+  test(
+    'random quote rotation alternates topics and includes general reflections',
+    () {
+      final random = Random(7);
+      var index = 0;
+      final topics = <String>{};
+      for (var i = 0; i < 100; i++) {
+        final next = nextLearningQuoteIndex(
+          bundledLearningQuotes,
+          index,
+          random,
+        );
+        expect(
+          bundledLearningQuotes[next].topic,
+          isNot(bundledLearningQuotes[index].topic),
+        );
+        topics.add(bundledLearningQuotes[next].topic);
+        index = next;
+      }
+      expect(topics, contains('scripture'));
+      expect(topics.length, greaterThan(5));
+    },
+  );
+  testWidgets(
+    'wisdom card rotates after twelve seconds with a transparent magenta frame',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: LearningQuoteLine(
+              quotes: [
+                LearningQuote(text: 'First wisdom', author: 'Source one'),
+                LearningQuote(text: 'Second wisdom', author: 'Source two'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('First wisdom'), findsOneWidget);
+      final first = tester
+          .widget<Container>(
+            find
+                .ancestor(
+                  of: find.text('First wisdom'),
+                  matching: find.byType(Container),
+                )
+                .first,
+          )
+          .decoration;
+      await tester.pump(const Duration(seconds: 12));
+      expect(find.text('Second wisdom'), findsOneWidget);
+      final second = tester
+          .widget<Container>(
+            find
+                .ancestor(
+                  of: find.text('Second wisdom'),
+                  matching: find.byType(Container),
+                )
+                .first,
+          )
+          .decoration;
+      expect(first, second);
+      final frame = second! as BoxDecoration;
+      expect(frame.gradient, isNull);
+      expect(frame.color, isNull);
+      expect((frame.border! as Border).top.color, const Color(0xFFD81B8C));
+      expect(
+        tester.widget<Text>(find.byKey(const Key('wisdom-quote'))).style!.color,
+        Colors.black,
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('wisdom-quote'))).maxLines,
+        2,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('animated quotes can change length without layout errors', (
+    tester,
+  ) async {
     Widget view(String text) => MaterialApp(
-      home: Scaffold(body: LearningQuoteLine(
-        animate: true,
-        quotes: [LearningQuote(text: text, author: 'Ada')],
-      )),
+      home: Scaffold(
+        body: LearningQuoteLine(
+          animate: true,
+          quotes: [LearningQuote(text: text, author: 'Ada')],
+        ),
+      ),
     );
     await tester.pumpWidget(view('Keep learning'));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
-    await tester.pumpWidget(view('A much longer quote about practising and learning every day'));
+    await tester.pumpWidget(
+      view('A much longer quote about practising and learning every day'),
+    );
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -107,11 +165,16 @@ void main() {
       AcademyShortcut.create,
     );
     expect(academyShortcutFor(signedIn: true, owned: 1), AcademyShortcut.open);
-    expect(academyShortcutFor(signedIn: true, owned: 2), AcademyShortcut.choose);
+    expect(
+      academyShortcutFor(signedIn: true, owned: 2),
+      AcademyShortcut.choose,
+    );
     expect(profileIsMaster('Learner'), isFalse);
   });
 
-  testWidgets('several academies offer each one and create new', (tester) async {
+  testWidgets('several academies offer each one and create new', (
+    tester,
+  ) async {
     String? choice;
     await tester.pumpWidget(
       MaterialApp(
@@ -144,7 +207,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the quote line stays still and readable for tests', (tester) async {
+  testWidgets('the quote line stays still and readable for tests', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -189,6 +254,10 @@ void main() {
   });
 
   testWidgets('the Academy button opens from the Academy tab', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     var opened = false;
     await tester.pumpWidget(
       MaterialApp(
@@ -210,13 +279,24 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('discovery-Academy')), findsOneWidget);
     expect(find.byKey(const ValueKey('discovery-Summer Camp')), findsOneWidget);
-    final rows = {for (final name in homeTabNames)
-      tester.getTopLeft(find.byKey(ValueKey('discovery-$name'))).dy};
+    final rows = {
+      for (final name in homeTabNames)
+        tester.getTopLeft(find.byKey(ValueKey('discovery-$name'))).dy,
+    };
     expect(rows.length, 2);
+    for (final name in homeTabNames) {
+      final circle = tester.getRect(find.byKey(ValueKey('discovery-$name')));
+      expect(circle.left, greaterThanOrEqualTo(0));
+      expect(circle.right, lessThanOrEqualTo(320));
+    }
+
     expect(find.text('Create or open your academy'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('discovery-Academy')));
     await tester.pump();
     expect(opened, isTrue);
-    expect(find.text('No nearby academies with a location yet'), findsOneWidget);
+    expect(
+      find.text('No nearby academies with a location yet'),
+      findsOneWidget,
+    );
   });
 }

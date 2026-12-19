@@ -17,23 +17,22 @@ abstract final class AppDesign {
   static const headerGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFF082A61),
-      Color(0xFF276CB3),
-      Color(0xFFECC64E),
-      Color(0xFF9DD3F6),
-      Color(0xFFFFECA4),
-    ],
-    stops: [0, .46, .70, .86, 1],
+    colors: [Color(0xFF286AB0), Color(0xFF65A9DC), Color(0xFFB7DDF6)],
+    stops: [0, .52, 1],
   );
 
   static LinearGradient cardGradient(int index) => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: index.isEven
-        ? const [Color(0xFFC2DDF2), Color(0xFF9BC0E0)]
-        : const [Color(0xFFF4EEE2), Color(0xFFD7E7F5)],
+        ? const [Color(0xFFAACCE8), Color(0xFF7DA8D1)]
+        : const [Color(0xFFEBE8E1), Color(0xFFC7DCEF)],
   );
+
+  static BoxDecoration coloredCircle(Color color, {bool selected = false}) =>
+      embossed(color: color, circle: true).copyWith(
+        border: Border.all(color: Colors.black, width: selected ? 2.5 : 1.5),
+      );
 
   static BoxDecoration embossed({
     Color color = cream,
@@ -201,7 +200,7 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
       systemOverlayStyle:
           systemOverlayStyle ??
           const SystemUiOverlayStyle(
-            statusBarColor: Color(0xFF082A61),
+            statusBarColor: Color(0xFF286AB0),
             statusBarIconBrightness: Brightness.light,
             statusBarBrightness: Brightness.dark,
           ),
@@ -218,7 +217,7 @@ class AppHeaderBackground extends StatelessWidget {
         gradient: AppDesign.headerGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
         border: Border(
-          bottom: BorderSide(color: Color(0x99FFD568), width: 1.2),
+          bottom: BorderSide(color: Color(0x99D7EAF8), width: 1.2),
         ),
       ),
     ),
@@ -234,6 +233,8 @@ class AppSectionSurface extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.pattern = true,
     this.emphasized = false,
+    this.shade,
+    this.gradientColors,
     this.rich = false,
   });
   final Widget child;
@@ -241,6 +242,8 @@ class AppSectionSurface extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final bool pattern;
   final bool emphasized;
+  final Color? shade;
+  final List<Color>? gradientColors;
   final bool rich;
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -249,18 +252,30 @@ class AppSectionSurface extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: emphasized
-            ? [
-                Color.lerp(tint, AppDesign.headerBlue, rich ? .34 : .26)!,
-                Color.lerp(tint, AppDesign.headerBlue, rich ? .18 : .10)!,
-              ]
-            : [
-                rich ? Color.lerp(tint, AppDesign.headerBlue, .09)! : tint,
-                Color.lerp(tint, AppDesign.cream, rich ? .36 : .82)!,
-              ],
+        colors:
+            gradientColors ??
+            (emphasized
+                ? [
+                    Color.lerp(
+                      tint,
+                      shade ?? AppDesign.headerBlue,
+                      rich ? .40 : .26,
+                    )!,
+                    Color.lerp(
+                      tint,
+                      shade ?? AppDesign.headerBlue,
+                      rich ? .24 : .10,
+                    )!,
+                  ]
+                : [
+                    rich
+                        ? Color.lerp(tint, shade ?? AppDesign.headerBlue, .09)!
+                        : tint,
+                    Color.lerp(tint, AppDesign.cream, rich ? .36 : .82)!,
+                  ]),
       ),
       border: Border.all(
-        color: Color.lerp(tint, AppDesign.teal, .24)!,
+        color: Color.lerp(tint, shade ?? AppDesign.teal, .24)!,
         width: 1.2,
       ),
     ),

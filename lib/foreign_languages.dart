@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'language_icons.dart';
+import 'home_motion.dart';
 import 'listing_pages.dart';
 import 'listing_visibility.dart';
 import 'pinned_logo_header.dart';
@@ -21,7 +22,6 @@ const foreignLanguageNames = <String>[
   'Russian',
   'Italian',
   'Portuguese',
-  'Sanskrit',
 ];
 
 const foreignLanguageKeywords = <String, List<String>>{
@@ -145,31 +145,33 @@ class ForeignLanguageHomeSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         for (var row = 0; row < 2; row++) ...[
-          SingleChildScrollView(
+          AutoLanguageRow(
             key: ValueKey('foreign-language-row-$row'),
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var index = row; index < chips.length; index += 2)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      avatar: LanguageBadge(chips[index], size: 24),
-                      label: Text(chips[index]),
-                      selected: chips[index] == selected,
-                      showCheckmark: false,
-                      selectedColor: tints[index % tints.length],
-                      backgroundColor: colors.card,
-                      side: BorderSide(
-                        color: chips[index] == selected
-                            ? colors.accent
-                            : colors.line,
-                      ),
-                      onSelected: (_) => onSelected(chips[index]),
+            reverseStart: row == 1,
+            children: [
+              for (var index = row; index < chips.length; index += 2)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    avatar: LanguageBadge(chips[index], size: 24),
+                    label: Text(chips[index]),
+                    selected: chips[index] == selected,
+                    showCheckmark: false,
+                    selectedColor: Color.lerp(
+                      tints[index % tints.length],
+                      colors.accent,
+                      .16,
                     ),
+                    backgroundColor: tints[index % tints.length],
+                    side: BorderSide(
+                      color: chips[index] == selected
+                          ? colors.accent
+                          : colors.line,
+                    ),
+                    onSelected: (_) => onSelected(chips[index]),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
           if (row == 0) const SizedBox(height: 6),
         ],
@@ -215,6 +217,7 @@ class ForeignLanguageHomeSection extends StatelessWidget {
             style: IconButton.styleFrom(
               backgroundColor: colors.accentSoft,
               foregroundColor: colors.onAccentSoft,
+              shape: const CircleBorder(side: BorderSide(color: Colors.black)),
             ),
             onPressed: onViewAll,
             icon: const Icon(Icons.arrow_forward_rounded),

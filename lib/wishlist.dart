@@ -89,8 +89,8 @@ class WishlistButton extends StatelessWidget {
         final id = (listing['id'] ?? '').toString();
         final saved = WishlistStore.instance.contains(id);
         return Material(
-          color: Colors.white.withValues(alpha: 0.92),
-          shape: const CircleBorder(),
+          color: Colors.white.withValues(alpha: .92),
+          shape: const CircleBorder(side: BorderSide(color: Colors.black)),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => WishlistStore.instance.toggle(listing),

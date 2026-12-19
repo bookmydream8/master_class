@@ -59,10 +59,30 @@
 
 ## Current visual refinements
 
-- Shared page headers use a shaded dark blue, medium blue, yellow, light blue, and light yellow gradient. Home has 2 logical px side margins around its header and section panels; retain padding inside panels for readable content.
+- Shared page headers use a medium-to-light blue gradient without yellow. Home has 2 logical px side margins around its header and section panels; retain padding inside panels for readable content.
 - Home section panels and online/demo cards alternate medium-blue and light gradient backgrounds. Keep text dark and legible and preserve each listing layout and action.
 - Home discovery choices move slowly clockwise around their two-row perimeter, keeping icons and labels upright. Movement changes positions only, never the selected destination. Pause after touch; Academy remains the initial selection.
 - Learn to speak languages shows all 23 supported languages in two horizontally scrolling rows. Rows move slowly in opposite directions and reverse at their ends. Touch pauses automatic movement and manual scrolling/taps remain available.
 - Disable these automatic movements for reduced-motion preferences and inactive routes/apps. Cancel animation timers when disposed. Use Hot Restart after structural layout changes.
 
-- Header MC ID text uses 70% of its usual compact size; profile IDs remain unchanged. Foreign-language filters occupy two horizontally scrollable rows and omit Hindi; Hindi remains available in the Indian language picker. Language tiles use shared rounded speech/learning icon badges. Quotes keep their warm gradient hue families with deeper background shades. Header gradients use distinct dark blue, medium blue, yellow, light blue, and light yellow stops. Home panels, discovery circles, language cards, quotes, and listing cards use slightly deeper shades while retaining the alternating medium/light treatment.
+- Header MC ID text uses 70% of its usual compact size; profile IDs remain unchanged. Foreign-language filters occupy two horizontally scrollable rows and omit Hindi; Hindi remains available in the Indian language picker. Language tiles use shared rounded speech/learning icon badges. Quotes keep their warm gradient hue families with deeper background shades. Header gradients use medium-to-light blue stops without yellow. Home panels, discovery circles, language cards, quotes, and listing cards use slightly deeper shades while retaining the alternating medium/light treatment.
+
+- Circular action buttons retain their original colored backgrounds and use black borders. Keep text and icons legible; discovery selection remains indicated by its underline and thicker black border. Blue card surfaces are slightly deeper; quote cards keep warm shading with a lighter background.
+
+- End Home with a centered learning invitation: "This is just the beginning of your learning journey." followed by centered `logo_jna.png` (83 × 77), then "Don’t wait—register and join a class today!" Keep it informational and preserve existing navigation.
+
+- Foreign-language chips auto-scroll in two opposing rows using the same touch-pausable, reduced-motion-aware rail as the Indian language section. Omit Hindi and Sanskrit from foreign-language choices while retaining their Indian-language support and legacy matching metadata. Home panels use distinct red/yellow (discovery/academy layout), lavender (foreign languages), apricot (competitions), and peach (Indian languages) gradients; Academy list rows retain their previous warm cream and soft green gradients; apply red/yellow shading to the surrounding discovery layout, not the Academy rows.
+
+- Language cards cycle distinct mint, orange, lavender, gold, sky-blue, rose, and teal gradients across both moving rows, with matching dark text accents. Foreign-language chips also retain individual background tints when unselected.
+
+- The immediate Home circle panel uses a teal-blue → aqua → mint gradient. Widen it by keeping the discovery section side padding at 4 px and the circle scroll padding at 2 px. The outer discovery layout retains its red/yellow shading; circle fills and Academy row colors stay unchanged.
+
+- Quote cards have no background fill or shadow; use black quote/author text, a magenta rounded-rectangle border, and 10 px horizontal margins. Keep the 12-second quote rotation. Home order now puts the Indian-language section after discovery and the foreign-language section after followed Masters; the Indian-language section has no surrounding background panel, while its individual colored tiles remain.
+
+- Quote-only styling must not change other card colors or Home margins. Preserve the teal/aqua/mint circle panel, cream/green Academy rows, multicolored language tiles, and 2 px Home side margins. The Home quote adds 8 px of its own horizontal margin to the parent’s 2 px for a total 10 px inset; standalone quote cards default to 10 px.
+
+- Home discovery has no outer colored surface or border. Retain its 4 px horizontal/12 px vertical padding, the immediate teal/aqua/mint circle panel, individual circle fills, and the cream/green Academy rows. Quote styling and other Home cards remain unchanged.
+
+- Quotes are disabled on Home: do not build the quote widget or start its timers/network work there. Remove all decorated backgrounds/borders around the discovery circles, including the immediate teal panel; keep only the individual circle colors and black borders. Home places Upcoming competitions immediately before the Indian-language section. Language tiles are 168 × 76 at default text size (34 px icon badges), expanding vertically for larger accessibility text.
+
+- Discovery circles fit responsively into four equal columns and two rows without horizontal scrolling. Use minimal side gaps and scale down only on narrow screens while preserving clockwise movement. Language tiles are transparent with distinct colored borders, a single-line English/native language label, a count below, and a 58 px minimum height (28 px icon); expand for accessibility text. The foreign-language section has no surrounding background fill.

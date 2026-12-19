@@ -5,10 +5,17 @@ import 'package:master_class_mc/app_theme.dart';
 import 'package:master_class_mc/language_section.dart';
 
 void main() {
-  Widget page(Widget child, {bool reducedMotion = false}) => MaterialApp(
+  Widget page(
+    Widget child, {
+    bool reducedMotion = false,
+    double textScale = 1,
+  }) => MaterialApp(
     theme: ThemeData(extensions: const [AppPalette.light]),
     home: MediaQuery(
-      data: MediaQueryData(disableAnimations: reducedMotion),
+      data: MediaQueryData(
+        disableAnimations: reducedMotion,
+        textScaler: TextScaler.linear(textScale),
+      ),
       child: Scaffold(body: SizedBox(width: 320, child: child)),
     ),
   );
@@ -56,6 +63,7 @@ void main() {
             listings: const [],
             onOpen: (value) => chosen = value,
           ),
+          textScale: 1.4,
         ),
       );
       expect(find.byType(AutoLanguageRow), findsNWidgets(2));
@@ -73,9 +81,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(position(0).pixels, greaterThan(first));
       expect(position(1).pixels, lessThan(second));
-      await tester.tap(find.text('Kannada'));
+      await tester.tap(find.textContaining('Kannada'));
       expect(chosen, 'Kannada');
-      expect(find.text('Santali'), findsOneWidget);
+      expect(find.textContaining('Santali'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       expect(tester.takeException(), isNull);
     },

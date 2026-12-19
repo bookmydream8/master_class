@@ -3,11 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/app_footer.dart';
 import 'package:master_class_mc/app_theme.dart';
 import 'package:master_class_mc/foreign_languages.dart';
+import 'package:master_class_mc/home_motion.dart';
 import 'package:master_class_mc/pinned_logo_header.dart';
 
 void main() {
   testWidgets(
-    'foreign choices use two rows, omit Hindi, and still select a language',
+    'foreign choices auto-scroll in opposing rows, omit Hindi and Sanskrit, and keep selection',
     (tester) async {
       String? selected;
       await tester.pumpWidget(
@@ -28,14 +29,31 @@ void main() {
         ),
       );
       expect(find.text('Hindi'), findsNothing);
+      expect(find.text('Sanskrit'), findsNothing);
+      expect(find.byType(AutoLanguageRow), findsNWidgets(2));
       final chipRows = tester
           .widgetList<FilterChip>(find.byType(FilterChip))
           .map((chip) => tester.getTopLeft(find.byWidget(chip)).dy)
           .toSet();
       expect(chipRows.length, 2);
+      ScrollPosition position(int row) => tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(ValueKey('foreign-language-row-$row')),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      await tester.pump(const Duration(milliseconds: 80));
+      final first = position(0).pixels;
+      final second = position(1).pixels;
+      await tester.pump(const Duration(seconds: 1));
+      expect(position(0).pixels, greaterThan(first));
+      expect(position(1).pixels, lessThan(second));
       await tester.tap(find.text('French'));
       expect(selected, 'French');
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     },
   );
 

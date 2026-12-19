@@ -247,7 +247,7 @@ class AppTheme {
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
         elevation: 6,
-        shape: const CircleBorder(),
+        shape: const CircleBorder(side: BorderSide(color: Colors.black)),
         extendedTextStyle: text.labelLarge?.copyWith(color: scheme.onPrimary),
       ),
       filledButtonTheme: FilledButtonThemeData(

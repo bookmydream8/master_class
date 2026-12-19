@@ -228,16 +228,7 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFC6D8B9)),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFF0F2D4), Color(0xFFDDEAC2), Color(0xFFC3DCB6)],
-            ),
-          ),
+        Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: ClockwiseCircleCarousel(
             children: [
@@ -325,7 +316,7 @@ class _DiscoveryCircle extends StatelessWidget {
     selected: selected,
     button: true,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -346,7 +337,7 @@ class _DiscoveryCircle extends StatelessWidget {
             color: Color.lerp(_tabTint(label), _tabInk(label), .10)!,
             onTap: onTap,
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 5),
           Container(
             width: 28,
             height: 3,
@@ -753,63 +744,78 @@ class _AcademyTab extends StatelessWidget {
       empty: const DirectoryEmpty(
         title: 'No nearby academies with a location yet',
         message: 'Academies with a saved location will show up here.',
-        tint: Color(0xFFD3ECF8),
+        tint: Color(0xFFFFF1CF),
         icon: AppIcons.academy,
       ),
-      itemBuilder: (place) {
+      indexedItemBuilder: (place, index) {
         final photo = place.thumbUrl.isNotEmpty
             ? place.thumbUrl
             : place.imageUrl;
         final remotePhoto = photo.startsWith('http');
-        return Column(
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CardThumb(
-                imageRef: remotePhoto ? '' : photo,
-                url: remotePhoto ? photo : '',
-                categoryId: 'academy',
-                width: 72,
-                height: 54,
-              ),
-              title: Text(
-                place.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                [
-                  if (place.branchName.isNotEmpty) place.branchName,
-                  if (place.city.isNotEmpty) place.city,
-                  '${place.classCount} ${place.classCount == 1 ? 'class' : 'classes'}',
-                  if (place.km != null)
-                    '${formatDistance(place.km!)} ${origin == null ? 'from city centre' : 'away'}',
-                ].join(' · '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) =>
-                      NearbyAcademyPreview(place: place, listings: listings),
-                ),
-              ),
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFD4CAA8)),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: index.isEven
+                  ? const [Color(0xFFFFF7DE), Color(0xFFF3DDAE)]
+                  : const [Color(0xFFF0F6DF), Color(0xFFD1E5BD)],
             ),
-            for (final post in academyBranchPosts(listings, place).take(2))
-              Padding(
-                padding: const EdgeInsets.only(left: 82, bottom: 5),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Class: ${post['title'] ?? 'Untitled'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+          ),
+          child: Column(
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CardThumb(
+                  imageRef: remotePhoto ? '' : photo,
+                  url: remotePhoto ? photo : '',
+                  categoryId: 'academy',
+                  width: 72,
+                  height: 54,
+                ),
+                title: Text(
+                  place.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  [
+                    if (place.branchName.isNotEmpty) place.branchName,
+                    if (place.city.isNotEmpty) place.city,
+                    '${place.classCount} ${place.classCount == 1 ? 'class' : 'classes'}',
+                    if (place.km != null)
+                      '${formatDistance(place.km!)} ${origin == null ? 'from city centre' : 'away'}',
+                  ].join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        NearbyAcademyPreview(place: place, listings: listings),
                   ),
                 ),
               ),
-          ],
+              for (final post in academyBranchPosts(listings, place).take(2))
+                Padding(
+                  padding: const EdgeInsets.only(left: 82, bottom: 5),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Class: ${post['title'] ?? 'Untitled'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );
@@ -945,7 +951,7 @@ class CircleLabelButton extends StatelessWidget {
             width: 59,
             height: 59,
             alignment: Alignment.center,
-            decoration: AppDesign.embossed(color: color, circle: true),
+            decoration: AppDesign.coloredCircle(color),
             child: Text(
               label,
               textAlign: TextAlign.center,
