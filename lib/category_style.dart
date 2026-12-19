@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:flutter/material.dart';
 
 /// Soft, distinct colour for each listing category.
@@ -20,7 +22,7 @@ class CategoryStyle {
 const _fallback = CategoryStyle(
   tint: Color(0xFFD5E6E8),
   ink: Color(0xFF0E4A52),
-  icon: Icons.auto_stories_outlined,
+  icon: AppIcons.classes,
   gradient: [Color(0xFFD5E6E8), Color(0xFFC3D9DC)],
 );
 

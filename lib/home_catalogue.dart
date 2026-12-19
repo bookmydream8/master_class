@@ -1,5 +1,8 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
 import 'ist_calendar.dart';
 import 'opening_popup.dart';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -23,12 +26,14 @@ class CourseCard extends StatelessWidget {
     required this.onTap,
     this.width,
     this.rank,
+    this.shadeIndex = 0,
   });
 
   final Map<String, dynamic> data;
   final VoidCallback onTap;
   final double? width;
   final int? rank;
+  final int shadeIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +61,7 @@ class CourseCard extends StatelessWidget {
       color: colors.card,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(26),
         side: BorderSide(color: colors.line),
       ),
       clipBehavior: Clip.antiAlias,
@@ -160,7 +165,11 @@ class CourseCard extends StatelessWidget {
                 ],
               ),
             ),
-            Padding(
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: AppDesign.cardGradient(shadeIndex),
+              ),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,7 +237,7 @@ class CourseCard extends StatelessWidget {
       width: width,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
               color: ink.withValues(alpha: 0.1),
@@ -1301,7 +1310,7 @@ class _WeekBarLine extends StatelessWidget {
   Widget build(BuildContext context) => const SizedBox(
     width: double.infinity,
     height: 2,
-    child: ColoredBox(color: Color(0xFFE66A95)),
+    child: ColoredBox(color: Color(0xFFE7BB79)),
   );
 }
 
@@ -1324,7 +1333,7 @@ class _DemoWeekPageState extends State<_DemoWeekPage> {
         .where((item) => format == 'all' || board.listingFormat(item) == format)
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Demo classes this week')),
+      appBar: AppPageBar(title: const Text('Demo classes this week')),
       bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -1780,7 +1789,7 @@ class SpotlightListPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppPageBar(title: Text(title)),
       bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -1883,7 +1892,11 @@ class _HomeHeaderStatsState extends State<HomeHeaderStats> {
       stream: firestore.collection('statistics').doc('members').snapshots(),
       builder: (context, snapshot) {
         final data = snapshot.data?.data();
-        return _stats(context, (data?['masters'] as num?)?.toInt(), (data?['learners'] as num?)?.toInt());
+        return _stats(
+          context,
+          (data?['masters'] as num?)?.toInt(),
+          (data?['learners'] as num?)?.toInt(),
+        );
       },
     );
   }
@@ -1891,16 +1904,30 @@ class _HomeHeaderStatsState extends State<HomeHeaderStats> {
   Widget _stats(BuildContext context, int? masterTotal, int? learnerTotal) {
     Widget count(IconData icon, int? value, String label) => Tooltip(
       message: label,
-      child: Semantics(label: '$label: ${value ?? "unavailable"}', child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [Icon(icon, size: 16), const SizedBox(width: 3), Text(value?.toString() ?? '—', style: Theme.of(context).textTheme.labelSmall)],
-      )),
+      child: Semantics(
+        label: '$label: ${value ?? "unavailable"}',
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16),
+            const SizedBox(width: 3),
+            Text(
+              value?.toString() ?? '—',
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ],
+        ),
+      ),
     );
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      count(Icons.person_outline, learnerTotal, 'Learners'),
-      const SizedBox(height: 4),
-      count(Icons.school_outlined, masterTotal, 'Masters'),
-    ]);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        count(Icons.person_outline, learnerTotal, 'Learners'),
+        const SizedBox(height: 4),
+        count(AppIcons.teacher, masterTotal, 'Masters'),
+      ],
+    );
   }
 }
 
@@ -1915,7 +1942,7 @@ class StartingThisWeek extends StatelessWidget {
     const style = CategoryStyle(
       tint: Color(0xFFEDE8FF),
       ink: Color(0xFF4526AA),
-      icon: Icons.auto_stories_outlined,
+      icon: AppIcons.classes,
       gradient: [Color(0xFFEDE8FF), Color(0xFFDCD2FF)],
     );
     return Column(
@@ -2060,6 +2087,7 @@ class _Rail extends StatelessWidget {
         itemBuilder: (context, index) {
           final data = items[index];
           return CourseCard(
+            shadeIndex: index,
             data: data,
             width: 236,
             rank: ranked ? index + 1 : null,
@@ -2411,7 +2439,11 @@ class _DemoCard extends StatelessWidget {
 }
 
 class FreshPostsSheet extends StatefulWidget {
-  const FreshPostsSheet({super.key, required this.controller, required this.onOpen});
+  const FreshPostsSheet({
+    super.key,
+    required this.controller,
+    required this.onOpen,
+  });
   final ScrollController controller;
   final ValueChanged<Map<String, dynamic>> onOpen;
   @override
@@ -2427,23 +2459,36 @@ class _FreshPostsSheetState extends State<FreshPostsSheet> {
   static Future<List<Map<String, dynamic>>> _loadPosts() {
     final now = DateTime.now();
     final day = asIst(now).toIso8601String().substring(0, 10);
-    if (_cachedPosts != null && _cacheDay == day && _fetchedAt != null &&
+    if (_cachedPosts != null &&
+        _cacheDay == day &&
+        _fetchedAt != null &&
         now.difference(_fetchedAt!) < const Duration(minutes: 10)) {
       return _cachedPosts!;
     }
     _cacheDay = day;
     _fetchedAt = now;
-    _cachedPosts = firestore.collection('listings')
-      .where('start_date', isGreaterThanOrEqualTo: day)
-      .where('start_date', isLessThanOrEqualTo: asIst(now).add(const Duration(days: 7)).toIso8601String().substring(0, 10))
-      .orderBy('start_date')
-      .limit(20)
-      .get()
-      .then((snapshot) => snapshot.docs.map((doc) => {...doc.data(), 'id': doc.id}).toList())
-      .catchError((Object error, StackTrace stack) {
-        _cachedPosts = null;
-        Error.throwWithStackTrace(error, stack);
-      });
+    _cachedPosts = firestore
+        .collection('listings')
+        .where('start_date', isGreaterThanOrEqualTo: day)
+        .where(
+          'start_date',
+          isLessThanOrEqualTo: asIst(now)
+              .add(const Duration(days: 7))
+              .toIso8601String()
+              .substring(0, 10),
+        )
+        .orderBy('start_date')
+        .limit(20)
+        .get()
+        .then(
+          (snapshot) => snapshot.docs
+              .map((doc) => {...doc.data(), 'id': doc.id})
+              .toList(),
+        )
+        .catchError((Object error, StackTrace stack) {
+          _cachedPosts = null;
+          Error.throwWithStackTrace(error, stack);
+        });
     return _cachedPosts!;
   }
 
@@ -2452,24 +2497,36 @@ class _FreshPostsSheetState extends State<FreshPostsSheet> {
   );
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: selected,
-    builder: (context, snapshot) {
-      final items = snapshot.data ?? const <Map<String, dynamic>>[];
-      return Column(children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text('Coming up this week', style: Theme.of(context).textTheme.titleLarge),
-        ),
-        Expanded(child: snapshot.connectionState == ConnectionState.waiting
-          ? const Center(child: CircularProgressIndicator())
-          : _FreshList(
-          items: items, controller: widget.controller, onOpen: widget.onOpen,
-          empty: snapshot.hasError ? 'Could not load upcoming posts. Please try again.' : 'No classes, competitions, or events starting within a week.',
-        )),
-      ]);
-    },
-  );
+  Widget build(BuildContext context) =>
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: selected,
+        builder: (context, snapshot) {
+          final items = snapshot.data ?? const <Map<String, dynamic>>[];
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Coming up this week',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              Expanded(
+                child: snapshot.connectionState == ConnectionState.waiting
+                    ? const Center(child: CircularProgressIndicator())
+                    : _FreshList(
+                        items: items,
+                        controller: widget.controller,
+                        onOpen: widget.onOpen,
+                        empty: snapshot.hasError
+                            ? 'Could not load upcoming posts. Please try again.'
+                            : 'No classes, competitions, or events starting within a week.',
+                      ),
+              ),
+            ],
+          );
+        },
+      );
 }
 
 class _FreshList extends StatelessWidget {
@@ -2503,7 +2560,11 @@ class _FreshList extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final data = items[index];
-        return CourseCard(data: data, onTap: () => onOpen(data));
+        return CourseCard(
+          data: data,
+          shadeIndex: index,
+          onTap: () => onOpen(data),
+        );
       },
     );
   }

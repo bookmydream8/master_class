@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -281,11 +283,14 @@ Future<GeoPointKm?> deviceOrigin(String city) async {
 Future<List<NearbyAcademy>> loadNearbyAcademies() async =>
     (await loadNearbyAcademyPage()).places;
 
-Future<({
-  List<NearbyAcademy> places,
-  DocumentSnapshot<Map<String, dynamic>>? cursor,
-  bool hasMore,
-})> loadNearbyAcademyPage({
+Future<
+  ({
+    List<NearbyAcademy> places,
+    DocumentSnapshot<Map<String, dynamic>>? cursor,
+    bool hasMore,
+  })
+>
+loadNearbyAcademyPage({
   DocumentSnapshot<Map<String, dynamic>>? startAfter,
   int limit = homePageSize,
 }) async {
@@ -718,7 +723,7 @@ class _NearbyHeading extends StatelessWidget {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         Text(
           subtitle,
@@ -726,7 +731,13 @@ class _NearbyHeading extends StatelessWidget {
           style: text.bodySmall?.copyWith(color: colors.muted),
         ),
         if (onViewAll != null)
-          TextButton(onPressed: onViewAll, child: const Text('View all')),
+          TextButton(
+            onPressed: onViewAll,
+            child: const AppActionLabel(
+              icon: AppIcons.forward,
+              label: 'View all',
+            ),
+          ),
       ],
     );
   }
@@ -745,12 +756,12 @@ class _AreaStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F0FF),
+        color: const Color(0xFFFFF0D8),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(Icons.location_on, size: 16, color: Color(0xFF5B21B6)),
+          const Icon(Icons.location_on, size: 16, color: Color(0xFF9B501D)),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -1027,7 +1038,7 @@ class _DistancePill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.location_on, size: 12, color: Color(0xFF5B21B6)),
+          const Icon(Icons.location_on, size: 12, color: Color(0xFF9B501D)),
           const SizedBox(width: 2),
           Text(
             formatDistance(km),
@@ -1050,7 +1061,7 @@ class _SoftChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F0FF),
+        color: const Color(0xFFFFF0D8),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(

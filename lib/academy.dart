@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
 import 'academy_management_actions.dart';
 import 'academy_export.dart';
 import 'academy_fees.dart';
@@ -125,7 +127,7 @@ class AcademyDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       bottomNavigationBar: const AppFooter(),
-      appBar: AppBar(
+      appBar: AppPageBar(
         title: Text(name),
         actions: [
           TextButton(
@@ -137,7 +139,10 @@ class AcademyDashboard extends StatelessWidget {
                 );
               }
             },
-            child: const Text('Create new academy'),
+            child: const AppActionLabel(
+              icon: AppIcons.academy,
+              label: 'Create new academy',
+            ),
           ),
         ],
       ),
@@ -164,7 +169,7 @@ class AcademyBranchManagementPage extends StatelessWidget {
   final String branchName;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(branchName)),
+    appBar: AppPageBar(title: Text(branchName)),
     body: _AcademyOutline(
       academyId: academyId,
       name: '',
@@ -319,14 +324,15 @@ class _AcademyOutline extends StatelessWidget {
                                   context,
                                   academyId: academyId,
                                 ),
-                                icon: const Icon(
-                                  Icons.add_location_alt_outlined,
-                                ),
+                                icon: const Icon(AppIcons.addBranch),
                                 label: const Text('Add branch'),
                               ),
                               OutlinedButton(
                                 onPressed: () => tools._table(context),
-                                child: const Text('Teacher table'),
+                                child: const AppActionLabel(
+                                  icon: AppIcons.table,
+                                  label: 'Teacher table',
+                                ),
                               ),
                               AcademyExportButton(academyId: academyId),
                               OutlinedButton(
@@ -338,7 +344,10 @@ class _AcademyOutline extends StatelessWidget {
                                   context,
                                   academyId,
                                 ),
-                                child: const Text('Learners table'),
+                                child: const AppActionLabel(
+                                  icon: AppIcons.learners,
+                                  label: 'Learners table',
+                                ),
                               ),
                               OutlinedButton(
                                 onPressed: () => Navigator.of(context).push(
@@ -347,7 +356,10 @@ class _AcademyOutline extends StatelessWidget {
                                         _BatchesTab(academyId: academyId),
                                   ),
                                 ),
-                                child: const Text('Batches'),
+                                child: const AppActionLabel(
+                                  icon: AppIcons.batches,
+                                  label: 'Batches',
+                                ),
                               ),
                               OutlinedButton(
                                 onPressed: () => Navigator.of(context).push(
@@ -357,13 +369,16 @@ class _AcademyOutline extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                child: const Text('Summary'),
+                                child: const AppActionLabel(
+                                  icon: AppIcons.summary,
+                                  label: 'Summary',
+                                ),
                               ),
                               OutlinedButton(
                                 onPressed: () => Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (_) => Scaffold(
-                                      appBar: AppBar(
+                                      appBar: AppPageBar(
                                         title: const Text('Attendance'),
                                       ),
                                       body: AcademyAttendancePlaces(
@@ -372,7 +387,10 @@ class _AcademyOutline extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                child: const Text('Attendance'),
+                                child: const AppActionLabel(
+                                  icon: AppIcons.attendance,
+                                  label: 'Attendance',
+                                ),
                               ),
                               IconButton(
                                 tooltip: 'Broadcast',
@@ -385,7 +403,7 @@ class _AcademyOutline extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                icon: const Icon(Icons.campaign_outlined),
+                                icon: const Icon(AppIcons.broadcast),
                               ),
                               IconButton(
                                 tooltip: 'Owners',
@@ -398,20 +416,18 @@ class _AcademyOutline extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                icon: const Icon(
-                                  Icons.admin_panel_settings_outlined,
-                                ),
+                                icon: const Icon(AppIcons.admin),
                               ),
                               IconButton(
                                 tooltip: 'Photo',
                                 onPressed: () =>
                                     editAcademyPhoto(context, academyId),
-                                icon: const Icon(Icons.add_a_photo_outlined),
+                                icon: const Icon(AppIcons.camera),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () =>
                                     updateAcademy(context, academyId, name),
-                                icon: const Icon(Icons.edit_outlined),
+                                icon: const Icon(AppIcons.edit),
                                 label: const Text('Update academy'),
                               ),
                             ],
@@ -522,7 +538,10 @@ class _AcademySwitcher extends StatelessWidget {
                     SimpleDialogOption(
                       onPressed: () =>
                           Navigator.pop(dialog, '__create_academy__'),
-                      child: const Text('Create new academy'),
+                      child: const AppActionLabel(
+                        icon: AppIcons.academy,
+                        label: 'Create new academy',
+                      ),
                     ),
                   ],
                 ),
@@ -716,7 +735,10 @@ class _PeopleTile extends StatelessWidget {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Delete'),
+              child: const AppActionLabel(
+                icon: AppIcons.delete,
+                label: 'Delete',
+              ),
             ),
           ],
         ),
@@ -864,7 +886,7 @@ class _PeopleTile extends StatelessWidget {
                 branchName: branchName,
                 allowAdmins: true,
               ),
-              icon: const Icon(Icons.person_add_alt),
+              icon: const Icon(AppIcons.addPerson),
               label: const Text('Invite'),
             ),
             for (final teacher in [true, false])
@@ -879,9 +901,7 @@ class _PeopleTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                icon: Icon(
-                  teacher ? Icons.person_add_alt_1 : Icons.school_outlined,
-                ),
+                icon: Icon(teacher ? AppIcons.addPerson : AppIcons.teacher),
                 label: Text(teacher ? 'Add teacher' : 'Add student'),
               ),
             for (final role in branchSupportRoles.keys)
@@ -894,9 +914,7 @@ class _PeopleTile extends StatelessWidget {
                   role: role,
                 ),
                 icon: Icon(
-                  role == 'supervisor'
-                      ? Icons.supervisor_account_outlined
-                      : Icons.handyman_outlined,
+                  role == 'supervisor' ? AppIcons.supervisor : AppIcons.helper,
                 ),
                 label: Text('Add ${branchSupportRoles[role]!.toLowerCase()}'),
               ),
@@ -910,7 +928,7 @@ class _PeopleTile extends StatelessWidget {
                   ),
                 ),
               ),
-              icon: const Icon(Icons.auto_awesome),
+              icon: const Icon(AppIcons.magic),
               label: const Text('Magic create'),
             ),
           ],
@@ -929,7 +947,10 @@ class _PeopleTile extends StatelessWidget {
                       );
                     }
                   },
-            child: const Text('Update teacher'),
+            child: const AppActionLabel(
+              icon: AppIcons.edit,
+              label: 'Update teacher',
+            ),
           ),
           OutlinedButton(
             onPressed: teachers.isEmpty
@@ -940,7 +961,10 @@ class _PeopleTile extends StatelessWidget {
                       await tools._paySalary(context, person.id, person.data());
                     }
                   },
-            child: const Text('Pay salary'),
+            child: const AppActionLabel(
+              icon: AppIcons.salary,
+              label: 'Pay salary',
+            ),
           ),
           OutlinedButton(
             onPressed: students.isEmpty
@@ -956,20 +980,26 @@ class _PeopleTile extends StatelessWidget {
                       );
                     }
                   },
-            child: const Text('Update learner'),
+            child: const AppActionLabel(
+              icon: AppIcons.edit,
+              label: 'Update learner',
+            ),
           ),
           OutlinedButton(
             onPressed: () => _approve(context),
-            child: const Text('Approve learner'),
+            child: const AppActionLabel(
+              icon: AppIcons.approve,
+              label: 'Approve learner',
+            ),
           ),
           OutlinedButton.icon(
             onPressed: () => _fees(context),
-            icon: const Icon(Icons.receipt_long),
+            icon: const Icon(AppIcons.fees),
             label: const Text('Monthly learner fees'),
           ),
           OutlinedButton.icon(
             onPressed: () => _delete(context),
-            icon: const Icon(Icons.person_remove_outlined),
+            icon: const Icon(AppIcons.removePerson),
             label: const Text('Delete teacher / learner'),
           ),
         ],
@@ -1074,12 +1104,15 @@ class _TeachersTab extends StatelessWidget {
                 children: [
                   FilledButton.icon(
                     onPressed: () => _magic(context),
-                    icon: const Icon(Icons.auto_awesome),
+                    icon: const Icon(AppIcons.magic),
                     label: const Text('Magic create'),
                   ),
                   OutlinedButton(
                     onPressed: () => _table(context),
-                    child: const Text('Teacher table'),
+                    child: const AppActionLabel(
+                      icon: AppIcons.table,
+                      label: 'Teacher table',
+                    ),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
@@ -1087,13 +1120,13 @@ class _TeachersTab extends StatelessWidget {
                         builder: (_) => AddTeacherPage(academyId: academyId),
                       ),
                     ),
-                    icon: const Icon(Icons.person_add_alt_1),
+                    icon: const Icon(AppIcons.addPerson),
                     label: const Text('Add teacher'),
                   ),
                   OutlinedButton.icon(
                     onPressed: () =>
                         openAcademyLearnersTable(context, academyId),
-                    icon: const Icon(Icons.table_chart_outlined),
+                    icon: const Icon(AppIcons.table),
                     label: const Text('Learners table'),
                   ),
                 ],
@@ -1118,11 +1151,14 @@ class _TeachersTab extends StatelessWidget {
                       TextButton(
                         onPressed: () =>
                             _paySalary(context, doc.id, doc.data()),
-                        child: const Text('Pay'),
+                        child: const AppActionLabel(
+                          icon: AppIcons.salary,
+                          label: 'Pay',
+                        ),
                       ),
                       IconButton(
                         tooltip: 'Delete teacher',
-                        icon: const Icon(Icons.person_remove_outlined),
+                        icon: const Icon(AppIcons.removePerson),
                         onPressed: () => _removeTeacher(
                           context,
                           doc.reference,
@@ -1268,7 +1304,10 @@ class _TeachersTab extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Remove'),
+            child: const AppActionLabel(
+              icon: AppIcons.removePerson,
+              label: 'Remove',
+            ),
           ),
         ],
       ),
@@ -1391,7 +1430,10 @@ class _PendingTeacherInvites extends StatelessWidget {
                     ScaffoldMessenger.of(context)
                         .showSnackBar(SnackBar(content: Text(message)));
                   },
-                  child: const Text('Mark accepted'),
+                  child: const AppActionLabel(
+                    icon: AppIcons.approve,
+                    label: 'Mark accepted',
+                  ),
                 ),
               ),
             const SizedBox(height: 8),
@@ -1419,7 +1461,7 @@ class _BatchesTab extends StatelessWidget {
           final docs = snapshot.data?.docs ?? [];
           if (docs.isEmpty) {
             return const AppEmpty(
-              icon: Icons.groups_outlined,
+              icon: AppIcons.learners,
               title: 'No batches yet',
               message: 'Add a batch and assign a teacher.',
             );
@@ -1584,7 +1626,7 @@ class _BatchDialogState extends State<_BatchDialog> {
                     teacherUid: selected,
                   ),
                 ),
-          child: const Text('Save'),
+          child: const AppActionLabel(icon: AppIcons.save, label: 'Save'),
         ),
       ],
     );
@@ -1625,7 +1667,10 @@ Future<void> removeAcademyLearner(
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialog, true),
-          child: const Text('Remove'),
+          child: const AppActionLabel(
+            icon: AppIcons.removePerson,
+            label: 'Remove',
+          ),
         ),
       ],
     ),
@@ -1745,13 +1790,14 @@ class _BranchClassLearners extends StatelessWidget {
                                           context,
                                           person.reference,
                                         ),
-                                        child: const Text('Approve'),
+                                        child: const AppActionLabel(
+                                          icon: AppIcons.approve,
+                                          label: 'Approve',
+                                        ),
                                       ),
                                     IconButton(
                                       tooltip: 'Delete learner',
-                                      icon: const Icon(
-                                        Icons.person_remove_outlined,
-                                      ),
+                                      icon: const Icon(AppIcons.removePerson),
                                       onPressed: () => removeAcademyLearner(
                                         context,
                                         person.reference,
@@ -1777,7 +1823,7 @@ class AcademySummaryPage extends StatelessWidget {
   final String academyId;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Academy summary')),
+    appBar: AppPageBar(title: const Text('Academy summary')),
     body: _SummaryTab(academyId: academyId),
   );
 }
@@ -1884,7 +1930,7 @@ class TeacherAcademyView extends StatelessWidget {
         .collection('batches')
         .where('teacherUid', isEqualTo: uid);
     return Scaffold(
-      appBar: AppBar(title: Text(name)),
+      appBar: AppPageBar(title: Text(name)),
       bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -1895,7 +1941,7 @@ class TeacherAcademyView extends StatelessWidget {
                 builder: (_) => TeacherCheckInPage(academyId: academyId),
               ),
             ),
-            icon: const Icon(Icons.login),
+            icon: const Icon(AppIcons.login),
             label: const Text('Check in'),
           ),
           const SizedBox(height: 16),
@@ -1952,7 +1998,10 @@ class TeacherAcademyView extends StatelessWidget {
                         children: [
                           TextButton(
                             onPressed: () => _attendance(context, doc.id),
-                            child: const Text('Attendance'),
+                            child: const AppActionLabel(
+                              icon: AppIcons.attendance,
+                              label: 'Attendance',
+                            ),
                           ),
                           TextButton(
                             onPressed: () => _announce(context, doc.id),
@@ -1968,7 +2017,7 @@ class TeacherAcademyView extends StatelessWidget {
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: () => leaveAcademy(context, academyId),
-            icon: const Icon(Icons.logout),
+            icon: const Icon(AppIcons.logout),
             label: const Text('Leave academy'),
           ),
           const SizedBox(height: 16),
@@ -2040,7 +2089,7 @@ class TeacherAcademyView extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Save'),
+            child: const AppActionLabel(icon: AppIcons.save, label: 'Save'),
           ),
         ],
       ),
@@ -2229,7 +2278,10 @@ class _InviteInbox extends StatelessWidget {
                 subtitle: const Text('You are invited to teach'),
                 trailing: FilledButton(
                   onPressed: () => acceptAcademyInvite(doc),
-                  child: const Text('Accept'),
+                  child: const AppActionLabel(
+                    icon: AppIcons.approve,
+                    label: 'Accept',
+                  ),
                 ),
               ),
             for (final doc in teaching)

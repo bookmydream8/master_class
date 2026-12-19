@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -106,18 +108,25 @@ class _BranchSupportStaffDialogState extends State<BranchSupportStaffDialog> {
           TextField(
             controller: name,
             maxLength: 80,
-            decoration: const InputDecoration(labelText: 'Name'),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(AppIcons.profile),
+              labelText: 'Name',
+            ),
           ),
           TextField(
             controller: phone,
             maxLength: 20,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Phone (optional)'),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(AppIcons.phone),
+              labelText: 'Phone (optional)',
+            ),
           ),
           TextField(
             controller: salary,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
+              prefixIcon: Icon(AppIcons.salary),
               labelText: 'Monthly salary (₹)',
               helperText: 'Leave as 0 if not applicable.',
             ),
@@ -140,7 +149,10 @@ class _BranchSupportStaffDialogState extends State<BranchSupportStaffDialog> {
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(onPressed: save, child: const Text('Save')),
+      FilledButton(
+        onPressed: save,
+        child: const AppActionLabel(icon: AppIcons.save, label: 'Save'),
+      ),
     ],
   );
 }
@@ -261,7 +273,10 @@ class _BranchSupportStaffSectionState extends State<BranchSupportStaffSection> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Delete'),
+              child: const AppActionLabel(
+                icon: AppIcons.delete,
+                label: 'Delete',
+              ),
             ),
           ],
         ),
@@ -310,17 +325,23 @@ class _BranchSupportStaffSectionState extends State<BranchSupportStaffSection> {
                 onPressed: people.isEmpty
                     ? null
                     : () => _manage(people, 'update'),
-                child: const Text('Update staff'),
+                child: const AppActionLabel(
+                  icon: AppIcons.edit,
+                  label: 'Update staff',
+                ),
               ),
               OutlinedButton(
                 onPressed: people.isEmpty ? null : () => _manage(people, 'pay'),
-                child: const Text('Pay staff salary'),
+                child: const AppActionLabel(
+                  icon: AppIcons.salary,
+                  label: 'Pay staff salary',
+                ),
               ),
               OutlinedButton.icon(
                 onPressed: people.isEmpty
                     ? null
                     : () => _manage(people, 'delete'),
-                icon: const Icon(Icons.person_remove_outlined),
+                icon: const Icon(AppIcons.removePerson),
                 label: const Text('Delete supervisor / helper'),
               ),
             ],
@@ -331,6 +352,15 @@ class _BranchSupportStaffSectionState extends State<BranchSupportStaffSection> {
             Card(
               color: const Color(0xFFE9F1E3),
               child: ListTile(
+                leading: AppIconBadge(
+                  icon: person.data()['role'] == 'supervisor'
+                      ? AppIcons.supervisor
+                      : AppIcons.helper,
+                  tone: person.data()['role'] == 'supervisor'
+                      ? AppIconTone.blue
+                      : AppIconTone.gold,
+                  size: 36,
+                ),
                 textColor: const Color(0xFF243A26),
                 title: Text(
                   '${person.data()['name']} · ${branchSupportRoles[person.data()['role']]}',

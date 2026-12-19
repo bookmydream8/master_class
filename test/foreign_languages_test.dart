@@ -6,6 +6,39 @@ import 'package:master_class_mc/foreign_languages.dart';
 import 'package:master_class_mc/pinned_logo_header.dart';
 
 void main() {
+  testWidgets(
+    'foreign choices use two rows, omit Hindi, and still select a language',
+    (tester) async {
+      String? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: const [AppPalette.light]),
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              child: ForeignLanguageHomeSection(
+                listings: const [],
+                selected: 'English',
+                onSelected: (value) => selected = value,
+                onOpen: (_) {},
+                onViewAll: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Hindi'), findsNothing);
+      final chipRows = tester
+          .widgetList<FilterChip>(find.byType(FilterChip))
+          .map((chip) => tester.getTopLeft(find.byWidget(chip)).dy)
+          .toSet();
+      expect(chipRows.length, 2);
+      await tester.tap(find.text('French'));
+      expect(selected, 'French');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   Map<String, dynamic> listing({
     required String title,
     String type = 'online',
@@ -43,22 +76,31 @@ void main() {
       isTrue,
     );
     expect(
-      listingMatchesForeignLanguage(
-        {...listing(title: 'Hidden French'), 'hidden': true},
-        'French',
-      ),
+      listingMatchesForeignLanguage({
+        ...listing(title: 'Hidden French'),
+        'hidden': true,
+      }, 'French'),
       isFalse,
     );
     expect(
       listingMatchesForeignLanguage(
-        listing(title: 'City quiz', type: 'competition', subcategory: 'Spanish'),
+        listing(
+          title: 'City quiz',
+          type: 'competition',
+          subcategory: 'Spanish',
+        ),
         'Spanish',
       ),
       isFalse,
     );
     expect(
       listingMatchesForeignLanguage(
-        listing(title: 'Academy batch', type: 'competition', academy: true, subcategory: 'Arabic'),
+        listing(
+          title: 'Academy batch',
+          type: 'competition',
+          academy: true,
+          subcategory: 'Arabic',
+        ),
         'Arabic',
       ),
       isTrue,
@@ -70,9 +112,13 @@ void main() {
     final french = listing(title: 'French cafe', subcategory: 'French');
     expect(listingMatchesOtherForeignLanguage(dutch), isTrue);
     expect(listingMatchesOtherForeignLanguage(french), isFalse);
-    expect(foreignLanguageListings([dutch, french], 'Others').map((item) => item['title']), [
-      'Dutch for travel',
-    ]);
+    expect(
+      foreignLanguageListings([
+        dutch,
+        french,
+      ], 'Others').map((item) => item['title']),
+      ['Dutch for travel'],
+    );
   });
 
   testWidgets('catalogue pages show the home footer', (tester) async {
@@ -94,7 +140,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: const Scaffold(body: SizedBox(), bottomNavigationBar: AppFooter(selected: 2)),
+        home: const Scaffold(
+          body: SizedBox(),
+          bottomNavigationBar: AppFooter(selected: 2),
+        ),
       ),
     );
     await tester.tap(find.text('Classes'));

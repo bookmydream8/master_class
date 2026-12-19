@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -6,7 +9,11 @@ import 'package:latlong2/latlong.dart';
 import 'app_theme.dart';
 
 class NearbyClassesPage extends StatefulWidget {
-  const NearbyClassesPage({super.key, required this.listings, required this.onOpen});
+  const NearbyClassesPage({
+    super.key,
+    required this.listings,
+    required this.onOpen,
+  });
 
   final List<Map<String, dynamic>> listings;
   final ValueChanged<Map<String, dynamic>> onOpen;
@@ -67,7 +74,7 @@ class _NearbyClassesPageState extends State<NearbyClassesPage> {
   Widget build(BuildContext context) {
     final center = here ?? const LatLng(12.9716, 77.5946);
     return Scaffold(
-      appBar: AppBar(title: const Text('Nearby classes')),
+      appBar: AppPageBar(title: const Text('Nearby classes')),
       body: Column(
         children: [
           const Padding(
@@ -81,39 +88,49 @@ class _NearbyClassesPageState extends State<NearbyClassesPage> {
           SizedBox(
             height: 280,
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
               child: FlutterMap(
-              options: MapOptions(initialCenter: center, initialZoom: 12),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.c2c.app',
-                ),
-                MarkerLayer(
-                  markers: [
-                    if (here != null)
-                      Marker(
-                        point: here!,
-                        width: 36,
-                        height: 36,
-                        child: const Icon(Icons.my_location, color: Color(0xFF1A6B73)),
-                      ),
-                    for (final item in places)
-                      Marker(
-                        point: LatLng(
-                          (item['lat'] as num).toDouble(),
-                          (item['lng'] as num).toDouble(),
+                options: MapOptions(initialCenter: center, initialZoom: 12),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.c2c.app',
+                  ),
+                  MarkerLayer(
+                    markers: [
+                      if (here != null)
+                        Marker(
+                          point: here!,
+                          width: 36,
+                          height: 36,
+                          child: const Icon(
+                            Icons.my_location,
+                            color: Color(0xFF1A6B73),
+                          ),
                         ),
-                        width: 40,
-                        height: 40,
-                        child: GestureDetector(
-                          onTap: () => widget.onOpen(item),
-                          child: const Icon(Icons.place, color: Color(0xFFE11D48), size: 32),
+                      for (final item in places)
+                        Marker(
+                          point: LatLng(
+                            (item['lat'] as num).toDouble(),
+                            (item['lng'] as num).toDouble(),
+                          ),
+                          width: 40,
+                          height: 40,
+                          child: GestureDetector(
+                            onTap: () => widget.onOpen(item),
+                            child: const Icon(
+                              Icons.place,
+                              color: Color(0xFFE11D48),
+                              size: 32,
+                            ),
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -126,7 +143,7 @@ class _NearbyClassesPageState extends State<NearbyClassesPage> {
                 final item = places[index];
                 final away = _distance(item);
                 return AppActionTile(
-                  icon: Icons.location_on_outlined,
+                  icon: AppIcons.physical,
                   title: (item['title'] ?? 'Class').toString(),
                   subtitle: [
                     (item['area'] ?? item['city'] ?? '').toString(),

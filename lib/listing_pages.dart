@@ -15,11 +15,7 @@ bool listingFirebaseReady() {
 }
 
 class RemotePage<T> {
-  const RemotePage({
-    required this.items,
-    this.cursor,
-    required this.hasMore,
-  });
+  const RemotePage({required this.items, this.cursor, required this.hasMore});
 
   final List<T> items;
   final DocumentSnapshot<Map<String, dynamic>>? cursor;
@@ -67,9 +63,8 @@ Query<Map<String, dynamic>> requestListingsQuery() => firestore
     .where('listing_kind', isEqualTo: 'class_request')
     .orderBy('updatedAt', descending: true);
 
-Query<Map<String, dynamic>> academiesPageQuery() => firestore
-    .collection('academies')
-    .orderBy(FieldPath.documentId);
+Query<Map<String, dynamic>> academiesPageQuery() =>
+    firestore.collection('academies').orderBy(FieldPath.documentId);
 
 Future<RemotePage<Map<String, dynamic>>> fetchListingPage(
   Query<Map<String, dynamic>> query,
@@ -97,17 +92,19 @@ class PageWindow<T> extends StatefulWidget {
   const PageWindow({
     super.key,
     required this.localItems,
-    required this.itemBuilder,
+    this.itemBuilder,
+    this.indexedItemBuilder,
     required this.idOf,
     this.remote = false,
     this.loadRemote,
     this.header,
     this.empty,
     this.pageSize = homePageSize,
-  });
+  }) : assert(itemBuilder != null || indexedItemBuilder != null);
 
   final List<T> localItems;
-  final Widget Function(T item) itemBuilder;
+  final Widget Function(T item)? itemBuilder;
+  final Widget Function(T item, int index)? indexedItemBuilder;
   final String Function(T item) idOf;
   final bool remote;
   final Future<RemotePage<T>> Function(
@@ -209,7 +206,8 @@ class _PageWindowState<T> extends State<PageWindow<T>> {
     if (_loading || !_hasMore) return;
     final scrollable = Scrollable.maybeOf(context);
     final position = scrollable?.position;
-    final nearEnd = position != null &&
+    final nearEnd =
+        position != null &&
         position.hasContentDimensions &&
         position.maxScrollExtent - position.pixels <= 360;
     if (nearEnd || _tailIsNear()) _load();
@@ -263,22 +261,17 @@ class _PageWindowState<T> extends State<PageWindow<T>> {
   Widget build(BuildContext context) {
     if (_items.isEmpty && !_loading && !_hasMore) {
       return Column(
-        children: [
-          ?widget.header,
-          if (widget.empty != null) widget.empty!,
-        ],
+        children: [?widget.header, if (widget.empty != null) widget.empty!],
       );
     }
     return Column(
       children: [
         ?widget.header,
-        for (final item in _items) widget.itemBuilder(item),
+        for (var index = 0; index < _items.length; index++)
+          widget.indexedItemBuilder?.call(_items[index], index) ??
+              widget.itemBuilder!(_items[index]),
         if (_hasMore || _loading)
-          _PageTail(
-            key: _tail,
-            loading: _loading,
-            onLaidOut: _onScroll,
-          ),
+          _PageTail(key: _tail, loading: _loading, onLaidOut: _onScroll),
       ],
     );
   }

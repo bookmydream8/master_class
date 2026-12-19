@@ -156,8 +156,9 @@ class CategoryClassPage extends StatelessWidget {
                 ?.copyWith(color: AppPalette.of(context).muted),
           )
         else
-          for (final data in classes) ...[
+          for (final (index, data) in classes.indexed) ...[
             CourseCard(
+              shadeIndex: index,
               data: data,
               onTap: () => showMasterClassDetails(context, data),
             ),
@@ -317,8 +318,9 @@ class _AllClassesPageState extends State<AllClassesPage> {
             style: text.bodyMedium?.copyWith(color: colors.muted),
           )
         else
-          for (final data in visible) ...[
+          for (final (index, data) in visible.indexed) ...[
             CourseCard(
+              shadeIndex: index,
               data: data,
               onTap: () => showMasterClassDetails(context, data),
             ),

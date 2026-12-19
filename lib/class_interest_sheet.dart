@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -298,7 +300,7 @@ class _InterestSheetState extends State<_InterestSheet> {
                 decoration: const InputDecoration(
                   labelText: 'Your WhatsApp / contact number (optional)',
                   helperText: 'Shared only with the class master.',
-                  prefixIcon: Icon(Icons.phone_outlined),
+                  prefixIcon: Icon(AppIcons.phone),
                 ),
               ),
               const SizedBox(height: 14),

@@ -1,6 +1,9 @@
+import 'app_icons.dart';
+
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'language_icons.dart';
 import 'listing_pages.dart';
 import 'listing_visibility.dart';
 import 'pinned_logo_header.dart';
@@ -8,7 +11,6 @@ import 'pinned_logo_header.dart';
 /// Chips on the Home foreign-language section, in display order.
 const foreignLanguageNames = <String>[
   'English',
-  'Hindi',
   'Spanish',
   'French',
   'German',
@@ -73,7 +75,7 @@ bool listingMatchesForeignLanguage(Map<String, dynamic> data, String language) {
 
 bool listingMatchesOtherForeignLanguage(Map<String, dynamic> data) {
   if (!isForeignLanguageCandidate(data)) return false;
-  if (foreignLanguageNames.any(
+  if (foreignLanguageKeywords.keys.any(
     (language) => listingMatchesForeignLanguage(data, language),
   )) {
     return false;
@@ -131,9 +133,9 @@ class ForeignLanguageHomeSection extends StatelessWidget {
     return Column(
       children: [
         Text(
-          'Learn foreign languages',
+          'Learn to speak foreign languages',
           textAlign: TextAlign.center,
-          style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 4),
         Text(
@@ -142,27 +144,35 @@ class ForeignLanguageHomeSection extends StatelessWidget {
           style: text.bodySmall?.copyWith(color: colors.muted),
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 42,
-          child: ListView.separated(
+        for (var row = 0; row < 2; row++) ...[
+          SingleChildScrollView(
+            key: ValueKey('foreign-language-row-$row'),
             scrollDirection: Axis.horizontal,
-            itemCount: chips.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final name = chips[index];
-              final on = name == selected;
-              return FilterChip(
-                label: Text(name),
-                selected: on,
-                showCheckmark: false,
-                selectedColor: tints[index % tints.length],
-                backgroundColor: colors.card,
-                side: BorderSide(color: on ? colors.accent : colors.line),
-                onSelected: (_) => onSelected(name),
-              );
-            },
+            child: Row(
+              children: [
+                for (var index = row; index < chips.length; index += 2)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      avatar: LanguageBadge(chips[index], size: 24),
+                      label: Text(chips[index]),
+                      selected: chips[index] == selected,
+                      showCheckmark: false,
+                      selectedColor: tints[index % tints.length],
+                      backgroundColor: colors.card,
+                      side: BorderSide(
+                        color: chips[index] == selected
+                            ? colors.accent
+                            : colors.line,
+                      ),
+                      onSelected: (_) => onSelected(chips[index]),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
+          if (row == 0) const SizedBox(height: 6),
+        ],
         const SizedBox(height: 12),
         if (preview.isEmpty)
           Column(
@@ -179,7 +189,13 @@ class ForeignLanguageHomeSection extends StatelessWidget {
                 style: text.bodySmall?.copyWith(color: colors.muted),
               ),
               if (onPost != null)
-                TextButton(onPressed: onPost, child: const Text('Post a class')),
+                TextButton(
+                  onPressed: onPost,
+                  child: const AppActionLabel(
+                    icon: AppIcons.classes,
+                    label: 'Post a class',
+                  ),
+                ),
             ],
           )
         else
@@ -187,7 +203,9 @@ class ForeignLanguageHomeSection extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text((item['title'] ?? 'Class').toString()),
-              subtitle: Text((item['subcategory'] ?? item['city'] ?? '').toString()),
+              subtitle: Text(
+                (item['subcategory'] ?? item['city'] ?? '').toString(),
+              ),
               onTap: () => onOpen(item),
             ),
         const SizedBox(height: 8),
@@ -232,7 +250,11 @@ class ForeignLanguagePage extends StatelessWidget {
           idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
           header: Column(
             children: [
-              Text(language, style: text.headlineSmall, textAlign: TextAlign.center),
+              Text(
+                language,
+                style: text.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 4),
               Text(
                 'Language classes',
@@ -249,7 +271,9 @@ class ForeignLanguagePage extends StatelessWidget {
           itemBuilder: (item) => ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text((item['title'] ?? 'Class').toString()),
-            subtitle: Text((item['subcategory'] ?? item['city'] ?? '').toString()),
+            subtitle: Text(
+              (item['subcategory'] ?? item['city'] ?? '').toString(),
+            ),
             onTap: () => onOpen(item),
           ),
         ),

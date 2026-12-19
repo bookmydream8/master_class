@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'app_surfaces.dart';
+import 'app_icons.dart';
+
 /// Lets a pushed page send the person back to a Home tab.
 class AppTabs {
   static void Function(int index)? go;
@@ -15,36 +18,38 @@ class AppFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final index = selected < 0 ? 0 : (selected > 3 ? 3 : selected);
-    return NavigationBar(
-      selectedIndex: index,
-      onDestinationSelected: (choice) {
-        if (choice == index && choice == 2) return;
-        Navigator.of(context).popUntil((route) => route.isFirst);
-        AppTabs.go?.call(choice);
-      },
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: 'Home',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.school_outlined),
-          selectedIcon: Icon(Icons.school),
-          label: 'Classes',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.workspace_premium_outlined),
-          selectedIcon: Icon(Icons.workspace_premium),
-          label: 'Masters',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person),
-          label: 'Profile',
-        ),
-      ],
+    return AppBottomSurface(
+      child: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (choice) {
+          if (choice == index && choice == 2) return;
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          AppTabs.go?.call(choice);
+        },
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(AppIcons.home),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(AppIcons.classes),
+            label: 'Classes',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.workspace_premium_outlined),
+            selectedIcon: Icon(AppIcons.masters),
+            label: 'Masters',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(AppIcons.profile),
+            label: 'Profile',
+          ),
+        ],
+      ),
     );
   }
 }

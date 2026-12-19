@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -190,8 +192,7 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
         onError: (Object _) {
           if (!mounted || !reportError) return;
           setState(() {
-            error ??=
-                'Could not load your academies. Check your connection and try again.';
+            error ??= 'Could not load your academies. Check your connection and try again.';
           });
         },
       ),
@@ -221,10 +222,12 @@ class _AcademyScheduleSectionState extends State<AcademyScheduleSection> {
       children: [
         Text('Academies', style: Theme.of(context).textTheme.titleLarge),
         TextButton.icon(
-          icon: const Icon(Icons.add), label: const Text('Add new academy'),
+          icon: const Icon(Icons.add),
+          label: const Text('Add new academy'),
           onPressed: () => createAcademyFromSchedule(context),
         ),
-        if (memberships.isEmpty && error == null) const Text('No academies added yet.'),
+        if (memberships.isEmpty && error == null)
+          const Text('No academies added yet.'),
         if (error != null) Text(error!),
         for (final membership in memberships)
           _LiveAcademyCard(membership: membership),
@@ -247,18 +250,25 @@ class _LiveAcademyCard extends StatelessWidget {
         final data = academy.data?.data();
         final name = (data?['name'] ?? membership.name).toString();
         final place = (data?['address'] ?? data?['city'] ?? '').toString();
-        if (academy.hasError) return const Text('Could not load academy. Please try again.');
-        if (academy.connectionState == ConnectionState.waiting && !academy.hasData) {
+        if (academy.hasError) {
+          return const Text('Could not load academy. Please try again.');
+        }
+        if (academy.connectionState == ConnectionState.waiting &&
+            !academy.hasData) {
           return const LinearProgressIndicator();
         }
         if (data == null) return const SizedBox.shrink();
         return AcademyScheduleCard(
           name: name.isEmpty ? 'Academy' : name,
           place: place,
-          onDelete: membership.role == 'owner' ? () => deleteAcademyFromSchedule(context, membership.id) : null,
-          onOpen: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => AcademyPage(academyId: membership.id),
-          )),
+          onDelete: membership.role == 'owner'
+              ? () => deleteAcademyFromSchedule(context, membership.id)
+              : null,
+          onOpen: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AcademyPage(academyId: membership.id),
+            ),
+          ),
         );
       },
     );
@@ -269,13 +279,20 @@ Future<void> createAcademyFromSchedule(BuildContext context) async {
   if (!await requireLogin(context) || !context.mounted) return;
   final id = await createIndependentAcademy(context);
   if (id != null && context.mounted) {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AcademyPage(academyId: id)));
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => AcademyPage(academyId: id)));
   }
 }
 
 /// My Schedule links to academy management without loading branch rosters.
 class AcademyScheduleCard extends StatelessWidget {
-  const AcademyScheduleCard({super.key, required this.name, this.place = '', this.onOpen, this.onDelete});
+  const AcademyScheduleCard({
+    super.key,
+    required this.name,
+    this.place = '',
+    this.onOpen,
+    this.onDelete,
+  });
   final String name;
   final String place;
   final VoidCallback? onOpen;
@@ -284,12 +301,20 @@ class AcademyScheduleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     contentPadding: EdgeInsets.zero,
-    leading: const Icon(Icons.account_balance_outlined),
+    leading: const Icon(AppIcons.academy),
     title: Text(name),
-    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-      if (onDelete != null) IconButton(tooltip: 'Delete academy', icon: const Icon(Icons.delete_outline), onPressed: onDelete),
-      const Icon(Icons.chevron_right),
-    ]),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (onDelete != null)
+          IconButton(
+            tooltip: 'Delete academy',
+            icon: const Icon(AppIcons.delete),
+            onPressed: onDelete,
+          ),
+        const Icon(Icons.chevron_right),
+      ],
+    ),
     onTap: onOpen,
   );
 }

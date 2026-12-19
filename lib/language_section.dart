@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
-import 'home_illustrations.dart';
+import 'home_motion.dart';
+import 'app_icons.dart';
+import 'language_icons.dart';
 import 'seed/bangalore_demo.dart';
 
 class _LanguageCard {
@@ -37,7 +39,7 @@ const _languageCards = <_LanguageCard>[
   _LanguageCard('Santali', 'ᱥᱟᱱᱛᱟᱲᱤ', 'language'),
 ];
 
-/// Two-column language picker for Home.
+/// Two gently moving rows expose every language without hiding filters.
 class LanguageSection extends StatefulWidget {
   const LanguageSection({
     super.key,
@@ -53,26 +55,27 @@ class LanguageSection extends StatefulWidget {
 }
 
 class _LanguageSectionState extends State<LanguageSection> {
-  bool expanded = false;
-
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
-    final visible = expanded ? _languageCards : _languageCards.take(6).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const HomeIllustration('languages', size: 36),
+            const AppIconBadge(
+              icon: Icons.translate_rounded,
+              tone: AppIconTone.blue,
+              size: 36,
+            ),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 'Learn to speak languages',
                 textAlign: TextAlign.center,
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -85,32 +88,29 @@ class _LanguageSectionState extends State<LanguageSection> {
           ),
         ),
         const SizedBox(height: 12),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: visible.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisExtent: 88,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
+        for (var row = 0; row < 2; row++) ...[
+          AutoLanguageRow(
+            key: ValueKey('language-row-$row'),
+            reverseStart: row == 1,
+            children: [
+              for (var index = row; index < _languageCards.length; index += 2)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: SizedBox(
+                    width: 206,
+                    height: 94,
+                    child: _LanguageFilterCard(
+                      card: _languageCards[index],
+                      accentIndex: index,
+                      listings: widget.listings,
+                      onOpen: widget.onOpen,
+                    ),
+                  ),
+                ),
+            ],
           ),
-          itemBuilder: (context, index) => _LanguageFilterCard(
-            card: visible[index],
-            accentIndex: index,
-            listings: widget.listings,
-            onOpen: widget.onOpen,
-          ),
-        ),
-        if (_languageCards.length > 6)
-          Align(
-            alignment: Alignment.center,
-            child: TextButton.icon(
-              onPressed: () => setState(() => expanded = !expanded),
-              icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
-              label: Text(expanded ? 'Fewer filters' : 'More filters'),
-            ),
-          ),
+          if (row == 0) const SizedBox(height: 10),
+        ],
       ],
     );
   }
@@ -153,26 +153,20 @@ class _LanguageFilterCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Ink(
           decoration: BoxDecoration(
-            color: colors.card,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: accentIndex.isEven
+                  ? [const Color(0xFFBCD5ED), const Color(0xFF97BBDD)]
+                  : [const Color(0xFFF7F0E2), const Color(0xFFD8EAF7)],
+            ),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
-                Container(
-                  width: 42,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: accent.$1,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: HomeIllustration(
-                    languageIllustration(card.english),
-                    size: 30,
-                  ),
-                ),
+                LanguageBadge(card.english),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(

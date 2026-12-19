@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -537,7 +539,10 @@ class LearnerClassProgressPage extends StatelessWidget {
             ),
             OutlinedButton(
               onPressed: () => _openExisting(context, fees: false),
-              child: const Text('Attendance'),
+              child: const AppActionLabel(
+                icon: AppIcons.attendance,
+                label: 'Attendance',
+              ),
             ),
           ],
         ),
@@ -856,7 +861,7 @@ class _GroupTile extends StatelessWidget {
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: tint,
-          child: const Icon(Icons.groups_outlined),
+          child: const Icon(AppIcons.learners),
         ),
         title: Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
@@ -1150,12 +1155,9 @@ class _Academies extends StatelessWidget {
           return Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
-              onPressed: () => openLearnersTable(
-                context,
-                tableId: uid,
-                title: 'Learners',
-              ),
-              icon: const Icon(Icons.table_chart_outlined),
+              onPressed: () =>
+                  openLearnersTable(context, tableId: uid, title: 'Learners'),
+              icon: const Icon(AppIcons.table),
               label: const Text('Learners table'),
             ),
           );
@@ -1184,7 +1186,7 @@ class _Academies extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: () =>
                           openBranchEditor(context, academyId: doc.id),
-                      icon: const Icon(Icons.add_location_alt_outlined),
+                      icon: const Icon(AppIcons.addBranch),
                       label: const Text('Add branch'),
                     ),
                     OutlinedButton.icon(
@@ -1193,7 +1195,7 @@ class _Academies extends StatelessWidget {
                         tableId: doc.id,
                         title: 'Learners',
                       ),
-                      icon: const Icon(Icons.table_chart_outlined),
+                      icon: const Icon(AppIcons.table),
                       label: const Text('Learners table'),
                     ),
                   ],
@@ -1268,7 +1270,10 @@ class ManagedListingCard extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: () => _edit(context, listing),
-                  child: const Text('Edit'),
+                  child: const AppActionLabel(
+                    icon: AppIcons.edit,
+                    label: 'Edit',
+                  ),
                 ),
                 TextButton(
                   onPressed: () => _setHidden(data['hidden'] != true),
@@ -1285,7 +1290,10 @@ class ManagedListingCard extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: () => _delete(context),
-                  child: const Text('Delete'),
+                  child: const AppActionLabel(
+                    icon: AppIcons.delete,
+                    label: 'Delete',
+                  ),
                 ),
               ],
             ),
@@ -1333,7 +1341,7 @@ class ManagedListingCard extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: const AppActionLabel(icon: AppIcons.delete, label: 'Delete'),
           ),
         ],
       ),

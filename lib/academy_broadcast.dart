@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -80,8 +83,7 @@ class _AcademyBroadcastPageState extends State<AcademyBroadcastPage> {
     } on FirebaseException catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Could not queue the broadcast. Check your connection and try again.',
+          () => error = 'Could not queue the broadcast. Check your connection and try again.',
         );
       }
     } catch (_) {
@@ -98,7 +100,7 @@ class _AcademyBroadcastPageState extends State<AcademyBroadcastPage> {
         .doc(widget.academyId)
         .collection('branches');
     return Scaffold(
-      appBar: AppBar(title: const Text('Broadcast message')),
+      appBar: AppPageBar(title: const Text('Broadcast message')),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
@@ -198,7 +200,7 @@ class _AcademyBroadcastPageState extends State<AcademyBroadcastPage> {
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: sending ? null : send,
-            icon: const Icon(Icons.campaign_outlined),
+            icon: const Icon(AppIcons.broadcast),
             label: Text(sending ? 'Queuing…' : 'Send broadcast'),
           ),
         ],
@@ -260,7 +262,7 @@ class AcademyOwnersPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Academy owners')),
+    appBar: AppPageBar(title: const Text('Academy owners')),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: firestore
           .collection('academies')
@@ -270,7 +272,7 @@ class AcademyOwnersPage extends StatelessWidget {
       builder: (context, snapshot) => ListView(
         children: [
           ListTile(
-            leading: const Icon(Icons.admin_panel_settings_outlined),
+            leading: const Icon(AppIcons.admin),
             title: const Text('Founding owner'),
             subtitle: Text(founderId),
           ),
@@ -283,7 +285,7 @@ class AcademyOwnersPage extends StatelessWidget {
               subtitle: const Text('Co-owner'),
               trailing: IconButton(
                 tooltip: 'Remove owner',
-                icon: const Icon(Icons.person_remove_outlined),
+                icon: const Icon(AppIcons.removePerson),
                 onPressed: () => owner.reference.delete(),
               ),
             ),
@@ -292,7 +294,7 @@ class AcademyOwnersPage extends StatelessWidget {
     ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: () => invite(context),
-      icon: const Icon(Icons.person_add_alt),
+      icon: const Icon(AppIcons.addPerson),
       label: const Text('Invite owner'),
     ),
   );

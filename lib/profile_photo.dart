@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -43,7 +45,7 @@ Future<ImageSource?> askImageSource(BuildContext context) {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
+            leading: const Icon(AppIcons.camera),
             title: const Text('Camera'),
             onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
           ),

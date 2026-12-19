@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -73,7 +75,9 @@ class AnnouncementStore {
     final roster = await ClassRosterStore.instance.load(
       listingId: listingId,
       feeAmount: price is num ? price.round() : int.tryParse('$price') ?? 0,
-      feePeriod: (listing['fee_period'] ?? '').toString() == 'course' ? 'course' : 'month',
+      feePeriod: (listing['fee_period'] ?? '').toString() == 'course'
+          ? 'course'
+          : 'month',
     );
     final families = roster.enrollments.where((family) {
       if (batchId.isEmpty) return true;
@@ -82,13 +86,17 @@ class AnnouncementStore {
     if (listingId.startsWith('demo_')) {
       _demo.putIfAbsent(listingId, () => []).insert(0, announcement);
     } else {
-      await firestore.collection('listings').doc(listingId).collection('announcements').add({
-        'title': title,
-        'body': body,
-        'batchId': batchId,
-        'createdAt': createdAt,
-        'authorId': FirebaseAuth.instance.currentUser?.uid ?? '',
-      });
+      await firestore
+          .collection('listings')
+          .doc(listingId)
+          .collection('announcements')
+          .add({
+            'title': title,
+            'body': body,
+            'batchId': batchId,
+            'createdAt': createdAt,
+            'authorId': FirebaseAuth.instance.currentUser?.uid ?? '',
+          });
     }
     for (final family in families) {
       if (family.userId.startsWith('demo_')) continue;
@@ -103,7 +111,11 @@ class AnnouncementStore {
 }
 
 class AnnouncementsSection extends StatefulWidget {
-  const AnnouncementsSection({super.key, required this.listing, required this.asMaster});
+  const AnnouncementsSection({
+    super.key,
+    required this.listing,
+    required this.asMaster,
+  });
 
   final Map<String, dynamic> listing;
   final bool asMaster;
@@ -146,7 +158,10 @@ class _AnnouncementsSectionState extends State<AnnouncementsSection> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: title, decoration: const InputDecoration(labelText: 'Title')),
+              TextField(
+                controller: title,
+                decoration: const InputDecoration(labelText: 'Title'),
+              ),
               TextField(
                 controller: body,
                 minLines: 2,
@@ -157,7 +172,10 @@ class _AnnouncementsSectionState extends State<AnnouncementsSection> {
                 initialValue: batchId,
                 decoration: const InputDecoration(labelText: 'Who hears this'),
                 items: [
-                  const DropdownMenuItem(value: '', child: Text('Everyone enrolled')),
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('Everyone enrolled'),
+                  ),
                   for (final batch in batches)
                     DropdownMenuItem(value: batch.id, child: Text(batch.name)),
                 ],
@@ -166,8 +184,14 @@ class _AnnouncementsSectionState extends State<AnnouncementsSection> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Send')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Send'),
+            ),
           ],
         ),
       ),
@@ -192,10 +216,18 @@ class _AnnouncementsSectionState extends State<AnnouncementsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('ANNOUNCEMENTS', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.muted, letterSpacing: 1)),
+        Text(
+          'ANNOUNCEMENTS',
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: colors.muted, letterSpacing: 1),
+        ),
         const SizedBox(height: 8),
         if (items.isEmpty)
-          Text('No announcements yet.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.muted)),
+          Text(
+            'No announcements yet.',
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: colors.muted),
+          ),
         for (final item in items)
           Container(
             width: double.infinity,
@@ -208,14 +240,18 @@ class _AnnouncementsSectionState extends State<AnnouncementsSection> {
                 Text(item.title, style: Theme.of(context).textTheme.titleSmall),
                 Text(item.body),
                 if (item.batchId.isNotEmpty)
-                  Text('Batch ${item.batchId}', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted)),
+                  Text(
+                    'Batch ${item.batchId}',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.muted),
+                  ),
               ],
             ),
           ),
         if (widget.asMaster)
           OutlinedButton.icon(
             onPressed: _compose,
-            icon: const Icon(Icons.campaign_outlined),
+            icon: const Icon(AppIcons.broadcast),
             label: const Text('Post announcement'),
           ),
         const SizedBox(height: 12),

@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -25,9 +28,8 @@ String classFeePeriod(Map<String, dynamic> data) {
 }
 
 Future<void> openEnrolment(BuildContext context, Map<String, dynamic> listing) {
-  return Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => EnrolmentPage(listing: listing)),
-  );
+  return Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => EnrolmentPage(listing: listing)));
 }
 
 Future<void> openAttendance(
@@ -67,17 +69,16 @@ Future<void> openAllClassFees(BuildContext context) async {
       .collection('listings')
       .where('creatorId', isEqualTo: user.uid)
       .get();
-  final classes = snap.docs
-      .map((doc) => {...doc.data(), 'id': doc.id})
-      .where((data) {
-        final type = (data['listing_type'] ?? data['type'] ?? '').toString();
-        return type == 'online_class' || type == 'offline_class';
-      })
-      .toList();
+  final classes = snap.docs.map((doc) => {...doc.data(), 'id': doc.id}).where((
+    data,
+  ) {
+    final type = (data['listing_type'] ?? data['type'] ?? '').toString();
+    return type == 'online_class' || type == 'offline_class';
+  }).toList();
   if (!context.mounted) return;
-  await Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => FeesOverviewPage(classes: classes)),
-  );
+  await Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => FeesOverviewPage(classes: classes)));
 }
 
 class EnrolmentPage extends StatefulWidget {
@@ -169,7 +170,9 @@ class _EnrolmentPageState extends State<EnrolmentPage> {
 
   Future<void> save() async {
     if (mcId.isEmpty) {
-      setState(() => error = 'Sign in so we can attach these names to your MC ID.');
+      setState(
+        () => error = 'Sign in so we can attach these names to your MC ID.',
+      );
       return;
     }
     if (attendees.isEmpty) {
@@ -210,7 +213,7 @@ class _EnrolmentPageState extends State<EnrolmentPage> {
     final title = (widget.listing['title'] ?? 'Class').toString();
     final fee = classFeeAmount(widget.listing);
     return Scaffold(
-      appBar: AppBar(title: const Text('Enrol')),
+      appBar: AppPageBar(title: const Text('Enrol')),
       body: loading
           ? const AppLoading(message: 'Loading enrolment')
           : ListView(
@@ -234,7 +237,10 @@ class _EnrolmentPageState extends State<EnrolmentPage> {
                     color: style.tint,
                     margin: const EdgeInsets.only(bottom: 10),
                     child: ListTile(
-                      title: Text(person.name, style: text.titleSmall?.copyWith(color: style.ink)),
+                      title: Text(
+                        person.name,
+                        style: text.titleSmall?.copyWith(color: style.ink),
+                      ),
                       subtitle: Text(
                         [
                           if (person.age.isNotEmpty) 'Age ${person.age}',
@@ -260,7 +266,10 @@ class _EnrolmentPageState extends State<EnrolmentPage> {
                 TextField(
                   controller: name,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Name'),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(AppIcons.profile),
+                    labelText: 'Name',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -269,7 +278,9 @@ class _EnrolmentPageState extends State<EnrolmentPage> {
                       child: TextField(
                         controller: age,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Age (optional)'),
+                        decoration: const InputDecoration(
+                          labelText: 'Age (optional)',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -277,7 +288,10 @@ class _EnrolmentPageState extends State<EnrolmentPage> {
                       child: TextField(
                         controller: phone,
                         keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(labelText: 'Phone (optional)'),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(AppIcons.phone),
+                          labelText: 'Phone (optional)',
+                        ),
                       ),
                     ),
                   ],
@@ -285,13 +299,18 @@ class _EnrolmentPageState extends State<EnrolmentPage> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: addAttendee,
-                  icon: const Icon(Icons.person_add_alt_1),
+                  icon: const Icon(AppIcons.addPerson),
                   label: const Text('Add attendee'),
                 ),
                 if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    child: Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -305,7 +324,12 @@ class _EnrolmentPageState extends State<EnrolmentPage> {
 }
 
 class AttendancePage extends StatefulWidget {
-  const AttendancePage({super.key, required this.listing, required this.asMaster, this.viewerMcId});
+  const AttendancePage({
+    super.key,
+    required this.listing,
+    required this.asMaster,
+    this.viewerMcId,
+  });
 
   final Map<String, dynamic> listing;
   final bool asMaster;
@@ -369,10 +393,11 @@ class _AttendancePageState extends State<AttendancePage> {
       recordPlace: board.listingFormat(widget.listing) != 'online',
       placeLat: (widget.listing['lat'] as num?)?.toDouble(),
       placeLng: (widget.listing['lng'] as num?)?.toDouble(),
-      placeAddress: [
-        widget.listing['area'],
-        widget.listing['city'],
-      ].whereType<Object>().map((part) => part.toString()).where((part) => part.isNotEmpty).join(', '),
+      placeAddress: [widget.listing['area'], widget.listing['city']]
+          .whereType<Object>()
+          .map((part) => part.toString())
+          .where((part) => part.isNotEmpty)
+          .join(', '),
     );
     await _load();
   }
@@ -388,35 +413,52 @@ class _AttendancePageState extends State<AttendancePage> {
         ? current.enrollments
         : current.enrollments.where((item) => item.mcId == viewerMcId).toList();
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppPageBar(
         title: const Text('Attendance'),
         actions: [
           if (widget.asMaster && date != null)
             IconButton(
               tooltip: 'Delete session',
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(AppIcons.delete),
               onPressed: () async {
                 final selected = date!;
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (context) => AlertDialog(
                     title: const Text('Delete session?'),
-                    content: Text('Remove the $selected session and its attendance marks?'),
+                    content: Text(
+                      'Remove the $selected session and its attendance marks?',
+                    ),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-                      FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const AppActionLabel(
+                          icon: AppIcons.delete,
+                          label: 'Delete',
+                        ),
+                      ),
                     ],
                   ),
                 );
                 if (confirmed != true) return;
                 try {
-                  await firestore.collection('listings').doc(listingId)
-                      .collection('attendance').doc(selected).delete();
+                  await firestore
+                      .collection('listings')
+                      .doc(listingId)
+                      .collection('attendance')
+                      .doc(selected)
+                      .delete();
                   await _load();
                 } catch (error) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Could not delete session: $error')),
+                      SnackBar(
+                        content: Text('Could not delete session: $error'),
+                      ),
                     );
                   }
                 }
@@ -429,7 +471,10 @@ class _AttendancePageState extends State<AttendancePage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
-                Text((widget.listing['title'] ?? 'Class').toString(), style: text.headlineSmall),
+                Text(
+                  (widget.listing['title'] ?? 'Class').toString(),
+                  style: text.headlineSmall,
+                ),
                 const SizedBox(height: 4),
                 Text(
                   widget.asMaster
@@ -437,7 +482,8 @@ class _AttendancePageState extends State<AttendancePage> {
                       : 'Attendance for the people on your MC ID.',
                   style: text.bodyMedium?.copyWith(color: colors.muted),
                 ),
-                if (widget.asMaster && board.listingFormat(widget.listing) != 'online') ...[
+                if (widget.asMaster &&
+                    board.listingFormat(widget.listing) != 'online') ...[
                   const SizedBox(height: 8),
                   Text(attendanceLocationNotice, style: text.bodySmall),
                   if (date != null)
@@ -467,7 +513,8 @@ class _AttendancePageState extends State<AttendancePage> {
                           child: ChoiceChip(
                             label: const Text('All batches'),
                             selected: batchFilter == null,
-                            onSelected: (_) => setState(() => batchFilter = null),
+                            onSelected: (_) =>
+                                setState(() => batchFilter = null),
                           ),
                         ),
                         for (final batch in batches)
@@ -476,7 +523,8 @@ class _AttendancePageState extends State<AttendancePage> {
                             child: ChoiceChip(
                               label: Text(batch.name),
                               selected: batchFilter == batch.id,
-                              onSelected: (_) => setState(() => batchFilter = batch.id),
+                              onSelected: (_) =>
+                                  setState(() => batchFilter = batch.id),
                             ),
                           ),
                       ],
@@ -502,7 +550,7 @@ class _AttendancePageState extends State<AttendancePage> {
                 const SizedBox(height: 12),
                 if (groups.isEmpty)
                   const AppEmpty(
-                    icon: Icons.event_available_outlined,
+                    icon: AppIcons.events,
                     title: 'No one enrolled yet',
                     message: 'Attendees appear here after a member enrols.',
                   )
@@ -516,19 +564,35 @@ class _AttendancePageState extends State<AttendancePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(family.mcId, style: text.titleMedium?.copyWith(color: colors.accent)),
-                          Text(family.userName, style: text.bodySmall?.copyWith(color: colors.muted)),
+                          Text(
+                            family.mcId,
+                            style: text.titleMedium?.copyWith(
+                              color: colors.accent,
+                            ),
+                          ),
+                          Text(
+                            family.userName,
+                            style: text.bodySmall?.copyWith(
+                              color: colors.muted,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           for (final person in family.attendees)
-                            if (batchFilter == null || person.batchId == batchFilter)
-                            _AttendanceRow(
-                              name: person.name,
-                              summary:
-                                  '${current.attended(family.keyFor(person))} / ${current.sessionDates.length} sessions',
-                              status: date == null ? null : current.marks[date]?[family.keyFor(person)],
-                              enabled: widget.asMaster && date != null,
-                              onChanged: (value) => mark(family.keyFor(person), value),
-                            ),
+                            if (batchFilter == null ||
+                                person.batchId == batchFilter)
+                              _AttendanceRow(
+                                name: person.name,
+                                summary:
+                                    '${current.attended(family.keyFor(person))} / ${current.sessionDates.length} sessions',
+                                status: date == null
+                                    ? null
+                                    : current.marks[date]?[family.keyFor(
+                                        person,
+                                      )],
+                                enabled: widget.asMaster && date != null,
+                                onChanged: (value) =>
+                                    mark(family.keyFor(person), value),
+                              ),
                         ],
                       ),
                     ),
@@ -588,7 +652,12 @@ class _AttendanceRow extends StatelessWidget {
 }
 
 class FeesPage extends StatefulWidget {
-  const FeesPage({super.key, required this.listing, required this.asMaster, this.viewerMcId});
+  const FeesPage({
+    super.key,
+    required this.listing,
+    required this.asMaster,
+    this.viewerMcId,
+  });
 
   final Map<String, dynamic> listing;
   final bool asMaster;
@@ -644,7 +713,8 @@ class _FeesPageState extends State<FeesPage> {
           keyboardType: TextInputType.number,
           decoration: InputDecoration(
             labelText: 'Amount received',
-            helperText: 'Pending ₹${fee.pending}. A smaller amount is a partial payment.',
+            helperText:
+                'Pending ₹${fee.pending}. A smaller amount is a partial payment.',
           ),
         ),
         actions: [
@@ -653,7 +723,10 @@ class _FeesPageState extends State<FeesPage> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, int.tryParse(controller.text.trim())),
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              int.tryParse(controller.text.trim()),
+            ),
             child: const Text('Record'),
           ),
         ],
@@ -687,13 +760,18 @@ class _FeesPageState extends State<FeesPage> {
       groups.putIfAbsent(fee.mcId, () => []).add(fee);
     }
     return Scaffold(
-      appBar: AppBar(title: Text(widget.asMaster ? 'Fees summary' : 'Your fees')),
+      appBar: AppPageBar(
+        title: Text(widget.asMaster ? 'Fees summary' : 'Your fees'),
+      ),
       body: loading || current == null
           ? const AppLoading(message: 'Loading fees')
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
-                Text((widget.listing['title'] ?? 'Class').toString(), style: text.headlineSmall),
+                Text(
+                  (widget.listing['title'] ?? 'Class').toString(),
+                  style: text.headlineSmall,
+                ),
                 const SizedBox(height: 4),
                 Text(
                   current.feePeriod == 'course'
@@ -714,21 +792,23 @@ class _FeesPageState extends State<FeesPage> {
                 const SizedBox(height: 16),
                 if (lines.isEmpty)
                   const AppEmpty(
-                    icon: Icons.payments_outlined,
+                    icon: AppIcons.salary,
                     title: 'No fees yet',
-                    message: 'A fee line is created for each enrolled attendee.',
+                    message:
+                        'A fee line is created for each enrolled attendee.',
                   )
                 else
                   for (final entry in groups.entries) ...[
                     _McFeeHeader(mcId: entry.key, lines: entry.value),
-                    for (final fee in entry.value) _FeeCard(
-                      listing: widget.listing,
-                      listingId: listingId,
-                      fee: fee,
-                      asMaster: widget.asMaster,
-                      onRecord: () => record(fee),
-                      onRefresh: _load,
-                    ),
+                    for (final fee in entry.value)
+                      _FeeCard(
+                        listing: widget.listing,
+                        listingId: listingId,
+                        fee: fee,
+                        asMaster: widget.asMaster,
+                        onRecord: () => record(fee),
+                        onRefresh: _load,
+                      ),
                   ],
               ],
             ),
@@ -763,7 +843,10 @@ class _FeesOverviewPageState extends State<FeesOverviewPage> {
         feeAmount: classFeeAmount(listing),
         feePeriod: classFeePeriod(listing),
       );
-      loaded.add((title: (listing['title'] ?? 'Class').toString(), roster: roster));
+      loaded.add((
+        title: (listing['title'] ?? 'Class').toString(),
+        roster: roster,
+      ));
     }
     if (!mounted) return;
     setState(() {
@@ -779,42 +862,50 @@ class _FeesOverviewPageState extends State<FeesOverviewPage> {
     final due = rows.fold(0, (total, row) => total + row.roster.totalDue);
     final paid = rows.fold(0, (total, row) => total + row.roster.totalPaid);
     return Scaffold(
-      appBar: AppBar(title: const Text('All class fees')),
+      appBar: AppPageBar(title: const Text('All class fees')),
       body: loading
           ? const AppLoading(message: 'Adding up fees')
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
-                Text('Overall', style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  'Overall',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
                 const SizedBox(height: 4),
                 Text(
                   'Total, paid, and pending across these classes.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppPalette.of(context).muted,
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: AppPalette.of(context).muted),
                 ),
                 const SizedBox(height: 14),
                 _Totals(due: due, paid: paid),
                 const SizedBox(height: 16),
                 if (rows.isEmpty)
                   const AppEmpty(
-                    icon: Icons.payments_outlined,
+                    icon: AppIcons.salary,
                     title: 'No class fees yet',
-                    message: 'Post an online or physical class to collect fees.',
+                    message:
+                        'Post an online or physical class to collect fees.',
                   )
                 else
                   for (final row in rows) ...[
-                    Text(row.title, style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      row.title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     Text(
                       row.roster.feePeriod == 'course'
                           ? 'One-time course fee · ₹${row.roster.feeAmount}'
                           : 'Per month · ₹${row.roster.feeAmount}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppPalette.of(context).muted,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AppPalette.of(context).muted),
                     ),
                     const SizedBox(height: 8),
-                    _Totals(due: row.roster.totalDue, paid: row.roster.totalPaid),
+                    _Totals(
+                      due: row.roster.totalDue,
+                      paid: row.roster.totalPaid,
+                    ),
                     const SizedBox(height: 14),
                   ],
               ],
@@ -838,10 +929,15 @@ class _McFeeHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(mcId, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colors.accent)),
+          Text(
+            mcId,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: colors.accent),
+          ),
           Text(
             'This MC ID · Total ₹$due · Paid ₹$paid · Pending ₹${due - paid}',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.muted),
           ),
         ],
       ),
@@ -884,23 +980,26 @@ class _FeeCard extends StatelessWidget {
           const SizedBox(height: 8),
           _Totals(due: fee.amountDue, paid: fee.amountPaid, compact: true),
           if (fee.paidAt.isNotEmpty)
-            Text('Last payment ${fee.paidAt}', style: text.bodySmall?.copyWith(color: colors.muted)),
+            Text(
+              'Last payment ${fee.paidAt}',
+              style: text.bodySmall?.copyWith(color: colors.muted),
+            ),
           if (asMaster && fee.utrStatus == 'submitted')
             Text('UTR ${fee.utr} · claims ₹${fee.claimedAmount}'),
           if (!asMaster)
-            UpiPayPanel(
-              listing: listing,
-              fee: fee,
-              onSubmitted: onRefresh,
-            ),
+            UpiPayPanel(listing: listing, fee: fee, onSubmitted: onRefresh),
           if (asMaster && fee.pending > 0)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: fee.utrStatus == 'submitted'
                     ? () async {
-                        final next = (fee.amountPaid + (fee.claimedAmount == 0 ? fee.pending : fee.claimedAmount))
-                            .clamp(0, fee.amountDue);
+                        final next =
+                            (fee.amountPaid +
+                                    (fee.claimedAmount == 0
+                                        ? fee.pending
+                                        : fee.claimedAmount))
+                                .clamp(0, fee.amountDue);
                         await ClassRosterStore.instance.recordPayment(
                           listingId: listingId,
                           fee: fee,
@@ -909,7 +1008,11 @@ class _FeeCard extends StatelessWidget {
                         onRefresh();
                       }
                     : onRecord,
-                child: Text(fee.utrStatus == 'submitted' ? 'Verify and mark paid' : 'Record payment'),
+                child: Text(
+                  fee.utrStatus == 'submitted'
+                      ? 'Verify and mark paid'
+                      : 'Record payment',
+                ),
               ),
             ),
         ],
@@ -928,11 +1031,32 @@ class _Totals extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: _MoneyCard(label: 'Total', amount: due, style: categoryStyleForId('language'), compact: compact)),
+        Expanded(
+          child: _MoneyCard(
+            label: 'Total',
+            amount: due,
+            style: categoryStyleForId('language'),
+            compact: compact,
+          ),
+        ),
         const SizedBox(width: 8),
-        Expanded(child: _MoneyCard(label: 'Paid', amount: paid, style: categoryStyleForId('yoga'), compact: compact)),
+        Expanded(
+          child: _MoneyCard(
+            label: 'Paid',
+            amount: paid,
+            style: categoryStyleForId('yoga'),
+            compact: compact,
+          ),
+        ),
         const SizedBox(width: 8),
-        Expanded(child: _MoneyCard(label: 'Pending', amount: (due - paid).clamp(0, due), style: categoryStyleForId('workshop'), compact: compact)),
+        Expanded(
+          child: _MoneyCard(
+            label: 'Pending',
+            amount: (due - paid).clamp(0, due),
+            style: categoryStyleForId('workshop'),
+            compact: compact,
+          ),
+        ),
       ],
     );
   }
@@ -967,7 +1091,9 @@ class _MoneyCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             '₹$amount',
-            style: (compact ? text.titleSmall : text.titleMedium)?.copyWith(color: style.ink),
+            style: (compact ? text.titleSmall : text.titleMedium)?.copyWith(
+              color: style.ink,
+            ),
           ),
         ],
       ),

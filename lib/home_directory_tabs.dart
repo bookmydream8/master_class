@@ -1,7 +1,12 @@
+import 'app_icons.dart';
+
 import 'dart:math';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+
+import 'app_surfaces.dart';
+import 'home_motion.dart';
 
 import 'academy_shortcut.dart';
 import 'app_theme.dart';
@@ -185,7 +190,12 @@ class HomeDirectoryTabs extends StatefulWidget {
 
 class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
     with AutomaticKeepAliveClientMixin {
-  late final List<String> _tabs = ['Academy', ...([...homeTabNames]..remove('Academy')..shuffle(widget.random ?? Random()))];
+  late final List<String> _tabs = [
+    'Academy',
+    ...([...homeTabNames]
+      ..remove('Academy')
+      ..shuffle(widget.random ?? Random())),
+  ];
   late int _selected = _startIndex();
   GeoPointKm? _origin;
 
@@ -220,40 +230,41 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
       children: [
         Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF78B9D6)),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFC6D8B9)),
             gradient: const LinearGradient(
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFFB9DDF7), Color(0xFFB9E8EC), Color(0xFFD0EFE5)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFF0F2D4), Color(0xFFDDEAC2), Color(0xFFC3DCB6)],
             ),
           ),
           padding: const EdgeInsets.symmetric(vertical: 12),
-          child: SingleChildScrollView(
-            key: const Key('home-discovery-circles'),
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var column = 0; column < 4; column++)
-                Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (var row = 0; row < 2; row++)
-                    if (column + row * 4 < _tabs.length)
-                      _DiscoveryCircle(
-                        label: _tabs[column + row * 4],
-                        selected: _selected == column + row * 4,
-                        onTap: () {
-                          if (_tabs[column + row * 4] == 'Requirement') {
-                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequirementsPage(initialCity: widget.physicalCity)));
-                            return;
-                          }
-                          setState(() => _selected = column + row * 4);
-                          widget.onTabSelected?.call(_tabs[column + row * 4]);
-                          if (_tabs[column + row * 4] == 'Academy') {
-                            (widget.onAcademy ?? () => openAcademyShortcut(context))();
-                          }
-                        },
-                      ),
-                ]),
-            ]),
+          child: ClockwiseCircleCarousel(
+            children: [
+              for (var index = 0; index < _tabs.length; index++)
+                _DiscoveryCircle(
+                  label: _tabs[index],
+                  selected: _selected == index,
+                  onTap: () {
+                    if (_tabs[index] == 'Requirement') {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => RequirementsPage(
+                            initialCity: widget.physicalCity,
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    setState(() => _selected = index);
+                    widget.onTabSelected?.call(_tabs[index]);
+                    if (_tabs[index] == 'Academy') {
+                      (widget.onAcademy ??
+                          () => openAcademyShortcut(context))();
+                    }
+                  },
+                ),
+            ],
           ),
         ),
         const SizedBox(height: 8),
@@ -300,36 +311,52 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
 }
 
 class _DiscoveryCircle extends StatelessWidget {
-  const _DiscoveryCircle({required this.label, required this.selected, required this.onTap});
+  const _DiscoveryCircle({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    selected: selected, button: true,
+    selected: selected,
+    button: true,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        EmbossedCircleButton(
-          key: ValueKey('discovery-$label'),
-          label: label, icon: switch (label) {
-            'Academy' => Icons.account_balance_outlined,
-            'Online' => Icons.laptop_chromebook_outlined,
-            'Physical' => Icons.location_on_outlined,
-            'Demo' => Icons.play_circle_outline,
-            'Request' => Icons.volunteer_activism_outlined,
-            'Summer Camp' => Icons.wb_sunny_outlined,
-            'Requirement' => Icons.assignment_outlined,
-            _ => Icons.event_outlined,
-          },
-          color: _tabTint(label), onTap: onTap,
-        ),
-        const SizedBox(height: 7),
-        Container(width: 28, height: 3,
-          decoration: BoxDecoration(color: selected ? _tabInk(label) : Colors.transparent,
-            borderRadius: BorderRadius.circular(2))),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          EmbossedCircleButton(
+            key: ValueKey('discovery-$label'),
+            selected: selected,
+            label: label,
+            icon: switch (label) {
+              'Academy' => AppIcons.academy,
+              'Online' => AppIcons.online,
+              'Physical' => AppIcons.physical,
+              'Demo' => AppIcons.demo,
+              'Request' => AppIcons.request,
+              'Summer Camp' => AppIcons.summerCamp,
+              'Requirement' => AppIcons.requirement,
+              _ => AppIcons.events,
+            },
+            color: Color.lerp(_tabTint(label), _tabInk(label), .10)!,
+            onTap: onTap,
+          ),
+          const SizedBox(height: 7),
+          Container(
+            width: 28,
+            height: 3,
+            decoration: BoxDecoration(
+              color: selected ? _tabInk(label) : Colors.transparent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -355,11 +382,15 @@ class _OnlineCards extends StatelessWidget {
         title: 'No online classes yet',
         message: 'Online sessions will show up here.',
         tint: Color(0xFFE9F1FF),
-        icon: Icons.laptop_mac_outlined,
+        icon: AppIcons.online,
       ),
-      itemBuilder: (item) => Padding(
+      indexedItemBuilder: (item, index) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: CourseCard(data: item, onTap: () => onOpen(item)),
+        child: CourseCard(
+          data: item,
+          shadeIndex: index,
+          onTap: () => onOpen(item),
+        ),
       ),
     );
   }
@@ -386,18 +417,22 @@ class _DemoCards extends StatelessWidget {
       empty: const DirectoryEmpty(
         title: 'No demo classes yet',
         message: 'Trial and demo sessions will show up here.',
-        tint: Color(0xFFE4D6FB),
-        icon: Icons.play_circle_outline,
+        tint: Color(0xFFFFE1D1),
+        icon: AppIcons.demo,
       ),
-      itemBuilder: (item) => Padding(
+      indexedItemBuilder: (item, index) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Material(
-          color: const Color(0xFFF1EBFC),
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
             onTap: () => onOpen(item),
-            child: Padding(
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: AppDesign.cardGradient(index),
+                borderRadius: BorderRadius.circular(18),
+              ),
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
@@ -456,15 +491,14 @@ class _EventRows extends StatelessWidget {
         listingsByType('event'),
         cursor,
         include: (item) =>
-            isPubliclyListed(item) &&
-            eventTabListings([item], city).isNotEmpty,
+            isPubliclyListed(item) && eventTabListings([item], city).isNotEmpty,
       ),
       idOf: (item) => (item['id'] ?? item['title'] ?? '').toString(),
       empty: const DirectoryEmpty(
         title: 'No events coming up',
         message: 'Events in this city will show up here.',
         tint: Color(0xFFFFE8ED),
-        icon: Icons.event_outlined,
+        icon: AppIcons.events,
       ),
       itemBuilder: (item) => ListTile(
         contentPadding: EdgeInsets.zero,
@@ -508,10 +542,12 @@ class _PastelClassCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: tint,
-        borderRadius: BorderRadius.circular(16),
+        elevation: 2,
+        shadowColor: const Color(0x18084E49),
+        borderRadius: BorderRadius.circular(22),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Row(
@@ -572,7 +608,7 @@ class _RequestTab extends StatelessWidget {
         children: [
           Text(
             'Classes requested by learners',
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
@@ -585,9 +621,10 @@ class _RequestTab extends StatelessWidget {
       ),
     );
     return PageWindow<Map<String, dynamic>>(
-      localItems: requestListings(listings, city: city)
-          .where(isPubliclyListed)
-          .toList(),
+      localItems: requestListings(
+        listings,
+        city: city,
+      ).where(isPubliclyListed).toList(),
       remote: listingFirebaseReady(),
       loadRemote: (cursor) => fetchListingPage(
         requestListingsQuery(),
@@ -602,7 +639,7 @@ class _RequestTab extends StatelessWidget {
         title: 'No class requests yet',
         message: 'Learner requests will show up here.',
         tint: Color(0xFFFFF1D5),
-        icon: Icons.campaign_outlined,
+        icon: AppIcons.broadcast,
       ),
       itemBuilder: (item) => RequestCard(data: item),
     );
@@ -657,7 +694,7 @@ class _PhysicalTab extends StatelessWidget {
         title: 'No physical classes nearby',
         message: 'In-person sessions near you will show up here.',
         tint: Color(0xFFE7F6EF),
-        icon: Icons.place_outlined,
+        icon: AppIcons.physical,
       ),
       itemBuilder: (item) {
         final ranked = rankPhysicalSessions(
@@ -717,10 +754,12 @@ class _AcademyTab extends StatelessWidget {
         title: 'No nearby academies with a location yet',
         message: 'Academies with a saved location will show up here.',
         tint: Color(0xFFD3ECF8),
-        icon: Icons.account_balance_outlined,
+        icon: AppIcons.academy,
       ),
       itemBuilder: (place) {
-        final photo = place.thumbUrl.isNotEmpty ? place.thumbUrl : place.imageUrl;
+        final photo = place.thumbUrl.isNotEmpty
+            ? place.thumbUrl
+            : place.imageUrl;
         final remotePhoto = photo.startsWith('http');
         return Column(
           children: [
@@ -743,7 +782,8 @@ class _AcademyTab extends StatelessWidget {
                   if (place.branchName.isNotEmpty) place.branchName,
                   if (place.city.isNotEmpty) place.city,
                   '${place.classCount} ${place.classCount == 1 ? 'class' : 'classes'}',
-                  if (place.km != null) '${formatDistance(place.km!)} ${origin == null ? 'from city centre' : 'away'}',
+                  if (place.km != null)
+                    '${formatDistance(place.km!)} ${origin == null ? 'from city centre' : 'away'}',
                 ].join(' · '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -845,7 +885,7 @@ class HomeCompetitionsBand extends StatelessWidget {
         Text(
           'Upcoming competitions',
           textAlign: TextAlign.center,
-          style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 4),
         Text(
@@ -856,7 +896,7 @@ class HomeCompetitionsBand extends StatelessWidget {
         const SizedBox(height: 10),
         CircleLabelButton(
           label: 'View all',
-          color: const Color(0xFFD38B34),
+          color: AppDesign.gold,
           onPressed: onViewAll,
         ),
         const SizedBox(height: 12),
@@ -865,7 +905,7 @@ class HomeCompetitionsBand extends StatelessWidget {
             title: 'No competitions coming up',
             message: 'New competitions in this city will show up here.',
             tint: Color(0xFFFFF1D5),
-            icon: Icons.emoji_events_outlined,
+            icon: AppIcons.competitions,
           )
         else
           for (final item in preview)
@@ -905,28 +945,14 @@ class CircleLabelButton extends StatelessWidget {
             width: 59,
             height: 59,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: .75)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x33000000),
-                  offset: Offset(3, 4),
-                  blurRadius: 8,
-                ),
-                BoxShadow(
-                  color: Colors.white70,
-                  offset: Offset(-2, -2),
-                  blurRadius: 6,
-                ),
-              ],
-            ),
+            decoration: AppDesign.embossed(color: color, circle: true),
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppDesign.tealDark,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),
@@ -936,16 +962,16 @@ class CircleLabelButton extends StatelessWidget {
 }
 
 Color _tabTint(String tab) => switch (tab) {
-  'Demo' => const Color(0xFFE4D6FB),
+  'Demo' => const Color(0xFFFFE1D1),
   'Request' => const Color(0xFFFFF1D5),
-  'Physical' => const Color(0xFFE7F6EF),
+  'Physical' => AppDesign.mint,
   'Academy' => const Color(0xFFD3ECF8),
   'Events' => const Color(0xFFFFE8ED),
   _ => const Color(0xFFE9F1FF),
 };
 
 Color _tabInk(String tab) => switch (tab) {
-  'Demo' => const Color(0xFF4526AA),
+  'Demo' => const Color(0xFF8B421A),
   'Request' => const Color(0xFF8A4B2F),
   'Physical' => const Color(0xFF1F6B45),
   'Academy' => const Color(0xFF1D4E89),

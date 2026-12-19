@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:flutter/material.dart';
 
 import 'academy_branches.dart' show FieldPrompt, FieldPromptDialog;
@@ -38,7 +40,7 @@ Future<bool> _confirm(BuildContext context, String title, String body) async =>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Delete'),
+            child: const AppActionLabel(icon: AppIcons.delete, label: 'Delete'),
           ),
         ],
       ),

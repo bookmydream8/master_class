@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'academy_staff.dart' show openBranchEditor;
@@ -52,7 +55,10 @@ class AcademyPickerDialog extends StatelessWidget {
           ),
         SimpleDialogOption(
           onPressed: () => Navigator.pop(context, academyCreateChoice),
-          child: const Text('Create new academy'),
+          child: const AppActionLabel(
+            icon: AppIcons.academy,
+            label: 'Create new academy',
+          ),
         ),
       ],
     );
@@ -101,7 +107,7 @@ class _MyAcademiesPageState extends State<MyAcademiesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My Academies')),
+    appBar: AppPageBar(title: const Text('My Academies')),
     bottomNavigationBar: SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -321,7 +327,7 @@ class _ManagedAcademyBranchesState extends State<_ManagedAcademyBranches> {
                               academyId: widget.academy.id,
                             ),
                             summaryButton: TextButton.icon(
-                              icon: const Icon(Icons.groups_outlined),
+                              icon: const Icon(AppIcons.learners),
                               label: const Text('Summary'),
                               onPressed: () => Navigator.of(context).push(
                                 MaterialPageRoute(

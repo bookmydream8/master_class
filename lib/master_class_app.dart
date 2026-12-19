@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -140,21 +142,21 @@ const categories = [
     ClassFilter.physical,
     'Physical',
     'Learn together, nearby',
-    Icons.location_on_outlined,
+    AppIcons.physical,
     pista,
   ),
   CategoryData(
     ClassFilter.online,
     'Online',
     'Join from anywhere',
-    Icons.play_circle_outline,
+    AppIcons.demo,
     yellow,
   ),
   CategoryData(
     ClassFilter.competition,
     'Competitions',
     'Challenge yourself',
-    Icons.emoji_events_outlined,
+    AppIcons.competitions,
     Color(0xFFE6EFE1),
   ),
 ];
@@ -472,10 +474,10 @@ class ListingCard extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Icon(
                     type == 'competition'
-                        ? Icons.emoji_events_outlined
+                        ? AppIcons.competitions
                         : type == 'online_class'
-                        ? Icons.play_circle_outline
-                        : Icons.school_outlined,
+                        ? AppIcons.demo
+                        : AppIcons.teacher,
                     size: 42,
                     color: const Color(0xFFB9654A),
                   ),

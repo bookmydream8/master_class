@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -292,7 +294,7 @@ class _AcademyExportButtonState extends State<AcademyExportButton> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Ending month'),
                   subtitle: Text(exportMonth(end)),
-                  trailing: const Icon(Icons.calendar_month),
+                  trailing: const Icon(AppIcons.schedule),
                   onTap: () async {
                     final date = await showDatePicker(
                       context: context,
@@ -331,7 +333,10 @@ class _AcademyExportButtonState extends State<AcademyExportButton> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Export'),
+              child: const AppActionLabel(
+                icon: AppIcons.download,
+                label: 'Export',
+              ),
             ),
           ],
         ),
@@ -386,7 +391,7 @@ class _AcademyExportButtonState extends State<AcademyExportButton> {
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
-        : const Icon(Icons.download_outlined),
+        : const Icon(AppIcons.download),
     label: Text(busy ? 'Exporting…' : 'Export Excel'),
   );
 }

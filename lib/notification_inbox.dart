@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -44,11 +47,11 @@ class NotificationInboxPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppPageBar(title: const Text('Notifications')),
       bottomNavigationBar: const AppFooter(),
       body: user == null || user.isAnonymous
           ? const AppEmpty(
-              icon: Icons.notifications_none,
+              icon: AppIcons.notifications,
               title: 'Sign in for notifications',
               message: 'Class reminders, fee reminders, and announcements land here.',
             )
@@ -64,7 +67,7 @@ class NotificationInboxPage extends StatelessWidget {
                 final docs = snapshot.data?.docs ?? [];
                 if (docs.isEmpty) {
                   return const AppEmpty(
-                    icon: Icons.notifications_none,
+                    icon: AppIcons.notifications,
                     title: 'No notifications yet',
                     message: 'Reminders and announcements from your classes show up here.',
                   );
@@ -78,12 +81,13 @@ class NotificationInboxPage extends StatelessWidget {
                       return AppPageIntro(
                         eyebrow: 'Inbox',
                         title: 'Keep up to date',
-                        description: 'Class updates, reminders, and announcements.',
+                        description:
+                            'Class updates, reminders, and announcements.',
                       );
                     }
                     final data = docs[index - 1].data();
                     return AppActionTile(
-                      icon: Icons.notifications_none,
+                      icon: AppIcons.notifications,
                       title: (data['title'] ?? 'Notice').toString(),
                       subtitle: (data['body'] ?? '').toString(),
                     );

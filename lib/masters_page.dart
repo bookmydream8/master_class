@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -184,7 +187,9 @@ Map<String, Object> masterCardData({
   final storedAreas = sortAreas(areas);
   final safeName = name.trim().isEmpty ? 'Master' : name.trim();
   final safeRating = rating < 0 ? 0 : (rating > 5 ? 5 : rating);
-  final safeCount = classCount < 0 ? 0 : (classCount > 10000 ? 10000 : classCount);
+  final safeCount = classCount < 0
+      ? 0
+      : (classCount > 10000 ? 10000 : classCount);
   return {
     'name': safeName.length > 120 ? safeName.substring(0, 120) : safeName,
     'pictureUrl': pictureUrl.length > 1000
@@ -434,7 +439,8 @@ Future<void> publishMasterProfile() async {
   final profile =
       (await firestore.collection('profiles').doc(user.uid).get()).data() ?? {};
   final card = firestore.collection('master_profiles').doc(user.uid);
-  if ((profile['role'] ?? '') != 'Master' && (profile['role'] ?? '') != 'Both') {
+  if ((profile['role'] ?? '') != 'Master' &&
+      (profile['role'] ?? '') != 'Both') {
     try {
       await card.delete();
     } catch (_) {}
@@ -513,32 +519,33 @@ class _MastersPageState extends State<MastersPage> {
     } catch (error) {
       if (mounted) {
         setState(
-          () => publishError =
-              'Your master card could not be published. Check your connection and try again.',
+          () => publishError = 'Your master card could not be published. Check your connection and try again.',
         );
       }
     }
     if (!mounted) return;
     try {
-      subscription = firestore.collection('master_profiles').snapshots().listen(
-        (snap) {
-          if (!mounted) return;
-          setState(() {
-            loadError = null;
-            live = snap.docs
-                .map((doc) => publicMasterFromMap(doc.id, doc.data()))
-                .toList();
-          });
-        },
-        onError: (Object error) {
-          if (mounted) {
-            setState(
-              () => loadError =
-                  'Could not load masters. Check your connection and try again.',
-            );
-          }
-        },
-      );
+      subscription = firestore
+          .collection('master_profiles')
+          .snapshots()
+          .listen(
+            (snap) {
+              if (!mounted) return;
+              setState(() {
+                loadError = null;
+                live = snap.docs
+                    .map((doc) => publicMasterFromMap(doc.id, doc.data()))
+                    .toList();
+              });
+            },
+            onError: (Object error) {
+              if (mounted) {
+                setState(
+                  () => loadError = 'Could not load masters. Check your connection and try again.',
+                );
+              }
+            },
+          );
     } catch (error) {
       if (mounted) {
         setState(
@@ -567,23 +574,28 @@ class _MastersPageState extends State<MastersPage> {
             area: area,
           )
         : pickDefaultMasters(directory);
-    final areaChoices = (directory
+    final areaChoices =
+        (directory
             .where(
               (master) =>
                   city.text.trim().isEmpty ||
-                  master.city.toLowerCase().contains(city.text.trim().toLowerCase()),
+                  master.city.toLowerCase().contains(
+                    city.text.trim().toLowerCase(),
+                  ),
             )
-            .expand((master) => readStoredAreas({
-              'areas': master.nearbyAreas,
-              'area': master.area,
-            }))
+            .expand(
+              (master) => readStoredAreas({
+                'areas': master.nearbyAreas,
+                'area': master.area,
+              }),
+            )
             .where((name) => name.trim().isNotEmpty)
             .toSet()
             .toList()
           ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
     final visible = filtered.take(shown).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Masters')),
+      appBar: AppPageBar(title: const Text('Masters')),
       bottomNavigationBar: const AppFooter(selected: 2),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -601,7 +613,13 @@ class _MastersPageState extends State<MastersPage> {
             initialValue: '',
             items: [
               const DropdownMenuItem(value: '', child: Text('All cities')),
-              for (final place in (directory.map((master) => master.city.trim()).where((place) => place.isNotEmpty).toSet().toList()..sort()))
+              for (final place
+                  in (directory
+                      .map((master) => master.city.trim())
+                      .where((place) => place.isNotEmpty)
+                      .toSet()
+                      .toList()
+                    ..sort()))
                 DropdownMenuItem(value: place, child: Text(place)),
             ],
             onChanged: (value) => setState(() {
@@ -611,7 +629,7 @@ class _MastersPageState extends State<MastersPage> {
             }),
             decoration: const InputDecoration(
               labelText: 'City',
-              prefixIcon: Icon(Icons.location_on_outlined),
+              prefixIcon: Icon(AppIcons.physical),
             ),
           ),
           const SizedBox(height: 8),
@@ -629,7 +647,7 @@ class _MastersPageState extends State<MastersPage> {
             }),
             decoration: const InputDecoration(
               labelText: 'Area',
-              prefixIcon: Icon(Icons.place_outlined),
+              prefixIcon: Icon(AppIcons.physical),
             ),
           ),
           const SizedBox(height: 8),
@@ -701,9 +719,7 @@ class _MastersPageState extends State<MastersPage> {
           else if ((publishError ?? '').trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Your master card was not updated: $publishError',
-              ),
+              child: Text('Your master card was not updated: $publishError'),
             ),
           for (final master in visible) _MasterCard(master: master),
           if (visible.length < filtered.length)
@@ -776,7 +792,7 @@ class MasterPublicPage extends StatelessWidget {
         .where('creatorId', isEqualTo: master.id)
         .limit(20);
     return Scaffold(
-      appBar: AppBar(title: Text(master.name)),
+      appBar: AppPageBar(title: Text(master.name)),
       bottomNavigationBar: const AppFooter(selected: 2),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -879,10 +895,12 @@ class MasterMessageButton extends StatelessWidget {
     return TextButton.icon(
       onPressed: master.id.startsWith('demo_')
           ? () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Sample Masters cannot receive messages.')),
-              )
+              const SnackBar(
+                content: Text('Sample Masters cannot receive messages.'),
+              ),
+            )
           : () => openMasterMessage(context, master),
-      icon: const Icon(Icons.chat_bubble_outline),
+      icon: const Icon(AppIcons.messages),
       label: const Text('Message'),
     );
   }
@@ -952,7 +970,8 @@ class _DirectChatPageState extends State<DirectChatPage> {
       try {
         await chat.update(preview);
       } on FirebaseException catch (failure) {
-        if (failure.code != 'not-found' && failure.code != 'permission-denied') {
+        if (failure.code != 'not-found' &&
+            failure.code != 'permission-denied') {
           rethrow;
         }
         final members = [user.uid, widget.peerId]..sort();
@@ -980,7 +999,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.peerName)),
+      appBar: AppPageBar(title: Text(widget.peerName)),
       body: Column(
         children: [
           Expanded(
@@ -1066,13 +1085,13 @@ class MessagesPage extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.isAnonymous) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Messages')),
+        appBar: AppPageBar(title: const Text('Messages')),
         body: const Center(child: Text('Sign in to see your messages.')),
         bottomNavigationBar: const AppFooter(),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Messages')),
+      appBar: AppPageBar(title: const Text('Messages')),
       bottomNavigationBar: const AppFooter(),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: firestore

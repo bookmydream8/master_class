@@ -56,3 +56,13 @@
 - Hot Reload can preserve broken layout state after structural changes; use Hot Restart or a fresh run to verify on the user's device. Do not claim a device-visible change solely from a source edit.
 - Keep full-width dividers at a finite height inside scrolling lists. The prior unconstrained divider caused a blank Home body; category grid tiles also produced a 2 px bottom overflow. Treat new layout warnings as actionable.
 - A vote-listener `PERMISSION_DENIED` may reflect deployed Firestore rules or authentication; inspect both before proposing a rule change. Never deploy or alter production rules implicitly.
+
+## Current visual refinements
+
+- Shared page headers use a shaded dark blue, medium blue, yellow, light blue, and light yellow gradient. Home has 2 logical px side margins around its header and section panels; retain padding inside panels for readable content.
+- Home section panels and online/demo cards alternate medium-blue and light gradient backgrounds. Keep text dark and legible and preserve each listing layout and action.
+- Home discovery choices move slowly clockwise around their two-row perimeter, keeping icons and labels upright. Movement changes positions only, never the selected destination. Pause after touch; Academy remains the initial selection.
+- Learn to speak languages shows all 23 supported languages in two horizontally scrolling rows. Rows move slowly in opposite directions and reverse at their ends. Touch pauses automatic movement and manual scrolling/taps remain available.
+- Disable these automatic movements for reduced-motion preferences and inactive routes/apps. Cancel animation timers when disposed. Use Hot Restart after structural layout changes.
+
+- Header MC ID text uses 70% of its usual compact size; profile IDs remain unchanged. Foreign-language filters occupy two horizontally scrollable rows and omit Hindi; Hindi remains available in the Indian language picker. Language tiles use shared rounded speech/learning icon badges. Quotes keep their warm gradient hue families with deeper background shades. Header gradients use distinct dark blue, medium blue, yellow, light blue, and light yellow stops. Home panels, discovery circles, language cards, quotes, and listing cards use slightly deeper shades while retaining the alternating medium/light treatment.

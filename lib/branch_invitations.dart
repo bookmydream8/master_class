@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -196,7 +199,7 @@ class _BranchInvitationsPageState extends State<BranchInvitationsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Invite to branch')),
+    appBar: AppPageBar(title: const Text('Invite to branch')),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -223,7 +226,10 @@ class _BranchInvitationsPageState extends State<BranchInvitationsPage> {
           enabled: !looking && !sending,
           minLines: 3,
           maxLines: 6,
-          decoration: const InputDecoration(labelText: 'MC IDs'),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(AppIcons.memberId),
+            labelText: 'MC IDs',
+          ),
           onChanged: (_) => setState(() {
             preview = const [];
             message = null;

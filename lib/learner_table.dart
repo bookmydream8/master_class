@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -275,10 +278,7 @@ class LearnerBoard {
   LearnerBoard copyWith({
     List<LearnerColumn>? columns,
     List<LearnerRow>? rows,
-  }) => LearnerBoard(
-    columns: columns ?? this.columns,
-    rows: rows ?? this.rows,
-  );
+  }) => LearnerBoard(columns: columns ?? this.columns, rows: rows ?? this.rows);
 }
 
 class FeeTotals {
@@ -457,7 +457,10 @@ LearnerSeed? _seedFromPerson({
     groupName: groupName,
     branchName: branchName,
     amountPaid: collected,
-    feeStatus: feeStatusFor(feeAmount: unit < 0 ? 0 : unit, amountPaid: collected),
+    feeStatus: feeStatusFor(
+      feeAmount: unit < 0 ? 0 : unit,
+      amountPaid: collected,
+    ),
   );
 }
 
@@ -592,7 +595,11 @@ LearnerColumn? addLearnerColumn(
   if (!learnerColumnTypes.contains(type)) return null;
   if (columns.length >= learnerColumnLimit) return null;
   final choices = type == 'dropdown'
-      ? options.map((item) => item.trim()).where((item) => item.isNotEmpty).take(8).toList()
+      ? options
+            .map((item) => item.trim())
+            .where((item) => item.isNotEmpty)
+            .take(8)
+            .toList()
       : <String>[];
   if (type == 'dropdown' && choices.isEmpty) return null;
   return LearnerColumn(
@@ -890,7 +897,9 @@ Future<LearnerBoard> fetchLearnerBoard(String tableId) async {
       }
     }
     final rowSnap = await ref.collection('rows').get();
-    final rows = [for (final doc in rowSnap.docs) LearnerRow.fromMap(doc.data())];
+    final rows = [
+      for (final doc in rowSnap.docs) LearnerRow.fromMap(doc.data()),
+    ];
     rows.sort((a, b) => a.mcId.compareTo(b.mcId));
     return LearnerBoard(columns: columns, rows: rows);
   } catch (_) {
@@ -942,16 +951,15 @@ Future<List<LearnerSeed>> fetchLearnerSeeds(String tableId) async {
         .get();
     for (final doc in listings.docs) {
       final data = doc.data();
-      final kind = (data['listing_kind'] ?? data['listing_type'] ?? data['type'] ?? '')
-          .toString();
+      final kind =
+          (data['listing_kind'] ?? data['listing_type'] ?? data['type'] ?? '')
+              .toString();
       if (kind == 'class_request' || kind == 'event' || kind == 'competition') {
         continue;
       }
       final title = (data['title'] ?? 'Class').toString();
       final price = data['price'];
-      final amount = price is num
-          ? price.round()
-          : int.tryParse('$price') ?? 0;
+      final amount = price is num ? price.round() : int.tryParse('$price') ?? 0;
       final period = (data['fee_period'] ?? data['feePeriod'] ?? 'month')
           .toString();
       final roster = await ClassRosterStore.instance.load(
@@ -959,7 +967,8 @@ Future<List<LearnerSeed>> fetchLearnerSeeds(String tableId) async {
         feeAmount: amount,
         feePeriod: period == 'course' ? 'course' : 'month',
       );
-      final branch = branches[doc.id] ??
+      final branch =
+          branches[doc.id] ??
           (data['branchName'] ?? data['venue'] ?? data['city'] ?? '')
               .toString();
       seeds.addAll(
@@ -1062,13 +1071,9 @@ class LearnerLogoBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppPalette.of(context);
-    return AppBar(
+    return AppPageBar(
       elevation: 0,
       scrolledUnderElevation: 0.5,
-      backgroundColor: colors.card,
-      foregroundColor: colors.ink,
-      surfaceTintColor: colors.card,
       toolbarHeight: 64,
       titleSpacing: 0,
       automaticallyImplyLeading: false,
@@ -1081,7 +1086,15 @@ class LearnerLogoBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           Expanded(
             child: Center(
-              child: Image.asset('logo_jna.png', height: 40, fit: BoxFit.contain),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: AppDesign.embossed(color: Colors.white, radius: 16),
+                child: Image.asset(
+                  'logo_jna.png',
+                  height: 40,
+                  fit: BoxFit.contain,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 48),
@@ -1143,7 +1156,8 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
 
   Future<void> _tell(String message) async {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _persistRow(LearnerRow row) async {
@@ -1162,10 +1176,7 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
     if (!mounted) return;
     final created = await Navigator.of(context).push<List<LearnerRow>>(
       MaterialPageRoute(
-        builder: (_) => LearnersMagicScreen(
-          existing: board.rows,
-          seeds: seeds,
-        ),
+        builder: (_) => LearnersMagicScreen(existing: board.rows, seeds: seeds),
       ),
     );
     if (created == null || created.isEmpty || !mounted) return;
@@ -1178,7 +1189,8 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
   }
 
   Future<void> _edit(LearnerRow? row) async {
-    final draft = row ??
+    final draft =
+        row ??
         LearnerRow(
           mcId: nextLearnerCode(board.rows.map((item) => item.mcId)),
           name: '',
@@ -1310,12 +1322,12 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
                         children: [
                           FilledButton.icon(
                             onPressed: _openMagic,
-                            icon: const Icon(Icons.auto_awesome, size: 18),
+                            icon: const Icon(AppIcons.magic, size: 18),
                             label: const Text('Magic create'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => _edit(null),
-                            icon: const Icon(Icons.person_add_alt, size: 18),
+                            icon: const Icon(AppIcons.addPerson, size: 18),
                             label: const Text('Add learner'),
                           ),
                           OutlinedButton(
@@ -1324,7 +1336,7 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
                           ),
                           OutlinedButton.icon(
                             onPressed: board.rows.isEmpty ? null : _export,
-                            icon: const Icon(Icons.ios_share, size: 18),
+                            icon: const Icon(AppIcons.share, size: 18),
                             label: const Text('Export'),
                           ),
                         ],
@@ -1354,13 +1366,18 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
                                 isDense: true,
                               ),
                               items: [
-                                const DropdownMenuItem(value: '', child: Text('All')),
+                                const DropdownMenuItem(
+                                  value: '',
+                                  child: Text('All'),
+                                ),
                                 for (final name in classes)
-                                  DropdownMenuItem(value: name, child: Text(name)),
+                                  DropdownMenuItem(
+                                    value: name,
+                                    child: Text(name),
+                                  ),
                               ],
-                              onChanged: (value) => setState(
-                                () => classOrGroup = value ?? '',
-                              ),
+                              onChanged: (value) =>
+                                  setState(() => classOrGroup = value ?? ''),
                             ),
                           ),
                           _FilterBox(
@@ -1373,9 +1390,15 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
                                 isDense: true,
                               ),
                               items: [
-                                const DropdownMenuItem(value: '', child: Text('All')),
+                                const DropdownMenuItem(
+                                  value: '',
+                                  child: Text('All'),
+                                ),
                                 for (final name in branches)
-                                  DropdownMenuItem(value: name, child: Text(name)),
+                                  DropdownMenuItem(
+                                    value: name,
+                                    child: Text(name),
+                                  ),
                               ],
                               onChanged: (value) =>
                                   setState(() => branch = value ?? ''),
@@ -1392,8 +1415,14 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
                               ),
                               items: const [
                                 DropdownMenuItem(value: '', child: Text('All')),
-                                DropdownMenuItem(value: 'paid', child: Text('Paid')),
-                                DropdownMenuItem(value: 'due', child: Text('Due')),
+                                DropdownMenuItem(
+                                  value: 'paid',
+                                  child: Text('Paid'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'due',
+                                  child: Text('Due'),
+                                ),
                               ],
                               onChanged: (value) =>
                                   setState(() => feeStatus = value ?? ''),
@@ -1408,10 +1437,9 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
                 Expanded(
                   child: visible.isEmpty
                       ? const AppEmpty(
-                          icon: Icons.groups_outlined,
+                          icon: AppIcons.learners,
                           title: 'No learners yet',
-                          message:
-                              'Magic create fills this table from your classes and groups.',
+                          message: 'Magic create fills this table from your classes and groups.',
                         )
                       : _LearnerGrid(
                           rows: visible,
@@ -1419,13 +1447,13 @@ class _LearnersTableScreenState extends State<LearnersTableScreen> {
                           onOpen: (row) async {
                             final edited = await Navigator.of(context)
                                 .push<LearnerRow>(
-                              MaterialPageRoute(
-                                builder: (_) => LearnerDetailScreen(
-                                  row: row,
-                                  columns: board.columns,
-                                ),
-                              ),
-                            );
+                                  MaterialPageRoute(
+                                    builder: (_) => LearnerDetailScreen(
+                                      row: row,
+                                      columns: board.columns,
+                                    ),
+                                  ),
+                                );
                             if (edited != null) await _edit(edited);
                           },
                         ),
@@ -1737,7 +1765,7 @@ class LearnersMagicScreen extends StatelessWidget {
           const SizedBox(height: 12),
           if (proposed.isEmpty)
             const AppEmpty(
-              icon: Icons.auto_awesome,
+              icon: AppIcons.magic,
               title: 'Nothing new to add',
               message: 'Everyone from your classes and groups is already here.',
             )
@@ -1746,7 +1774,7 @@ class LearnersMagicScreen extends StatelessWidget {
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: () => Navigator.pop(context, proposed),
-              icon: const Icon(Icons.auto_awesome),
+              icon: const Icon(AppIcons.magic),
               label: Text(
                 proposed.length == 1
                     ? 'Add 1 learner'
@@ -1781,7 +1809,10 @@ class _ProposalCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(row.mcId, style: text.labelMedium?.copyWith(color: colors.accent)),
+          Text(
+            row.mcId,
+            style: text.labelMedium?.copyWith(color: colors.accent),
+          ),
           Text(row.name, style: text.titleMedium),
           if (row.phone.isNotEmpty || row.email.isNotEmpty)
             Text(
@@ -1821,9 +1852,8 @@ class _StatusChip extends StatelessWidget {
       ),
       child: Text(
         paid ? 'Paid' : 'Due',
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: paid ? _paidInk : _dueInk,
-        ),
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: paid ? _paidInk : _dueInk),
       ),
     );
   }
@@ -1852,8 +1882,7 @@ class LearnerDetailScreen extends StatelessWidget {
       ('Group', row.groupName),
       ('Branch', row.branchName),
       ('Joined', joinedLabel(row.joinedAt)),
-      for (final column in columns)
-        (column.name, _customLabel(column, row)),
+      for (final column in columns) (column.name, _customLabel(column, row)),
     ];
     return Scaffold(
       backgroundColor: colors.canvas,
@@ -1861,7 +1890,10 @@ class LearnerDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          Text(row.mcId, style: text.labelLarge?.copyWith(color: colors.accent)),
+          Text(
+            row.mcId,
+            style: text.labelLarge?.copyWith(color: colors.accent),
+          ),
           Text(row.name, style: text.headlineSmall),
           const SizedBox(height: 8),
           _StatusChip(paid: row.feeStatus == 'paid'),
@@ -1884,7 +1916,7 @@ class LearnerDetailScreen extends StatelessWidget {
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: () => Navigator.pop(context, row),
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(AppIcons.edit),
             label: const Text('Edit'),
           ),
         ],
@@ -1983,111 +2015,132 @@ class _LearnerRowFormState extends State<LearnerRowForm> {
         ),
         child: SingleChildScrollView(
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              widget.isNew ? 'Add learner' : 'Edit ${widget.row.mcId}',
-              style: text.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: name,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Name'),
-            ),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Phone'),
-            ),
-            TextField(
-              controller: email,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email (optional)'),
-            ),
-            TextField(
-              controller: fee,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Fee amount (₹)'),
-            ),
-            const SizedBox(height: 8),
-            Text('Frequency', style: text.labelLarge),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final item in const [
-                  ('month', 'Monthly'),
-                  ('course', 'Per course'),
-                  ('session', 'Per session'),
-                ])
-                  ChoiceChip(
-                    label: Text(item.$2),
-                    selected: period == item.$1,
-                    onSelected: (_) => setState(() => period = item.$1),
-                  ),
-              ],
-            ),
-            TextField(
-              controller: paid,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Paid this month (₹)'),
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'paid', label: Text('Paid')),
-                ButtonSegment(value: 'due', label: Text('Due')),
-              ],
-              selected: {status},
-              onSelectionChanged: (value) => setState(() => status = value.first),
-            ),
-            TextField(
-              controller: className,
-              decoration: const InputDecoration(labelText: 'Class'),
-            ),
-            TextField(
-              controller: groupName,
-              decoration: const InputDecoration(labelText: 'Group'),
-            ),
-            TextField(
-              controller: branch,
-              decoration: const InputDecoration(labelText: 'Branch'),
-            ),
-            TextField(
-              controller: joined,
-              decoration: const InputDecoration(
-                labelText: 'Joined date',
-                hintText: '2026-06-12',
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.isNew ? 'Add learner' : 'Edit ${widget.row.mcId}',
+                style: text.titleLarge,
               ),
-            ),
-            for (final column in widget.columns) ...[
               const SizedBox(height: 8),
-              _CustomField(
-                column: column,
-                value: custom[column.id] ?? '',
-                onChanged: (value) => setState(() => custom[column.id] = value),
+              TextField(
+                controller: name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(AppIcons.profile),
+                  labelText: 'Name',
+                ),
+              ),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email (optional)',
+                ),
+              ),
+              TextField(
+                controller: fee,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(AppIcons.fees),
+                  labelText: 'Fee amount (₹)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text('Frequency', style: text.labelLarge),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final item in const [
+                    ('month', 'Monthly'),
+                    ('course', 'Per course'),
+                    ('session', 'Per session'),
+                  ])
+                    ChoiceChip(
+                      label: Text(item.$2),
+                      selected: period == item.$1,
+                      onSelected: (_) => setState(() => period = item.$1),
+                    ),
+                ],
+              ),
+              TextField(
+                controller: paid,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Paid this month (₹)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'paid', label: Text('Paid')),
+                  ButtonSegment(value: 'due', label: Text('Due')),
+                ],
+                selected: {status},
+                onSelectionChanged: (value) =>
+                    setState(() => status = value.first),
+              ),
+              TextField(
+                controller: className,
+                decoration: const InputDecoration(labelText: 'Class'),
+              ),
+              TextField(
+                controller: groupName,
+                decoration: const InputDecoration(labelText: 'Group'),
+              ),
+              TextField(
+                controller: branch,
+                decoration: const InputDecoration(labelText: 'Branch'),
+              ),
+              TextField(
+                controller: joined,
+                decoration: const InputDecoration(
+                  labelText: 'Joined date',
+                  hintText: '2026-06-12',
+                ),
+              ),
+              for (final column in widget.columns) ...[
+                const SizedBox(height: 8),
+                _CustomField(
+                  column: column,
+                  value: custom[column.id] ?? '',
+                  onChanged: (value) =>
+                      setState(() => custom[column.id] = value),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  if (!widget.isNew)
+                    TextButton(
+                      onPressed: () => Navigator.pop(
+                        context,
+                        _RowResult(widget.row, deleted: true),
+                      ),
+                      child: const AppActionLabel(
+                        icon: AppIcons.delete,
+                        label: 'Delete',
+                      ),
+                    ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: _save,
+                    child: const AppActionLabel(
+                      icon: AppIcons.save,
+                      label: 'Save',
+                    ),
+                  ),
+                ],
               ),
             ],
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                if (!widget.isNew)
-                  TextButton(
-                    onPressed: () => Navigator.pop(
-                      context,
-                      _RowResult(widget.row, deleted: true),
-                    ),
-                    child: const Text('Delete'),
-                  ),
-                const Spacer(),
-                FilledButton(onPressed: _save, child: const Text('Save')),
-              ],
-            ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -2200,7 +2253,11 @@ class _LearnerColumnsScreenState extends State<LearnerColumnsScreen> {
                 key: ValueKey(columns[index].id),
                 column: columns[index],
                 onRename: (name) => setState(() {
-                  columns = renameLearnerColumn(columns, columns[index].id, name);
+                  columns = renameLearnerColumn(
+                    columns,
+                    columns[index].id,
+                    name,
+                  );
                 }),
                 onUp: index == 0
                     ? null
@@ -2259,16 +2316,14 @@ class _ColumnTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             learnerColumnTypeLabel(column.type),
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: colors.onAccentSoft,
-            ),
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: colors.onAccentSoft),
           ),
           if (column.options.isNotEmpty)
             Text(
               column.options.join(', '),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.muted,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.muted),
             ),
           Row(
             children: [
@@ -2286,7 +2341,7 @@ class _ColumnTile extends StatelessWidget {
               IconButton(
                 tooltip: 'Delete column',
                 onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(AppIcons.delete),
               ),
             ],
           ),

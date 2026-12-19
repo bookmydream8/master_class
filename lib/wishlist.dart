@@ -1,3 +1,5 @@
+import 'app_surfaces.dart';
+
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -57,7 +59,11 @@ class WishlistStore extends ChangeNotifier {
     await prefs.setString('saved_listing_json', jsonEncode(items));
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.isAnonymous) return;
-    final ref = firestore.collection('profiles').doc(user.uid).collection('saved').doc(id);
+    final ref = firestore
+        .collection('profiles')
+        .doc(user.uid)
+        .collection('saved')
+        .doc(id);
     if (ids.contains(id)) {
       await ref.set({
         'listingId': id,
@@ -93,7 +99,9 @@ class WishlistButton extends StatelessWidget {
               child: Icon(
                 saved ? Icons.favorite : Icons.favorite_border,
                 size: 18,
-                color: saved ? const Color(0xFFE11D48) : AppPalette.of(context).ink,
+                color: saved
+                    ? const Color(0xFFE11D48)
+                    : AppPalette.of(context).ink,
               ),
             ),
           ),
@@ -111,7 +119,7 @@ class SavedClassesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Saved classes')),
+      appBar: AppPageBar(title: const Text('Saved classes')),
       bottomNavigationBar: const AppFooter(),
       body: ListenableBuilder(
         listenable: WishlistStore.instance,
@@ -133,7 +141,8 @@ class SavedClassesPage extends StatelessWidget {
                 return AppPageIntro(
                   eyebrow: 'Your shortlist',
                   title: 'Saved classes',
-                  description: '${saved.length} ${saved.length == 1 ? 'class' : 'classes'} ready when you are.',
+                  description:
+                      '${saved.length} ${saved.length == 1 ? 'class' : 'classes'} ready when you are.',
                 );
               }
               final data = saved[index - 1];

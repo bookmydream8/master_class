@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -283,6 +286,7 @@ class _MonthlyFeeDialogState extends State<MonthlyLearnerFeeDialog> {
               enabled: !saving,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
+                prefixIcon: Icon(AppIcons.fees),
                 labelText: 'Fees billed for month (₹)',
               ),
             ),
@@ -291,6 +295,7 @@ class _MonthlyFeeDialogState extends State<MonthlyLearnerFeeDialog> {
               enabled: !saving,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
+                prefixIcon: Icon(AppIcons.fees),
                 labelText: 'Total paid for month (₹)',
               ),
             ),
@@ -352,13 +357,13 @@ class _AcademyMonthlyFeesPageState extends State<AcademyMonthlyFeesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Monthly learner fees')),
+    appBar: AppPageBar(title: const Text('Monthly learner fees')),
     body: Column(
       children: [
         ListTile(
           title: Text(learnerFeeMonth(month)),
           subtitle: Text(widget.branchName),
-          trailing: const Icon(Icons.calendar_month),
+          trailing: const Icon(AppIcons.schedule),
           onTap: () async {
             final chosen = await showDatePicker(
               context: context,
@@ -406,7 +411,7 @@ class _AcademyMonthlyFeesPageState extends State<AcademyMonthlyFeesPage> {
                     onPressed: widget.learners.isEmpty
                         ? null
                         : () => _record(records),
-                    icon: const Icon(Icons.receipt_long),
+                    icon: const Icon(AppIcons.fees),
                     label: const Text('Record learner fees'),
                   ),
                   if (records.isEmpty)

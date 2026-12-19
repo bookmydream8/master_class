@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -52,7 +55,7 @@ class SharePosterButton extends StatelessWidget {
         link: link,
         color: color,
       ),
-      icon: const Icon(Icons.ios_share),
+      icon: const Icon(AppIcons.share),
       label: const Text('Share poster'),
     );
   }
@@ -151,7 +154,8 @@ class _PosterSheetState extends State<_PosterSheet> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => Clipboard.setData(ClipboardData(text: widget.link)),
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: widget.link)),
                   icon: const Icon(Icons.link),
                   label: const Text('Copy link'),
                 ),
@@ -160,7 +164,7 @@ class _PosterSheetState extends State<_PosterSheet> {
               Expanded(
                 child: FilledButton.icon(
                   onPressed: busy ? null : share,
-                  icon: const Icon(Icons.ios_share),
+                  icon: const Icon(AppIcons.share),
                   label: Text(busy ? 'Preparing…' : 'Share'),
                 ),
               ),
@@ -215,7 +219,11 @@ class _PosterCard extends StatelessWidget {
             child: Container(
               color: Colors.white,
               padding: const EdgeInsets.all(6),
-              child: QrImageView(data: link, size: 96, backgroundColor: Colors.white),
+              child: QrImageView(
+                data: link,
+                size: 96,
+                backgroundColor: Colors.white,
+              ),
             ),
           ),
         ],
@@ -225,7 +233,11 @@ class _PosterCard extends StatelessWidget {
 }
 
 class FollowButton extends StatelessWidget {
-  const FollowButton({super.key, required this.masterId, required this.masterName});
+  const FollowButton({
+    super.key,
+    required this.masterId,
+    required this.masterName,
+  });
 
   final String masterId;
   final String masterName;
@@ -233,10 +245,17 @@ class FollowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null || user.isAnonymous || user.uid == masterId || masterId.isEmpty) {
+    if (user == null ||
+        user.isAnonymous ||
+        user.uid == masterId ||
+        masterId.isEmpty) {
       return const SizedBox.shrink();
     }
-    final ref = firestore.collection('profiles').doc(user.uid).collection('following').doc(masterId);
+    final ref = firestore
+        .collection('profiles')
+        .doc(user.uid)
+        .collection('following')
+        .doc(masterId);
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: ref.snapshots(),
       builder: (context, snapshot) {
@@ -245,7 +264,7 @@ class FollowButton extends StatelessWidget {
           onPressed: () => following
               ? unfollowMaster(masterId)
               : followMaster(masterId, masterName),
-          icon: Icon(following ? Icons.check : Icons.person_add_alt),
+          icon: Icon(following ? Icons.check : AppIcons.addPerson),
           label: Text(following ? 'Following' : 'Follow'),
         );
       },
@@ -280,11 +299,18 @@ Future<void> unfollowMaster(String masterId) async {
   if (user == null) return;
   final master = firestore.collection('profiles').doc(masterId);
   await master.collection('followers').doc(user.uid).delete();
-  await firestore.collection('profiles').doc(user.uid).collection('following').doc(masterId).delete();
+  await firestore
+      .collection('profiles')
+      .doc(user.uid)
+      .collection('following')
+      .doc(masterId)
+      .delete();
   await firestore.runTransaction((tx) async {
     final snap = await tx.get(master);
     final count = (snap.data()?['followerCount'] as num?)?.toInt() ?? 0;
-    tx.set(master, {'followerCount': count > 0 ? count - 1 : 0}, SetOptions(merge: true));
+    tx.set(master, {
+      'followerCount': count > 0 ? count - 1 : 0,
+    }, SetOptions(merge: true));
   });
 }
 
@@ -346,7 +372,11 @@ class FollowingSection extends StatelessWidget {
 }
 
 class FollowingRail extends StatelessWidget {
-  const FollowingRail({super.key, required this.listings, required this.onOpen});
+  const FollowingRail({
+    super.key,
+    required this.listings,
+    required this.onOpen,
+  });
 
   final List<Map<String, dynamic>> listings;
   final ValueChanged<Map<String, dynamic>> onOpen;
@@ -385,7 +415,8 @@ class FollowingRail extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   'From masters you follow',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -425,11 +456,14 @@ class FollowerCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (masterId.isEmpty || masterId.startsWith('demo_')) return const SizedBox.shrink();
+    if (masterId.isEmpty || masterId.startsWith('demo_')) {
+      return const SizedBox.shrink();
+    }
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: firestore.collection('profiles').doc(masterId).snapshots(),
       builder: (context, snapshot) {
-        final count = (snapshot.data?.data()?['followerCount'] as num?)?.toInt() ?? 0;
+        final count =
+            (snapshot.data?.data()?['followerCount'] as num?)?.toInt() ?? 0;
         return Text('$count followers');
       },
     );
@@ -462,7 +496,10 @@ class VerificationSubmitButton extends StatelessWidget {
   }
 
   Future<void> _submit(BuildContext context, User user) async {
-    final photo = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70);
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+    );
     if (photo == null) return;
     final file = File(photo.path);
     if (await file.length() > materialByteLimit) {
@@ -476,16 +513,23 @@ class VerificationSubmitButton extends StatelessWidget {
     final ref = FirebaseStorage.instance.ref('verification/${user.uid}/id.jpg');
     await ref.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
     final url = await ref.getDownloadURL();
-    await firestore.collection('profiles').doc(user.uid).collection('verification').doc('request').set({
-      'status': 'pending',
-      'note': 'ID or qualification',
-      'url': url,
-      'ownerId': user.uid,
-      'name': user.displayName ?? '',
-    });
+    await firestore
+        .collection('profiles')
+        .doc(user.uid)
+        .collection('verification')
+        .doc('request')
+        .set({
+          'status': 'pending',
+          'note': 'ID or qualification',
+          'url': url,
+          'ownerId': user.uid,
+          'name': user.displayName ?? '',
+        });
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sent for review. An admin can approve it.')),
+        const SnackBar(
+          content: Text('Sent for review. An admin can approve it.'),
+        ),
       );
     }
   }
@@ -497,14 +541,14 @@ class AdminVerificationPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Verification requests')),
+      appBar: AppPageBar(title: const Text('Verification requests')),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: firestore.collectionGroup('verification').limit(30).snapshots(),
         builder: (context, snapshot) {
           final docs = snapshot.data?.docs ?? [];
           if (docs.isEmpty) {
             return const AppEmpty(
-              icon: Icons.verified_outlined,
+              icon: AppIcons.approve,
               title: 'No requests',
               message: 'Masters submit an ID from Profile.',
             );
@@ -513,14 +557,22 @@ class AdminVerificationPage extends StatelessWidget {
             children: [
               for (final doc in docs)
                 ListTile(
-                  title: Text((doc.data()['name'] ?? doc.reference.parent.parent?.id ?? 'Master').toString()),
+                  title: Text(
+                    (doc.data()['name'] ??
+                            doc.reference.parent.parent?.id ??
+                            'Master')
+                        .toString(),
+                  ),
                   subtitle: Text((doc.data()['status'] ?? '').toString()),
                   trailing: Wrap(
                     spacing: 4,
                     children: [
                       TextButton(
                         onPressed: () => _decide(doc, true),
-                        child: const Text('Approve'),
+                        child: const AppActionLabel(
+                          icon: AppIcons.approve,
+                          label: 'Approve',
+                        ),
                       ),
                       TextButton(
                         onPressed: () => _decide(doc, false),
@@ -536,14 +588,19 @@ class AdminVerificationPage extends StatelessWidget {
     );
   }
 
-  Future<void> _decide(QueryDocumentSnapshot<Map<String, dynamic>> doc, bool approve) async {
+  Future<void> _decide(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    bool approve,
+  ) async {
     final uid = doc.reference.parent.parent?.id;
     await doc.reference.update({
       'status': approve ? 'approved' : 'rejected',
       'ownerId': uid,
     });
     if (uid != null && approve) {
-      await firestore.collection('profiles').doc(uid).update({'verified': true});
+      await firestore.collection('profiles').doc(uid).update({
+        'verified': true,
+      });
     }
   }
 }
@@ -608,7 +665,10 @@ class _MaterialsPageState extends State<MaterialsPage> {
   Future<void> addImage() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-    final photo = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70);
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+    );
     if (photo == null) return;
     final file = File(photo.path);
     final size = await file.length();
@@ -632,9 +692,10 @@ class _MaterialsPageState extends State<MaterialsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final owner = FirebaseAuth.instance.currentUser?.uid == widget.listing['creatorId'];
+    final owner =
+        FirebaseAuth.instance.currentUser?.uid == widget.listing['creatorId'];
     return Scaffold(
-      appBar: AppBar(title: const Text('Class materials')),
+      appBar: AppPageBar(title: const Text('Class materials')),
       body: Column(
         children: [
           if (owner)
@@ -642,23 +703,43 @@ class _MaterialsPageState extends State<MaterialsPage> {
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  TextField(controller: link, decoration: const InputDecoration(labelText: 'Link')),
-                  TextField(controller: note, decoration: const InputDecoration(labelText: 'Note')),
+                  TextField(
+                    controller: link,
+                    decoration: const InputDecoration(labelText: 'Link'),
+                  ),
+                  TextField(
+                    controller: note,
+                    decoration: const InputDecoration(labelText: 'Note'),
+                  ),
                   Wrap(
                     spacing: 8,
                     children: [
-                      TextButton(onPressed: () => addLink('link'), child: const Text('Add link')),
-                      TextButton(onPressed: () => addLink('note'), child: const Text('Add note')),
-                      TextButton(onPressed: addImage, child: const Text('Add image')),
+                      TextButton(
+                        onPressed: () => addLink('link'),
+                        child: const Text('Add link'),
+                      ),
+                      TextButton(
+                        onPressed: () => addLink('note'),
+                        child: const Text('Add note'),
+                      ),
+                      TextButton(
+                        onPressed: addImage,
+                        child: const Text('Add image'),
+                      ),
                     ],
                   ),
-                  const Text('Images and PDFs stay under 10 MB. Only this class can see the list.'),
+                  const Text(
+                    'Images and PDFs stay under 10 MB. Only this class can see the list.',
+                  ),
                 ],
               ),
             ),
           Expanded(
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: folder.orderBy('createdAt', descending: true).limit(40).snapshots(),
+              stream: folder
+                  .orderBy('createdAt', descending: true)
+                  .limit(40)
+                  .snapshots(),
               builder: (context, snapshot) {
                 final docs = snapshot.data?.docs ?? [];
                 return ListView(
@@ -708,9 +789,13 @@ class NextUpCard extends StatelessWidget {
           child: ListTile(
             leading: const HomeIllustration('event', size: 40),
             title: Text('Next up · ${next.title}'),
-            subtitle: Text('${next.start.day}/${next.start.month} · ${next.place}'),
+            subtitle: Text(
+              '${next.start.day}/${next.start.month} · ${next.place}',
+            ),
             onTap: () {
-              final match = listings.where((item) => item['id'] == next.listingId);
+              final match = listings.where(
+                (item) => item['id'] == next.listingId,
+              );
               if (match.isNotEmpty) onOpen(match.first);
             },
           ),
@@ -760,22 +845,31 @@ class _LiveSchedule extends StatelessWidget {
 
   final String uid;
 
-  Future<List<Map<String, dynamic>>> _resolveListings(List<Map<String, dynamic>> records) async {
+  Future<List<Map<String, dynamic>>> _resolveListings(
+    List<Map<String, dynamic>> records,
+  ) async {
     final unique = <String, Map<String, dynamic>>{};
     for (final record in records) {
       final id = (record['id'] ?? record['listingId'] ?? '').toString();
       if (id.isNotEmpty) unique.putIfAbsent(id, () => record);
     }
-    return Future.wait(unique.entries.map((entry) async {
-      if (entry.value['creatorId'] == uid) return entry.value;
-      try {
-        final listing = await firestore.collection('listings').doc(entry.key).get();
-        if (listing.exists) return {...entry.value, ...listing.data()!, 'id': entry.key};
-      } catch (_) {
-        // Retain the saved schedule when offline.
-      }
-      return entry.value;
-    }));
+    return Future.wait(
+      unique.entries.map((entry) async {
+        if (entry.value['creatorId'] == uid) return entry.value;
+        try {
+          final listing = await firestore
+              .collection('listings')
+              .doc(entry.key)
+              .get();
+          if (listing.exists) {
+            return {...entry.value, ...listing.data()!, 'id': entry.key};
+          }
+        } catch (_) {
+          // Retain the saved schedule when offline.
+        }
+        return entry.value;
+      }),
+    );
   }
 
   @override
@@ -804,7 +898,7 @@ class _LiveSchedule extends StatelessWidget {
                     ownSnap.data == null &&
                     joinedSnap.data == null) {
                   return Scaffold(
-                    appBar: AppBar(title: const Text('My schedule')),
+                    appBar: AppPageBar(title: const Text('My schedule')),
                     bottomNavigationBar: const AppFooter(),
                     body: Padding(
                       padding: const EdgeInsets.all(16),
@@ -819,10 +913,11 @@ class _LiveSchedule extends StatelessWidget {
                     {...doc.data(), 'id': doc.id, 'listingId': doc.id},
                   for (final doc in interestSnap.data?.docs ?? [])
                     {
-                      'id': (doc.data()['listingId'] ??
-                              doc.reference.parent.parent?.id ??
-                              '')
-                          .toString(),
+                      'id':
+                          (doc.data()['listingId'] ??
+                                  doc.reference.parent.parent?.id ??
+                                  '')
+                              .toString(),
                       'title': (doc.data()['listingTitle'] ?? 'Class')
                           .toString(),
                       'schedule': (doc.data()['schedule'] ?? '').toString(),
@@ -832,7 +927,8 @@ class _LiveSchedule extends StatelessWidget {
                 return FutureBuilder<List<Map<String, dynamic>>>(
                   future: _resolveListings(listings),
                   builder: (context, snapshot) => _ScheduleBody(
-                    listings: snapshot.data ?? listings, liveUid: uid,
+                    listings: snapshot.data ?? listings,
+                    liveUid: uid,
                   ),
                 );
               },
@@ -859,11 +955,13 @@ class _ScheduleBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final camps = scheduleSummerCamps(listings);
-    final ordinary = listings.where((item) => item['is_summer_camp'] != true).toList();
+    final ordinary = listings
+        .where((item) => item['is_summer_camp'] != true)
+        .toList();
     final week = weekSchedule(ordinary, now, currentWeekOnly: false);
     final undated = undatedOwnTitles(ordinary);
     return Scaffold(
-      appBar: AppBar(title: const Text('My schedule')),
+      appBar: AppPageBar(title: const Text('My schedule')),
       bottomNavigationBar: const AppFooter(),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -871,8 +969,11 @@ class _ScheduleBody extends StatelessWidget {
           if (liveUid != null) AcademyScheduleSection(uid: liveUid!),
           if (liveUid == null && academies.isNotEmpty) ...[
             Text('Academies', style: Theme.of(context).textTheme.titleLarge),
-            TextButton.icon(icon: const Icon(Icons.add), label: const Text('Add new academy'),
-              onPressed: () => createAcademyFromSchedule(context)),
+            TextButton.icon(
+              icon: const Icon(Icons.add),
+              label: const Text('Add new academy'),
+              onPressed: () => createAcademyFromSchedule(context),
+            ),
           ],
           for (final academy in academies)
             AcademyScheduleCard(
@@ -886,17 +987,31 @@ class _ScheduleBody extends StatelessWidget {
             Text('Summer Camps', style: Theme.of(context).textTheme.titleLarge),
             for (final camp in camps)
               ListTile(
-                leading: const Icon(Icons.wb_sunny_outlined),
+                leading: const Icon(AppIcons.summerCamp),
                 title: Text((camp['title'] ?? 'Summer camp').toString()),
-                subtitle: Text([
-                  if (listingStart(camp) != null) asIst(listingStart(camp)!).toIso8601String().substring(0, 16).replaceFirst('T', ' '),
-                  if ((camp['city'] ?? '').toString().isNotEmpty) camp['city'].toString(),
-                ].join(' · ')),
+                subtitle: Text(
+                  [
+                    if (listingStart(camp) != null)
+                      asIst(listingStart(camp)!)
+                          .toIso8601String()
+                          .substring(0, 16)
+                          .replaceFirst('T', ' '),
+                    if ((camp['city'] ?? '').toString().isNotEmpty)
+                      camp['city'].toString(),
+                  ].join(' · '),
+                ),
                 onTap: () => showMasterClassDetails(context, camp),
               ),
           ],
-          Text('Classes, Events & Competitions', style: Theme.of(context).textTheme.titleLarge),
-          if (week.isEmpty && undated.isEmpty && camps.isEmpty && academies.isEmpty && liveUid == null)
+          Text(
+            'Classes, Events & Competitions',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          if (week.isEmpty &&
+              undated.isEmpty &&
+              camps.isEmpty &&
+              academies.isEmpty &&
+              liveUid == null)
             const Text(
               'Nothing on the schedule yet. New classes and enrolments show up here.',
             ),
@@ -904,8 +1019,12 @@ class _ScheduleBody extends StatelessWidget {
             ListTile(
               title: Text(item.title),
               onTap: () {
-                final matches = ordinary.where((data) => (data['id'] ?? data['listingId']) == item.listingId);
-                if (matches.isNotEmpty) showMasterClassDetails(context, matches.first);
+                final matches = ordinary.where(
+                  (data) => (data['id'] ?? data['listingId']) == item.listingId,
+                );
+                if (matches.isNotEmpty) {
+                  showMasterClassDetails(context, matches.first);
+                }
               },
               subtitle: Text(
                 '${asIst(item.start).day}/${asIst(item.start).month}/${asIst(item.start).year} ${asIst(item.start).hour.toString().padLeft(2, '0')}:${asIst(item.start).minute.toString().padLeft(2, '0')} · ${item.place}',
@@ -959,10 +1078,9 @@ class ChatButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => ChatPage(listing: listing)),
-      ),
-      icon: const Icon(Icons.chat_bubble_outline),
+      onPressed: () => Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => ChatPage(listing: listing))),
+      icon: const Icon(AppIcons.messages),
       label: const Text('Message'),
     );
   }
@@ -1007,7 +1125,11 @@ class _ChatPageState extends State<ChatPage> {
     if (user == null) return;
     final body = text.text.trim();
     if (body.isEmpty && imageUrl.isEmpty) return;
-    final chat = firestore.collection('listings').doc(listingId).collection('chats').doc(chatId);
+    final chat = firestore
+        .collection('listings')
+        .doc(listingId)
+        .collection('chats')
+        .doc(chatId);
     await chat.set({
       'listingId': listingId,
       'batchId': widget.batchId,
@@ -1025,10 +1147,12 @@ class _ChatPageState extends State<ChatPage> {
     final user = FirebaseAuth.instance.currentUser;
     final other = (widget.listing['creatorId'] ?? '').toString();
     if (user == null || other.isEmpty || other == user.uid) return;
-    await firestore.collection('profiles').doc(user.uid).collection('blocks').doc(other).set({
-      'userId': other,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    await firestore
+        .collection('profiles')
+        .doc(user.uid)
+        .collection('blocks')
+        .doc(other)
+        .set({'userId': other, 'createdAt': FieldValue.serverTimestamp()});
   }
 
   Future<void> report() async {
@@ -1041,14 +1165,15 @@ class _ChatPageState extends State<ChatPage> {
       'listingId': listingId,
     });
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report sent.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Report sent.')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppPageBar(
         title: Text(widget.batchId.isEmpty ? 'Message' : 'Batch chat'),
         actions: [
           IconButton(onPressed: report, icon: const Icon(Icons.flag_outlined)),
@@ -1059,7 +1184,10 @@ class _ChatPageState extends State<ChatPage> {
         children: [
           Expanded(
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: messages.orderBy('createdAt', descending: true).limit(30).snapshots(),
+              stream: messages
+                  .orderBy('createdAt', descending: true)
+                  .limit(30)
+                  .snapshots(),
               builder: (context, snapshot) {
                 final docs = snapshot.data?.docs ?? [];
                 return ListView.builder(
@@ -1082,7 +1210,10 @@ class _ChatPageState extends State<ChatPage> {
               children: [
                 IconButton(
                   onPressed: () async {
-                    final photo = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 60);
+                    final photo = await ImagePicker().pickImage(
+                      source: ImageSource.gallery,
+                      imageQuality: 60,
+                    );
                     if (photo == null) return;
                     final user = FirebaseAuth.instance.currentUser;
                     if (user == null) return;
@@ -1091,13 +1222,21 @@ class _ChatPageState extends State<ChatPage> {
                     final storage = FirebaseStorage.instance.ref(
                       'chat_images/$listingId/${user.uid}/${DateTime.now().millisecondsSinceEpoch}.jpg',
                     );
-                    await storage.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
+                    await storage.putFile(
+                      file,
+                      SettableMetadata(contentType: 'image/jpeg'),
+                    );
                     final url = await storage.getDownloadURL();
                     await send(imageUrl: url);
                   },
                   icon: const Icon(Icons.image_outlined),
                 ),
-                Expanded(child: TextField(controller: text, decoration: const InputDecoration(hintText: 'Message'))),
+                Expanded(
+                  child: TextField(
+                    controller: text,
+                    decoration: const InputDecoration(hintText: 'Message'),
+                  ),
+                ),
                 IconButton(onPressed: send, icon: const Icon(Icons.send)),
               ],
             ),
@@ -1115,9 +1254,9 @@ class GalleryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => GalleryPage(listing: listing)),
-      ),
+      onPressed: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => GalleryPage(listing: listing))),
       icon: const Icon(Icons.photo_library_outlined),
       label: const Text('Student gallery'),
     );
@@ -1131,23 +1270,35 @@ class GalleryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final listingId = (listing['id'] ?? '').toString();
-    final master = FirebaseAuth.instance.currentUser?.uid == listing['creatorId'];
-    final folder = firestore.collection('listings').doc(listingId).collection('gallery');
-    final query = master ? folder.limit(30) : folder.where('hidden', isEqualTo: false).limit(30);
+    final master =
+        FirebaseAuth.instance.currentUser?.uid == listing['creatorId'];
+    final folder = firestore
+        .collection('listings')
+        .doc(listingId)
+        .collection('gallery');
+    final query = master
+        ? folder.limit(30)
+        : folder.where('hidden', isEqualTo: false).limit(30);
     return Scaffold(
-      appBar: AppBar(title: const Text('Student work')),
+      appBar: AppPageBar(title: const Text('Student work')),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
           final user = FirebaseAuth.instance.currentUser;
           if (user == null) return;
-          final photo = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 60);
+          final photo = await ImagePicker().pickImage(
+            source: ImageSource.gallery,
+            imageQuality: 60,
+          );
           if (photo == null) return;
           final file = File(photo.path);
           if (await file.length() > 8 * 1024 * 1024) return;
           final storage = FirebaseStorage.instance.ref(
             'class_gallery/$listingId/${user.uid}/${DateTime.now().millisecondsSinceEpoch}.jpg',
           );
-          await storage.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
+          await storage.putFile(
+            file,
+            SettableMetadata(contentType: 'image/jpeg'),
+          );
           final url = await storage.getDownloadURL();
           await folder.add({
             'authorId': user.uid,
@@ -1167,7 +1318,7 @@ class GalleryPage extends StatelessWidget {
             );
           }
         },
-        child: const Icon(Icons.add_a_photo),
+        child: const Icon(AppIcons.camera),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: query.snapshots(),
@@ -1178,16 +1329,22 @@ class GalleryPage extends StatelessWidget {
               for (final doc in docs)
                 ListTile(
                   title: Text((doc.data()['caption'] ?? '').toString()),
-                  subtitle: Text((doc.data()['url'] ?? '').toString(), maxLines: 1),
+                  subtitle: Text(
+                    (doc.data()['url'] ?? '').toString(),
+                    maxLines: 1,
+                  ),
                   trailing: master
                       ? TextButton(
-                          onPressed: () => doc.reference.update({'hidden': true}),
+                          onPressed: () =>
+                              doc.reference.update({'hidden': true}),
                           child: const Text('Hide'),
                         )
                       : IconButton(
                           icon: const Icon(Icons.favorite_border),
                           onPressed: () => doc.reference.update({
-                            'likes': ((doc.data()['likes'] as num?)?.toInt() ?? 0) + 1,
+                            'likes':
+                                ((doc.data()['likes'] as num?)?.toInt() ?? 0) +
+                                1,
                           }),
                         ),
                 ),
@@ -1253,35 +1410,52 @@ class SessionRequestButton extends StatelessWidget {
               initialValue: kind,
               items: const [
                 DropdownMenuItem(value: 'cancel', child: Text('Cancel')),
-                DropdownMenuItem(value: 'reschedule', child: Text('Reschedule')),
+                DropdownMenuItem(
+                  value: 'reschedule',
+                  child: Text('Reschedule'),
+                ),
               ],
               onChanged: (value) => kind = value ?? 'cancel',
             ),
-            TextField(controller: note, decoration: const InputDecoration(labelText: 'Note')),
+            TextField(
+              controller: note,
+              decoration: const InputDecoration(labelText: 'Note'),
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Close')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Send')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Close'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Send'),
+          ),
         ],
       ),
     );
     if (ok != true) return;
     final listingId = (listing['id'] ?? '').toString();
-    await firestore.collection('listings').doc(listingId).collection('sessionRequests').add({
-      'userId': user.uid,
-      'userName': user.displayName ?? 'Learner',
-      'status': 'pending',
-      'kind': kind,
-      'note': note.text.trim(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    await firestore
+        .collection('listings')
+        .doc(listingId)
+        .collection('sessionRequests')
+        .add({
+          'userId': user.uid,
+          'userName': user.displayName ?? 'Learner',
+          'status': 'pending',
+          'kind': kind,
+          'note': note.text.trim(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
     final master = (listing['creatorId'] ?? '').toString();
     if (master.isNotEmpty) {
       await postInboxNote(
         userId: master,
         title: 'Session ${kind == 'cancel' ? 'cancellation' : 'reschedule'}',
-        body: '${user.displayName ?? 'A learner'} asked to $kind ${(listing['title'] ?? 'a class')}.',
+        body:
+            '${user.displayName ?? 'A learner'} asked to $kind ${(listing['title'] ?? 'a class')}.',
         kind: 'session_change',
       );
     }
@@ -1316,7 +1490,10 @@ class SessionRequestList extends StatelessWidget {
                         children: [
                           TextButton(
                             onPressed: () => _set(doc, 'approved'),
-                            child: const Text('Approve'),
+                            child: const AppActionLabel(
+                              icon: AppIcons.approve,
+                              label: 'Approve',
+                            ),
                           ),
                           TextButton(
                             onPressed: () => _set(doc, 'declined'),
@@ -1332,7 +1509,10 @@ class SessionRequestList extends StatelessWidget {
     );
   }
 
-  Future<void> _set(QueryDocumentSnapshot<Map<String, dynamic>> doc, String status) async {
+  Future<void> _set(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    String status,
+  ) async {
     await doc.reference.update({'status': status});
     final uid = (doc.data()['userId'] ?? '').toString();
     if (uid.isEmpty) return;
@@ -1384,12 +1564,23 @@ Future<int?> lookupCouponDiscount({
   );
 }
 
-Future<void> redeemCoupon({required String listingId, required String code}) async {
+Future<void> redeemCoupon({
+  required String listingId,
+  required String code,
+}) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
   final id = code.trim().toUpperCase();
-  final use = firestore.collection('listings').doc(listingId).collection('couponUses').doc(user.uid);
-  final coupon = firestore.collection('listings').doc(listingId).collection('coupons').doc(id);
+  final use = firestore
+      .collection('listings')
+      .doc(listingId)
+      .collection('couponUses')
+      .doc(user.uid);
+  final coupon = firestore
+      .collection('listings')
+      .doc(listingId)
+      .collection('coupons')
+      .doc(id);
   await use.set({'userId': user.uid, 'code': id, 'counted': false});
   await firestore.runTransaction((tx) async {
     final snap = await tx.get(coupon);
@@ -1480,7 +1671,10 @@ class CouponEditor extends StatelessWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: code, decoration: const InputDecoration(labelText: 'Code')),
+            TextField(
+              controller: code,
+              decoration: const InputDecoration(labelText: 'Code'),
+            ),
             TextField(
               controller: value,
               keyboardType: TextInputType.number,
@@ -1497,21 +1691,32 @@ class CouponEditor extends StatelessWidget {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const AppActionLabel(icon: AppIcons.save, label: 'Save'),
+          ),
         ],
       ),
     );
     if (ok != true || code.text.trim().isEmpty) return;
     final now = DateTime.now();
-    await firestore.collection('listings').doc(listingId).collection('coupons').doc(code.text.trim().toUpperCase()).set({
-      'kind': kind,
-      'value': int.tryParse(value.text.trim()) ?? 10,
-      'used': 0,
-      'limit': 50,
-      'starts': Timestamp.fromDate(now),
-      'ends': Timestamp.fromDate(now.add(const Duration(days: 30))),
-    });
+    await firestore
+        .collection('listings')
+        .doc(listingId)
+        .collection('coupons')
+        .doc(code.text.trim().toUpperCase())
+        .set({
+          'kind': kind,
+          'value': int.tryParse(value.text.trim()) ?? 10,
+          'used': 0,
+          'limit': 50,
+          'starts': Timestamp.fromDate(now),
+          'ends': Timestamp.fromDate(now.add(const Duration(days: 30))),
+        });
     code.dispose();
     value.dispose();
   }
@@ -1522,4 +1727,5 @@ String categoryColorHex(Map<String, dynamic> data) {
   return '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
 }
 
-bool isVerifiedListing(Map<String, dynamic> data) => data['verifiedMaster'] == true;
+bool isVerifiedListing(Map<String, dynamic> data) =>
+    data['verifiedMaster'] == true;

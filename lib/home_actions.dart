@@ -1,9 +1,12 @@
+import 'app_icons.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 // The triangle hit box keeps a private field so callers can say pointUp.
 
 import 'app_theme.dart';
+import 'app_surfaces.dart';
 
 /// Embossed circle used by Home actions such as Academy.
 class EmbossedCircleButton extends StatelessWidget {
@@ -14,6 +17,7 @@ class EmbossedCircleButton extends StatelessWidget {
     required this.color,
     required this.onTap,
     this.tooltip,
+    this.selected = false,
   });
 
   final String label;
@@ -21,57 +25,50 @@ class EmbossedCircleButton extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
   final String? tooltip;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final button = SizedBox(
-      width: 76.8, height: 76.8,
+      width: 76.8,
+      height: 76.8,
       child: Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 76.8,
-          height: 76.8,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: .72)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x2E1A1A1A),
-                offset: Offset(4, 5),
-                blurRadius: 9,
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 76.8,
+            height: 76.8,
+            decoration: AppDesign.embossed(color: color, circle: true).copyWith(
+              border: Border.all(
+                color: selected
+                    ? const Color(0xFFD66A24)
+                    : Colors.white.withValues(alpha: .85),
+                width: selected ? 2.5 : 1.5,
               ),
-              BoxShadow(
-                color: Colors.white70,
-                offset: Offset(-3, -3),
-                blurRadius: 7,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: Colors.black, size: 26),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Colors.black,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 9.5,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: Colors.black, size: 26),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Colors.black,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 9.5,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
     if (tooltip == null) return button;
     return Tooltip(message: tooltip!, child: button);
@@ -114,7 +111,7 @@ class HomeActionTriangle extends StatelessWidget {
     final actions = [
       HomeAction(
         label: 'Classes',
-        icon: Icons.auto_stories_rounded,
+        icon: AppIcons.classes,
         color: const Color(0xFF2476D3),
         ink: Colors.white,
         pointUp: true,
@@ -397,13 +394,9 @@ Future<void> openPostChooser(
             Text('Post', style: Theme.of(sheetContext).textTheme.titleLarge),
             const SizedBox(height: 12),
             for (final entry in const [
-              ('physical', 'Post a Class', Icons.school_outlined),
-              ('event', 'Post an Event', Icons.event_outlined),
-              (
-                'competition',
-                'Post a Competition',
-                Icons.emoji_events_outlined,
-              ),
+              ('physical', 'Post a Class', AppIcons.teacher),
+              ('event', 'Post an Event', AppIcons.events),
+              ('competition', 'Post a Competition', AppIcons.competitions),
             ])
               ListTile(
                 contentPadding: EdgeInsets.zero,

@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -103,7 +105,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                     )
                   : Icon(
                       bytes == null
-                          ? Icons.add_a_photo_outlined
+                          ? AppIcons.camera
                           : Icons.photo_library_outlined,
                     ),
               label: Text(bytes == null ? 'Add photo' : 'Change photo'),
@@ -111,7 +113,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
             if (bytes != null)
               TextButton.icon(
                 onPressed: busy ? null : _remove,
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(AppIcons.delete),
                 label: const Text('Remove'),
               ),
           ],

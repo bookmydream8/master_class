@@ -50,10 +50,16 @@ Future<void> publishMemberId(User user, String mcId) async {
 }
 
 class McIdBanner extends StatelessWidget {
-  const McIdBanner({super.key, required this.mcId, this.compact = false});
+  const McIdBanner({
+    super.key,
+    required this.mcId,
+    this.compact = false,
+    this.compactFontScale = 1,
+  });
 
   final String mcId;
   final bool compact;
+  final double compactFontScale;
 
   @override
   Widget build(BuildContext context) {
@@ -66,9 +72,8 @@ class McIdBanner extends StatelessWidget {
         onTap: () async {
           await Clipboard.setData(ClipboardData(text: mcId));
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('MC ID copied')),
-            );
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('MC ID copied')));
           }
         },
         borderRadius: BorderRadius.circular(compact ? 12 : 18),
@@ -80,7 +85,11 @@ class McIdBanner extends StatelessWidget {
           child: Row(
             mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
             children: [
-              Icon(Icons.badge_outlined, color: colors.onAccentSoft, size: compact ? 16 : 22),
+              Icon(
+                Icons.badge_outlined,
+                color: colors.onAccentSoft,
+                size: compact ? 16 : 22,
+              ),
               const SizedBox(width: 8),
               if (!compact)
                 Expanded(
@@ -96,7 +105,9 @@ class McIdBanner extends StatelessWidget {
                       ),
                       Text(
                         mcId,
-                        style: text.headlineSmall?.copyWith(color: colors.onAccentSoft),
+                        style: text.headlineSmall?.copyWith(
+                          color: colors.onAccentSoft,
+                        ),
                       ),
                     ],
                   ),
@@ -104,9 +115,17 @@ class McIdBanner extends StatelessWidget {
               else
                 Text(
                   mcId,
-                  style: text.labelLarge?.copyWith(color: colors.onAccentSoft),
+                  style: text.labelLarge?.copyWith(
+                    color: colors.onAccentSoft,
+                    fontSize:
+                        (text.labelLarge?.fontSize ?? 14) * compactFontScale,
+                  ),
                 ),
-              Icon(Icons.copy_rounded, color: colors.onAccentSoft, size: compact ? 16 : 20),
+              Icon(
+                Icons.copy_rounded,
+                color: colors.onAccentSoft,
+                size: compact ? 16 : 20,
+              ),
             ],
           ),
         ),

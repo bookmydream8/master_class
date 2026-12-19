@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,7 +85,7 @@ class UpiIdCard extends StatelessWidget {
                   Uri.parse(link),
                   mode: LaunchMode.externalApplication,
                 ),
-                icon: const Icon(Icons.payments_outlined),
+                icon: const Icon(AppIcons.salary),
                 label: const Text('Open UPI app'),
               ),
             ],
@@ -236,9 +238,11 @@ class UpiPayPanel extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: () => _pay(context),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
+            icon: const Icon(AppIcons.finance),
             label: Text(
-              fee.utrStatus == 'submitted' ? 'UTR sent · pay again' : 'Pay via UPI',
+              fee.utrStatus == 'submitted'
+                  ? 'UTR sent · pay again'
+                  : 'Pay via UPI',
             ),
           ),
         ),

@@ -1,7 +1,10 @@
+import 'app_icons.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'member_id.dart';
+
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
@@ -11,7 +14,11 @@ import 'firestore_database.dart';
 import 'seed/bangalore_demo.dart';
 
 class LearnerBadge {
-  const LearnerBadge({required this.title, required this.detail, required this.earned});
+  const LearnerBadge({
+    required this.title,
+    required this.detail,
+    required this.earned,
+  });
 
   final String title;
   final String detail;
@@ -19,7 +26,11 @@ class LearnerBadge {
 }
 
 class _Progress {
-  const _Progress({required this.classesJoined, required this.bestStreak, required this.completed});
+  const _Progress({
+    required this.classesJoined,
+    required this.bestStreak,
+    required this.completed,
+  });
 
   final int classesJoined;
   final int bestStreak;
@@ -34,14 +45,20 @@ Future<_Progress> _loadLearnerProgress(String mcId) async {
     final catalogue = bangaloreDemoListings();
     final demo = ClassRosterStore.instance;
     for (final entry in demo.demoRosters.entries) {
-      final matches = entry.value.enrollments.where((item) => item.mcId == mcId).toList();
+      final matches = entry.value.enrollments
+          .where((item) => item.mcId == mcId)
+          .toList();
       if (matches.isEmpty) continue;
       joined += 1;
       final roster = entry.value;
       final family = matches.first;
       final listing = catalogue.where((item) => item['id'] == entry.key);
-      final title = listing.isEmpty ? 'Class' : (listing.first['title'] ?? 'Class').toString();
-      final master = listing.isEmpty ? 'Master' : (listing.first['creatorName'] ?? 'Master').toString();
+      final title = listing.isEmpty
+          ? 'Class'
+          : (listing.first['title'] ?? 'Class').toString();
+      final master = listing.isEmpty
+          ? 'Master'
+          : (listing.first['creatorName'] ?? 'Master').toString();
       for (final person in family.attendees) {
         final key = family.keyFor(person);
         var streak = 0;
@@ -56,7 +73,11 @@ Future<_Progress> _loadLearnerProgress(String mcId) async {
           }
         }
         if (allPresent) {
-          completed.add((title: title, master: master, date: roster.sessionDates.last));
+          completed.add((
+            title: title,
+            master: master,
+            date: roster.sessionDates.last,
+          ));
         }
       }
     }
@@ -64,17 +85,26 @@ Future<_Progress> _loadLearnerProgress(String mcId) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user != null && !user.isAnonymous && mcId.isNotEmpty) {
     try {
-      final snap = await firestore.collectionGroup('enrollments').where('mcId', isEqualTo: mcId).get();
+      final snap = await firestore
+          .collectionGroup('enrollments')
+          .where('mcId', isEqualTo: mcId)
+          .get();
       joined += snap.docs.length;
     } catch (_) {}
   }
-  return _Progress(classesJoined: joined, bestStreak: best, completed: completed);
+  return _Progress(
+    classesJoined: joined,
+    bestStreak: best,
+    completed: completed,
+  );
 }
 
 List<LearnerBadge> _badgesFor(_Progress progress) => [
   LearnerBadge(
     title: 'First class',
-    detail: progress.classesJoined > 0 ? 'You joined a class' : 'Join your first class',
+    detail: progress.classesJoined > 0
+        ? 'You joined a class'
+        : 'Join your first class',
     earned: progress.classesJoined >= 1,
   ),
   LearnerBadge(
@@ -130,7 +160,11 @@ class _LearnerBadgesCardState extends State<LearnerBadgesCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('BADGES', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.muted, letterSpacing: 1)),
+          Text(
+            'BADGES',
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.muted, letterSpacing: 1),
+          ),
           const SizedBox(height: 8),
           if (current == null)
             const LinearProgressIndicator()
@@ -165,11 +199,17 @@ Future<void> shareCertificate({
         child: pw.Column(
           mainAxisAlignment: pw.MainAxisAlignment.center,
           children: [
-            pw.Text('Master Class', style: pw.TextStyle(fontSize: 28, fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              'Master Class',
+              style: pw.TextStyle(fontSize: 28, fontWeight: pw.FontWeight.bold),
+            ),
             pw.SizedBox(height: 12),
             pw.Text('Certificate of completion'),
             pw.SizedBox(height: 28),
-            pw.Text(learnerName, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              learnerName,
+              style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+            ),
             pw.Text(mcId),
             pw.SizedBox(height: 16),
             pw.Text('finished'),
@@ -243,14 +283,20 @@ class _CertificateButtonState extends State<CertificateButton> {
   @override
   Widget build(BuildContext context) {
     final listingId = (widget.listing['id'] ?? '').toString();
-    if (!listingId.startsWith('demo_') || mcId.isEmpty) return const SizedBox.shrink();
+    if (!listingId.startsWith('demo_') || mcId.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final roster = ClassRosterStore.instance.demoRosters[listingId];
     if (roster == null) return const SizedBox.shrink();
     final family = roster.enrollments.where((item) => item.mcId == mcId);
-    if (family.isEmpty || roster.sessionDates.isEmpty) return const SizedBox.shrink();
+    if (family.isEmpty || roster.sessionDates.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final finished = family.first.attendees.any((person) {
       final key = family.first.keyFor(person);
-      return roster.sessionDates.every((date) => roster.marks[date]?[key] == 'present');
+      return roster.sessionDates.every(
+        (date) => roster.marks[date]?[key] == 'present',
+      );
     });
     if (!finished) return const SizedBox.shrink();
     return Padding(
@@ -263,7 +309,7 @@ class _CertificateButtonState extends State<CertificateButton> {
           masterName: (widget.listing['creatorName'] ?? 'Master').toString(),
           date: roster.sessionDates.last,
         ),
-        icon: const Icon(Icons.workspace_premium_outlined),
+        icon: const Icon(AppIcons.certificate),
         label: const Text('Certificate'),
       ),
     );

@@ -1,3 +1,5 @@
+import 'app_surfaces.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -36,14 +38,20 @@ class AcademyBranchChoice {
 }
 
 /// Active teacher documents block a second add. A missing or left record does not.
-bool teacherRecordBlocksAdd(Map<String, dynamic>? data, {required bool exists}) {
+bool teacherRecordBlocksAdd(
+  Map<String, dynamic>? data, {
+  required bool exists,
+}) {
   if (!exists || data == null) return false;
   final status = (data['status'] ?? 'active').toString();
   return status != 'left';
 }
 
 /// Name search uses the same master filter as the Masters page.
-List<PublicMaster> mastersForTeacherSearch(List<PublicMaster> all, String query) {
+List<PublicMaster> mastersForTeacherSearch(
+  List<PublicMaster> all,
+  String query,
+) {
   return filterMasters(all, query: query);
 }
 
@@ -115,7 +123,10 @@ class _AddTeacherPageState extends State<AddTeacherPage> {
 
   Future<void> _load() async {
     try {
-      final cards = await firestore.collection('master_profiles').limit(200).get();
+      final cards = await firestore
+          .collection('master_profiles')
+          .limit(200)
+          .get();
       final places = await firestore
           .collection('academies')
           .doc(widget.academyId)
@@ -147,12 +158,9 @@ class _AddTeacherPageState extends State<AddTeacherPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add teacher')),
+      appBar: AppPageBar(title: const Text('Add teacher')),
       body: loadError != null
-          ? Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(loadError!),
-            )
+          ? Padding(padding: const EdgeInsets.all(16), child: Text(loadError!))
           : AddTeacherForm(
               masters: masters,
               branches: branches,
@@ -165,9 +173,8 @@ class _AddTeacherPageState extends State<AddTeacherPage> {
                   );
                   if (!context.mounted) return;
                   if (blocked != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(blocked)),
-                    );
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(blocked)));
                     return;
                   }
                   Navigator.of(context).pop();
@@ -250,7 +257,9 @@ class _AddTeacherFormState extends State<AddTeacherForm> {
 
   Map<String, int> get hours {
     if (days.isEmpty) return const {};
-    final count = hoursEachDay < 1 ? 1 : (hoursEachDay > 12 ? 12 : hoursEachDay);
+    final count = hoursEachDay < 1
+        ? 1
+        : (hoursEachDay > 12 ? 12 : hoursEachDay);
     return {for (final day in days) day: count};
   }
 
@@ -293,7 +302,8 @@ class _AddTeacherFormState extends State<AddTeacherForm> {
         if (query.text.trim().isEmpty)
           Text(
             'Search the master list, or enter an MC ID.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.muted),
           )
         else if (matches.isEmpty)
           const Text('No master matches that search.')
@@ -330,7 +340,9 @@ class _AddTeacherFormState extends State<AddTeacherForm> {
         TextField(
           controller: salary,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Monthly salary (optional)'),
+          decoration: const InputDecoration(
+            labelText: 'Monthly salary (optional)',
+          ),
         ),
         const SizedBox(height: 12),
         Text('Hours', style: Theme.of(context).textTheme.titleSmall),
@@ -338,7 +350,15 @@ class _AddTeacherFormState extends State<AddTeacherForm> {
         Wrap(
           spacing: 8,
           children: [
-            for (final day in const ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+            for (final day in const [
+              'mon',
+              'tue',
+              'wed',
+              'thu',
+              'fri',
+              'sat',
+              'sun',
+            ])
               FilterChip(
                 label: Text(day),
                 selected: days.contains(day),
@@ -361,7 +381,9 @@ class _AddTeacherFormState extends State<AddTeacherForm> {
                 DropdownMenuItem(value: hour, child: Text('$hour h')),
             ],
             onChanged: (value) => setState(() => hoursEachDay = value ?? 1),
-            decoration: const InputDecoration(labelText: 'Hours on each selected day'),
+            decoration: const InputDecoration(
+              labelText: 'Hours on each selected day',
+            ),
           ),
         ],
         const SizedBox(height: 16),
@@ -390,7 +412,10 @@ Future<String> markTeacherInviteAccepted({
   var directory = masters;
   if (person == null && directory.isEmpty) {
     try {
-      final cards = await firestore.collection('master_profiles').limit(200).get();
+      final cards = await firestore
+          .collection('master_profiles')
+          .limit(200)
+          .get();
       directory = [
         for (final doc in cards.docs) publicMasterFromMap(doc.id, doc.data()),
       ];

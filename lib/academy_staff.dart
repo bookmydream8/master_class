@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -702,7 +704,10 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
         TextField(
           controller: name,
           maxLength: 120,
-          decoration: const InputDecoration(labelText: 'Branch name'),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(AppIcons.branch),
+            labelText: 'Branch name',
+          ),
           onChanged: (_) => setState(() {}),
         ),
         TextField(
@@ -820,7 +825,7 @@ class BranchListPreview extends StatelessWidget {
           Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
-              leading: const Icon(Icons.location_city_outlined),
+              leading: const Icon(AppIcons.city),
               title: Text(branch.name),
               subtitle: Text(
                 [
@@ -1076,7 +1081,7 @@ class _TeacherCheckInPageState extends State<TeacherCheckInPage> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.login),
+                  : const Icon(AppIcons.login),
               onTap: saving ? null : () => _stamp('in', person),
             ),
           ),
@@ -1377,7 +1382,10 @@ class _MagicCreatePageState extends State<MagicCreatePage> {
                   ),
                   TextFormField(
                     initialValue: rows[index].name,
-                    decoration: const InputDecoration(labelText: 'Name'),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(AppIcons.profile),
+                      labelText: 'Name',
+                    ),
                     onChanged: (value) =>
                         rows[index] = rows[index].copyWith(name: value),
                   ),
@@ -1392,6 +1400,7 @@ class _MagicCreatePageState extends State<MagicCreatePage> {
                         ? ''
                         : '${rows[index].salaryAmount}',
                     decoration: const InputDecoration(
+                      prefixIcon: Icon(AppIcons.salary),
                       labelText: 'Monthly salary (₹)',
                     ),
                     keyboardType: TextInputType.number,
@@ -1545,78 +1554,83 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
         const SizedBox(height: 12),
         for (final row in shown) _hoursCard(row),
         const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            headingRowColor: const WidgetStatePropertyAll(Color(0xFFC7DFF5)),
-            dataRowColor: const WidgetStatePropertyAll(Color(0xFFE6F1FC)),
-            columnSpacing: 16,
-            horizontalMargin: 12,
-            headingTextStyle: text.labelMedium?.copyWith(
-              color: const Color(0xFF17324D),
-            ),
-            dataTextStyle: text.bodyMedium?.copyWith(
-              color: const Color(0xFF17324D),
-            ),
-            columns: const [
-              DataColumn(label: Text('MC ID')),
-              DataColumn(label: Text('Name')),
-              DataColumn(label: Text('Phone')),
-              DataColumn(label: Text('Branch')),
-              DataColumn(label: Text('Work Days')),
-              DataColumn(label: Text('Logged')),
-              DataColumn(label: Text('Hours')),
-              DataColumn(label: Text('Expected')),
-              DataColumn(label: Text('Salary')),
-              DataColumn(label: Text('Last check-in')),
-              DataColumn(label: Text('Location')),
-            ],
-            showCheckboxColumn: false,
-            rows: [
-              for (final row in shown)
-                DataRow(
-                  onSelectChanged: (_) => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => TeacherHistoryPage(
-                        teacher: row,
-                        checkins: widget.checkins
-                            .where((item) => item.rowId == row.id)
-                            .toList(),
-                        month: month,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingRowColor: const WidgetStatePropertyAll(Color(0xFFC7DFF5)),
+              dataRowColor: const WidgetStatePropertyAll(Color(0xFFE6F1FC)),
+              columnSpacing: 16,
+              horizontalMargin: 12,
+              headingTextStyle: text.labelMedium?.copyWith(
+                color: const Color(0xFF17324D),
+              ),
+              dataTextStyle: text.bodyMedium?.copyWith(
+                color: const Color(0xFF17324D),
+              ),
+              columns: const [
+                DataColumn(label: Text('MC ID')),
+                DataColumn(label: Text('Name')),
+                DataColumn(label: Text('Phone')),
+                DataColumn(label: Text('Branch')),
+                DataColumn(label: Text('Work Days')),
+                DataColumn(label: Text('Logged')),
+                DataColumn(label: Text('Hours')),
+                DataColumn(label: Text('Expected')),
+                DataColumn(label: Text('Salary')),
+                DataColumn(label: Text('Last check-in')),
+                DataColumn(label: Text('Location')),
+              ],
+              showCheckboxColumn: false,
+              rows: [
+                for (final row in shown)
+                  DataRow(
+                    onSelectChanged: (_) => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => TeacherHistoryPage(
+                          teacher: row,
+                          checkins: widget.checkins
+                              .where((item) => item.rowId == row.id)
+                              .toList(),
+                          month: month,
+                        ),
                       ),
                     ),
+                    cells: [
+                      DataCell(Text(row.mcId)),
+                      DataCell(Text(row.name)),
+                      DataCell(Text(row.phone)),
+                      DataCell(
+                        Text(
+                          row.branchName.isEmpty
+                              ? 'Unassigned'
+                              : row.branchName,
+                        ),
+                      ),
+                      DataCell(
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD8EDF7),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(scheduleSummary(row.hours)),
+                        ),
+                      ),
+                      DataCell(Text('${_work(row).daysLogged}')),
+                      DataCell(Text('${_work(row).hours} hrs')),
+                      DataCell(Text('${_work(row).expected} hrs')),
+                      DataCell(Text('₹${row.salaryAmount}')),
+                      DataCell(Text(_lastWhen(row))),
+                      DataCell(_locationCell(row)),
+                    ],
                   ),
-                  cells: [
-                    DataCell(Text(row.mcId)),
-                    DataCell(Text(row.name)),
-                    DataCell(Text(row.phone)),
-                    DataCell(
-                      Text(
-                        row.branchName.isEmpty ? 'Unassigned' : row.branchName,
-                      ),
-                    ),
-                    DataCell(
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD8EDF7),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(scheduleSummary(row.hours)),
-                      ),
-                    ),
-                    DataCell(Text('${_work(row).daysLogged}')),
-                    DataCell(Text('${_work(row).hours} hrs')),
-                    DataCell(Text('${_work(row).expected} hrs')),
-                    DataCell(Text('₹${row.salaryAmount}')),
-                    DataCell(Text(_lastWhen(row))),
-                    DataCell(_locationCell(row)),
-                  ],
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ],

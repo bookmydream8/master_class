@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
@@ -26,7 +29,9 @@ class ClassBatch {
   static ClassBatch fromMap(String id, Map<String, dynamic> data) => ClassBatch(
     id: id,
     name: (data['name'] ?? '').toString(),
-    days: (data['days'] as List? ?? const []).map((item) => item.toString()).toList(),
+    days: (data['days'] as List? ?? const [])
+        .map((item) => item.toString())
+        .toList(),
     time: (data['time'] ?? '').toString(),
     capacity: (data['capacity'] as num?)?.toInt() ?? 0,
     startDate: (data['startDate'] ?? '').toString(),
@@ -88,8 +93,14 @@ class BatchStore {
       _seed();
       return List<ClassBatch>.from(_demo[listingId] ?? const []);
     }
-    final snap = await firestore.collection('listings').doc(listingId).collection('batches').get();
-    return snap.docs.map((doc) => ClassBatch.fromMap(doc.id, doc.data())).toList();
+    final snap = await firestore
+        .collection('listings')
+        .doc(listingId)
+        .collection('batches')
+        .get();
+    return snap.docs
+        .map((doc) => ClassBatch.fromMap(doc.id, doc.data()))
+        .toList();
   }
 
   Future<void> save(String listingId, ClassBatch batch) async {
@@ -160,8 +171,17 @@ class _BatchesPageState extends State<BatchesPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
-                TextField(controller: time, decoration: const InputDecoration(labelText: 'Time')),
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(AppIcons.profile),
+                    labelText: 'Name',
+                  ),
+                ),
+                TextField(
+                  controller: time,
+                  decoration: const InputDecoration(labelText: 'Time'),
+                ),
                 TextField(
                   controller: capacity,
                   keyboardType: TextInputType.number,
@@ -171,7 +191,15 @@ class _BatchesPageState extends State<BatchesPage> {
                 Wrap(
                   spacing: 6,
                   children: [
-                    for (final day in const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+                    for (final day in const [
+                      'Mon',
+                      'Tue',
+                      'Wed',
+                      'Thu',
+                      'Fri',
+                      'Sat',
+                      'Sun',
+                    ])
                       FilterChip(
                         label: Text(day),
                         selected: days.contains(day),
@@ -189,8 +217,14 @@ class _BatchesPageState extends State<BatchesPage> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const AppActionLabel(icon: AppIcons.save, label: 'Save'),
+            ),
           ],
         ),
       ),
@@ -221,7 +255,7 @@ class _BatchesPageState extends State<BatchesPage> {
   Widget build(BuildContext context) {
     final current = roster;
     return Scaffold(
-      appBar: AppBar(title: const Text('Batches')),
+      appBar: AppPageBar(title: const Text('Batches')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
         icon: const Icon(Icons.add),
@@ -232,11 +266,15 @@ class _BatchesPageState extends State<BatchesPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
               children: [
-                Text((widget.listing['title'] ?? 'Class').toString(), style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  (widget.listing['title'] ?? 'Class').toString(),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'Attendance and fees stay with each attendee. Assign them to a batch to teach them on those days.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppPalette.of(context).muted),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: AppPalette.of(context).muted),
                 ),
                 const SizedBox(height: 12),
                 for (final batch in batches)
@@ -247,26 +285,45 @@ class _BatchesPageState extends State<BatchesPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(batch.name, style: Theme.of(context).textTheme.titleMedium),
-                        Text('${batch.days.join(', ')} · ${batch.time} · ${batch.capacity} seats'),
+                        Text(
+                          batch.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          '${batch.days.join(', ')} · ${batch.time} · ${batch.capacity} seats',
+                        ),
                         Text('${batch.startDate} – ${batch.endDate}'),
                       ],
                     ),
                   ),
                 const SizedBox(height: 8),
-                Text('Attendees', style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  'Attendees',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 for (final family in current.enrollments)
                   for (final person in family.attendees)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(person.name),
-                      subtitle: Text('${family.mcId} · ${person.batchId.isEmpty ? 'No batch' : person.batchId}'),
+                      subtitle: Text(
+                        '${family.mcId} · ${person.batchId.isEmpty ? 'No batch' : person.batchId}',
+                      ),
                       trailing: DropdownButton<String>(
-                        value: batches.any((batch) => batch.id == person.batchId) ? person.batchId : '',
+                        value:
+                            batches.any((batch) => batch.id == person.batchId)
+                            ? person.batchId
+                            : '',
                         items: [
-                          const DropdownMenuItem(value: '', child: Text('None')),
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('None'),
+                          ),
                           for (final batch in batches)
-                            DropdownMenuItem(value: batch.id, child: Text(batch.name)),
+                            DropdownMenuItem(
+                              value: batch.id,
+                              child: Text(batch.name),
+                            ),
                         ],
                         onChanged: (value) async {
                           await ClassRosterStore.instance.assignBatch(

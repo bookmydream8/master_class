@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:flutter/material.dart';
 
 import 'academy_staff.dart';
@@ -264,6 +266,7 @@ class _MagicRosterPageState extends State<MagicRosterPage> {
           minLines: 3,
           maxLines: 6,
           decoration: const InputDecoration(
+            prefixIcon: Icon(AppIcons.memberId),
             labelText: 'MC IDs',
             alignLabelWithHint: true,
           ),
@@ -575,6 +578,7 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
         TextField(
           controller: mcId,
           decoration: const InputDecoration(
+            prefixIcon: Icon(AppIcons.memberId),
             labelText: 'MC ID (optional)',
             helperText: 'Leave blank to add a person by name without a login.',
             helperMaxLines: 2,
@@ -595,7 +599,10 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
         const SizedBox(height: 8),
         TextField(
           controller: name,
-          decoration: const InputDecoration(labelText: 'Name'),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(AppIcons.profile),
+            labelText: 'Name',
+          ),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
@@ -614,7 +621,10 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
           TextField(
             controller: salary,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Monthly salary (₹)'),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(AppIcons.salary),
+              labelText: 'Monthly salary (₹)',
+            ),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
@@ -649,7 +659,10 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
           TextField(
             controller: fee,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Fee amount (₹)'),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(AppIcons.fees),
+              labelText: 'Fee amount (₹)',
+            ),
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
@@ -740,6 +753,7 @@ class _ApplyBar extends StatelessWidget {
                 controller: salary,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
+                  prefixIcon: Icon(AppIcons.salary),
                   labelText: 'Monthly salary (₹)',
                 ),
               )
@@ -1035,7 +1049,7 @@ class _HoursDialogState extends State<HoursDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, hours),
-          child: const Text('Save'),
+          child: const AppActionLabel(icon: AppIcons.save, label: 'Save'),
         ),
       ],
     );
@@ -1185,6 +1199,7 @@ class _EditTeacherDialogState extends State<_EditTeacherDialog> {
               controller: salary,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
+                prefixIcon: Icon(AppIcons.salary),
                 labelText: 'Monthly salary (₹)',
               ),
             ),
@@ -1399,7 +1414,10 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
             TextField(
               controller: fee,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Fee amount (₹)'),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(AppIcons.fees),
+                labelText: 'Fee amount (₹)',
+              ),
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(

@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -133,7 +136,7 @@ class _LoginPageState extends State<LoginPage> {
     final colors = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Master Class')),
+      appBar: AppPageBar(title: const Text('Master Class')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -209,7 +212,8 @@ bool _profileNeedsCompletion(Map<String, dynamic>? data) {
   if (!profileIsMaster(role)) return false;
   final details = (data?['expertDetails'] ?? '').toString().trim();
   final interests = data?['topicInterests'];
-  final hasExpertise = interests is List &&
+  final hasExpertise =
+      interests is List &&
       interests.any((item) => item.toString().trim().isNotEmpty);
   return details.isEmpty && !hasExpertise;
 }
@@ -258,7 +262,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
   }
 
   Future<void> save() async {
-    final needsExpertise = profileIsMaster(role) &&
+    final needsExpertise =
+        profileIsMaster(role) &&
         topicInterests.isEmpty &&
         expertDetails.text.trim().isEmpty;
     if (city.isEmpty || needsExpertise) {
@@ -306,7 +311,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
     final colors = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Complete your profile')),
+      appBar: AppPageBar(title: const Text('Complete your profile')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -335,7 +340,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: choosePhoto,
-                icon: const Icon(Icons.add_a_photo_outlined),
+                icon: const Icon(AppIcons.camera),
                 label: Text(
                   selectedPhoto == null
                       ? 'Add or change photo'
@@ -914,7 +919,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _profileDetails(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: AppPageBar(
       title: const Text('Profile'),
       actions: [
         TextButton.icon(
@@ -924,7 +929,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   editing = !editing;
                   error = null;
                 }),
-          icon: Icon(editing ? Icons.close : Icons.edit_outlined),
+          icon: Icon(editing ? Icons.close : AppIcons.edit),
           label: Text(editing ? 'Cancel' : 'Edit'),
         ),
       ],
@@ -953,7 +958,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   alignment: Alignment.center,
                   child: TextButton.icon(
                     onPressed: choosePhoto,
-                    icon: const Icon(Icons.add_a_photo_outlined),
+                    icon: const Icon(AppIcons.camera),
                     label: const Text('Change photo'),
                   ),
                 ),
@@ -1128,7 +1133,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   padding: const EdgeInsets.only(top: 20),
                   child: FilledButton.icon(
                     onPressed: saving ? null : save,
-                    icon: const Icon(Icons.save_outlined),
+                    icon: const Icon(AppIcons.save),
                     label: Text(saving ? 'Saving…' : 'Save changes'),
                   ),
                 ),
@@ -1138,7 +1143,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 24),
                 OutlinedButton.icon(
                   onPressed: saving ? null : signOutAccount,
-                  icon: const Icon(Icons.logout),
+                  icon: const Icon(AppIcons.logout),
                   label: const Text('Sign out'),
                 ),
               ],
@@ -1161,7 +1166,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // ignore: unused_element
   Widget _legacyBuild(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: AppPageBar(
       title: const Text('Profile'),
       actions: [
         TextButton.icon(
@@ -1172,7 +1177,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   error = null;
                   if (!editing) selectedPhoto = null;
                 }),
-          icon: Icon(editing ? Icons.close : Icons.edit_outlined),
+          icon: Icon(editing ? Icons.close : AppIcons.edit),
           label: Text(editing ? 'Cancel' : 'Edit'),
           style: TextButton.styleFrom(
             foregroundColor: Theme.of(context).colorScheme.primary,
@@ -1228,7 +1233,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.location_on_outlined,
+                                AppIcons.physical,
                                 size: 16,
                                 color: AppPalette.of(context).muted,
                               ),
@@ -1250,7 +1255,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: choosePhoto,
-                  icon: const Icon(Icons.add_a_photo_outlined),
+                  icon: const Icon(AppIcons.camera),
                   label: const Text('Change photo'),
                 ),
               ),
@@ -1263,7 +1268,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     const _ProfileLabel('CONTACT'),
                     _ProfileInfoRow(
-                      icon: Icons.mail_outline,
+                      icon: AppIcons.email,
                       label: 'Email',
                       value: displayEmail,
                     ),
@@ -1276,7 +1281,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       )
                     else
                       _ProfileInfoRow(
-                        icon: Icons.call_outlined,
+                        icon: AppIcons.phone,
                         label: 'Phone',
                         value: profilePhone.isEmpty
                             ? 'Not added yet'
@@ -1291,7 +1296,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       )
                     else
                       _ProfileInfoRow(
-                        icon: Icons.location_city_outlined,
+                        icon: AppIcons.city,
                         label: 'City',
                         value: profileCity.isEmpty
                             ? 'Not added yet'
@@ -1414,7 +1419,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(52),
                         ),
-                        icon: const Icon(Icons.save_outlined),
+                        icon: const Icon(AppIcons.save),
                         label: Text(saving ? 'Saving…' : 'Save changes'),
                       ),
                     ],
@@ -1447,7 +1452,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Row(
                       children: [
                         Icon(
-                          Icons.school_outlined,
+                          AppIcons.teacher,
                           color: colors.onAccentSoft,
                           size: 30,
                         ),
@@ -1488,7 +1493,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: () => openAllClassFees(context),
-                  icon: const Icon(Icons.payments_outlined),
+                  icon: const Icon(AppIcons.salary),
                   label: const Text('All class fees'),
                 ),
               ),
@@ -1615,7 +1620,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.notifications_none),
+                leading: const Icon(AppIcons.notifications),
                 title: const Text('Notifications'),
                 subtitle: const Text(
                   'Class reminders, fees, and announcements',
@@ -1628,12 +1633,12 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.chat_bubble_outline),
+                leading: const Icon(AppIcons.messages),
                 title: const Text('Messages'),
                 subtitle: const Text('All learner and Master conversations'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const MessagesPage()),
-                ),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const MessagesPage())),
               ),
               const _ProfileLabel('ACCOUNT'),
               Card(
@@ -1653,7 +1658,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     Navigator.of(context).popUntil((route) => route.isFirst);
                   },
                   leading: Icon(
-                    Icons.logout,
+                    AppIcons.logout,
                     color: Theme.of(context).colorScheme.error,
                   ),
                   title: Text(
@@ -1811,7 +1816,7 @@ class _PostedClassCard extends StatelessWidget {
                     Row(
                       children: [
                         const Icon(
-                          Icons.place_outlined,
+                          AppIcons.physical,
                           size: 13,
                           color: Color(0xFF799487),
                         ),
@@ -1856,7 +1861,7 @@ class _PostedClassCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 7),
                           minimumSize: const Size(0, 28),
                         ),
-                        icon: const Icon(Icons.edit_outlined, size: 13),
+                        icon: const Icon(AppIcons.edit, size: 13),
                         label: const Text(
                           'Update',
                           style: TextStyle(
@@ -2012,15 +2017,7 @@ class _ProfileInfoRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Row(
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF4E6),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Icon(icon, size: 18, color: const Color(0xFFD87824)),
-        ),
+        AppIconBadge(icon: icon, tone: AppIcons.toneFor(icon), size: 38),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -2073,6 +2070,18 @@ class _ProfileLabel extends StatelessWidget {
 InputDecoration _field(BuildContext context, String hint) {
   final colors = AppPalette.of(context);
   return InputDecoration(
+    prefixIcon: switch (hint) {
+      'Phone number' => const Icon(AppIcons.phone),
+      'City' => const Icon(AppIcons.city),
+      'Courses, certificates, and issuing organizations' => const Icon(
+        AppIcons.certificate,
+      ),
+      'Awards, milestones, and recognition' => const Icon(
+        AppIcons.competitions,
+      ),
+      'More about your teaching (optional)' => const Icon(AppIcons.teacher),
+      _ => null,
+    },
     hintText: hint,
     hintStyle: TextStyle(color: colors.muted, fontSize: 14),
     filled: true,

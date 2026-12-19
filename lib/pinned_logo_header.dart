@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'app_footer.dart';
 import 'app_theme.dart';
+import 'app_surfaces.dart';
+import 'app_icons.dart';
 
 /// Logo and back arrow that stay pinned while the page scrolls.
 class PinnedLogoPage extends StatelessWidget {
@@ -16,6 +18,27 @@ class PinnedLogoPage extends StatelessWidget {
   final bool showFooter;
   final int footerIndex;
 
+  List<Widget> get _decoratedChildren {
+    if (children.isEmpty) return children;
+    final heading = children.first;
+    if (heading is! Text || heading.data == null) return children;
+    final icon = AppIcons.forPageTitle(heading.data!);
+    if (icon == null) return children;
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(
+          children: [
+            AppIconBadge(icon: icon, tone: AppIcons.toneFor(icon), size: 36),
+            const SizedBox(width: 10),
+            Expanded(child: heading),
+          ],
+        ),
+      ),
+      ...children.skip(1),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppPalette.of(context);
@@ -27,9 +50,14 @@ class PinnedLogoPage extends StatelessWidget {
             pinned: true,
             elevation: 0,
             scrolledUnderElevation: 0.5,
-            backgroundColor: colors.card,
-            foregroundColor: colors.ink,
-            surfaceTintColor: colors.card,
+            backgroundColor: AppDesign.headerBlue,
+            foregroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            flexibleSpace: const AppHeaderBackground(),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+            ),
+            actionsIconTheme: const IconThemeData(color: Colors.white),
             automaticallyImplyLeading: false,
             toolbarHeight: 64,
             titleSpacing: 0,
@@ -38,14 +66,21 @@ class PinnedLogoPage extends StatelessWidget {
                 IconButton(
                   tooltip: 'Back',
                   onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back),
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
                 ),
                 Expanded(
                   child: Center(
-                    child: Image.asset(
-                      'logo_jna.png',
-                      height: 40,
-                      fit: BoxFit.contain,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: AppDesign.embossed(
+                        color: Colors.white,
+                        radius: 16,
+                      ),
+                      child: Image.asset(
+                        'logo_jna.png',
+                        height: 40,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                 ),
@@ -55,7 +90,9 @@ class PinnedLogoPage extends StatelessWidget {
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-            sliver: SliverList(delegate: SliverChildListDelegate(children)),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate(_decoratedChildren),
+            ),
           ),
         ],
       ),

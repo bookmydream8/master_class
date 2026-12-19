@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -22,7 +25,7 @@ Future<void> openCommunityPost(
   await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     builder: (_) => FractionallySizedBox(
       heightFactor: .94,
       child: CommunityPostForm(
@@ -45,13 +48,18 @@ String feeOfferLabel(int amount, String period) {
   return '₹$amount$unit';
 }
 
-String _masterSummary(List<QueryDocumentSnapshot<Map<String, dynamic>>> masters) {
-  final priced = masters.where((doc) => doc.data()['feeAmount'] is num).toList();
+String _masterSummary(
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> masters,
+) {
+  final priced = masters
+      .where((doc) => doc.data()['feeAmount'] is num)
+      .toList();
   if (priced.isEmpty) {
     return '${masters.length} master${masters.length == 1 ? '' : 's'} accepted';
   }
   final lowest = lowestMasterFee(priced);
-  final period = priced
+  final period =
+      priced
           .where((doc) => (doc.data()['feeAmount'] as num).toInt() == lowest)
           .map((doc) => (doc.data()['feePeriod'] ?? 'month').toString())
           .firstOrNull ??
@@ -59,7 +67,9 @@ String _masterSummary(List<QueryDocumentSnapshot<Map<String, dynamic>>> masters)
   return 'From ${feeOfferLabel(lowest, period)}';
 }
 
-int lowestMasterFee(Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> masters) {
+int lowestMasterFee(
+  Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> masters,
+) {
   final amounts = masters
       .map((doc) => doc.data()['feeAmount'])
       .whereType<num>()
@@ -266,7 +276,11 @@ class _CommunityPostFormState extends State<CommunityPostForm> {
       ),
       children: [
         Text(
-          isPoll ? 'Demo class vote' : widget.requirement ? 'Post requirement' : 'Request a class',
+          isPoll
+              ? 'Demo class vote'
+              : widget.requirement
+              ? 'Post requirement'
+              : 'Request a class',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 8),
@@ -274,9 +288,8 @@ class _CommunityPostFormState extends State<CommunityPostForm> {
           isPoll
               ? 'Propose a demo class and ask learners to vote. Each person can change their vote.'
               : 'Tell masters what you want to learn. Other learners can show interest.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppPalette.of(context).muted,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: AppPalette.of(context).muted),
         ),
         const SizedBox(height: 18),
         TextField(
@@ -299,12 +312,12 @@ class _CommunityPostFormState extends State<CommunityPostForm> {
               ButtonSegment(
                 value: 'online',
                 label: Text('Online'),
-                icon: Icon(Icons.language_outlined),
+                icon: Icon(AppIcons.language),
               ),
               ButtonSegment(
                 value: 'physical',
                 label: Text('Physical'),
-                icon: Icon(Icons.location_city_outlined),
+                icon: Icon(AppIcons.city),
               ),
             ],
             selected: {requestMode},
@@ -333,7 +346,9 @@ class _CommunityPostFormState extends State<CommunityPostForm> {
           TextField(
             controller: preferredBudget,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Preferred budget (optional)'),
+            decoration: const InputDecoration(
+              labelText: 'Preferred budget (optional)',
+            ),
           ),
           DropdownButtonFormField<String>(
             initialValue: preferredFeePeriod,
@@ -342,11 +357,14 @@ class _CommunityPostFormState extends State<CommunityPostForm> {
               DropdownMenuItem(value: 'class', child: Text('Per class')),
               DropdownMenuItem(value: 'once', child: Text('One-time')),
             ],
-            onChanged: (value) => setState(() => preferredFeePeriod = value ?? 'month'),
+            onChanged: (value) =>
+                setState(() => preferredFeePeriod = value ?? 'month'),
           ),
           TextField(
             controller: preferredTiming,
-            decoration: const InputDecoration(labelText: 'Preferred timing (optional)'),
+            decoration: const InputDecoration(
+              labelText: 'Preferred timing (optional)',
+            ),
           ),
         ],
         if (error != null)
@@ -622,10 +640,12 @@ class _CommunityDetailPageState extends State<CommunityDetailPage> {
             FilledButton(
               onPressed: () {
                 final fee = int.tryParse(amount.text.trim());
-                if (fee == null || fee < 0 || timingField.text.trim().isEmpty) return;
+                if (fee == null || fee < 0 || timingField.text.trim().isEmpty) {
+                  return;
+                }
                 Navigator.pop(dialog, (fee, period, timingField.text.trim()));
               },
-              child: const Text('Save'),
+              child: const AppActionLabel(icon: AppIcons.save, label: 'Save'),
             ),
           ],
         ),
@@ -642,7 +662,7 @@ class _CommunityDetailPageState extends State<CommunityDetailPage> {
     final colors = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppPageBar(
         title: Text(isPoll ? 'Demo class vote' : 'Class request'),
         actions: [
           AdminDeletePostButton(
@@ -774,7 +794,7 @@ class _CommunityDetailPageState extends State<CommunityDetailPage> {
                       icon: Icon(
                         status == 'master_ready'
                             ? Icons.check_circle
-                            : Icons.school_outlined,
+                            : AppIcons.teacher,
                       ),
                       label: Text(
                         status == 'master_ready'
@@ -790,9 +810,9 @@ class _CommunityDetailPageState extends State<CommunityDetailPage> {
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
         ],
       ),
@@ -860,12 +880,15 @@ class CommunityActivity extends StatelessWidget {
           ),
           child: ExpansionTile(
             key: PageStorageKey('community_activity_$listingId'),
-            tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            tilePadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 4,
+            ),
             childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
             iconColor: colors.onAccentSoft,
             collapsedIconColor: colors.onAccentSoft,
             leading: Icon(
-              isPoll ? Icons.how_to_vote_outlined : Icons.people_outline,
+              isPoll ? Icons.how_to_vote_outlined : AppIcons.learners,
               color: colors.onAccentSoft,
               size: 22,
             ),
@@ -873,9 +896,8 @@ class CommunityActivity extends StatelessWidget {
               isPoll
                   ? '${people.length} vote${people.length == 1 ? '' : 's'}'
                   : '${people.length} interested learner${people.length == 1 ? '' : 's'}',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: colors.onAccentSoft,
-              ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: colors.onAccentSoft),
             ),
             subtitle: isPoll
                 ? null

@@ -1,3 +1,5 @@
+import 'app_surfaces.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -80,8 +82,9 @@ class SummerCampsSection extends StatelessWidget {
           }
           return Column(
             children: [
-              for (final camp in camps.take(3))
+              for (final (index, camp) in camps.take(3).indexed)
                 CourseCard(
+                  shadeIndex: index,
                   data: camp,
                   onTap: () => showMasterClassDetails(context, camp),
                 ),
@@ -141,7 +144,7 @@ class _SummerCampsPageState extends State<SummerCampsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Summer Camps')),
+    appBar: AppPageBar(title: const Text('Summer Camps')),
     floatingActionButton: FloatingActionButton(
       tooltip: 'Post summer camp',
       onPressed: () => postSummerCamp(context),
@@ -222,7 +225,8 @@ class _SummerCampsPageState extends State<SummerCampsPage> {
                 hasMore: page.docs.length == homePageSize,
               );
             },
-            itemBuilder: (data) => CourseCard(
+            indexedItemBuilder: (data, index) => CourseCard(
+              shadeIndex: index,
               data: data,
               onTap: () => showMasterClassDetails(context, data),
             ),

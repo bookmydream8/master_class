@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -99,7 +102,7 @@ class MasterClassDetailPage extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       bottomNavigationBar: const AppFooter(),
-      appBar: AppBar(
+      appBar: AppPageBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -107,11 +110,11 @@ class MasterClassDetailPage extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: text.titleMedium,
+              style: text.titleMedium?.copyWith(color: Colors.white),
             ),
             Text(
               board.formats[format] ?? 'Class',
-              style: text.labelSmall?.copyWith(color: colors.muted),
+              style: text.labelSmall?.copyWith(color: const Color(0xFFD9EEE7)),
             ),
           ],
         ),
@@ -121,7 +124,7 @@ class MasterClassDetailPage extends StatelessWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AdminVerificationPage()),
             ),
-            icon: const Icon(Icons.verified_outlined),
+            icon: const Icon(AppIcons.approve),
           ),
           AdminDeletePostButton(listingId: listingId, title: title),
           IconButton(
@@ -168,11 +171,14 @@ class MasterClassDetailPage extends StatelessWidget {
                       masterId: (data['creatorId'] ?? '').toString(),
                       masterName: (data['creatorName'] ?? 'Master').toString(),
                     ),
-                    FollowerCount(masterId: (data['creatorId'] ?? '').toString()),
+                    FollowerCount(
+                      masterId: (data['creatorId'] ?? '').toString(),
+                    ),
                     SharePosterButton(
                       title: title,
                       subtitle: (data['creatorName'] ?? 'Master').toString(),
-                      detail: '${board.listingPrice(data)} · ${place.isEmpty ? 'Online' : place}',
+                      detail:
+                          '${board.listingPrice(data)} · ${place.isEmpty ? 'Online' : place}',
                       link: classShareLink((data['id'] ?? '').toString()),
                       color: categoryStyleFor(data).tint,
                     ),
@@ -233,7 +239,7 @@ class MasterClassDetailPage extends StatelessWidget {
                           builder: (_) => BatchesPage(listing: data),
                         ),
                       ),
-                      icon: const Icon(Icons.groups_outlined),
+                      icon: const Icon(AppIcons.learners),
                       label: const Text('Batches'),
                     ),
                   if (isOwner) const SizedBox(height: 8),
@@ -245,13 +251,13 @@ class MasterClassDetailPage extends StatelessWidget {
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () => openAttendance(context, data),
-                    icon: const Icon(Icons.fact_check_outlined),
+                    icon: const Icon(AppIcons.attendance),
                     label: const Text('Attendance'),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () => openFees(context, data),
-                    icon: const Icon(Icons.payments_outlined),
+                    icon: const Icon(AppIcons.salary),
                     label: const Text('Fees'),
                   ),
                   const SizedBox(height: 14),
@@ -293,7 +299,7 @@ class MasterClassDetailPage extends StatelessWidget {
                         const SizedBox(height: 9),
                         OutlinedButton.icon(
                           onPressed: () => openInMaps(context, map),
-                          icon: const Icon(Icons.location_on_outlined),
+                          icon: const Icon(AppIcons.physical),
                           label: const Text('Open in Maps'),
                         ),
                       ],
@@ -410,7 +416,7 @@ class ClassInterestCount extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.people_outline, color: colors.onAccentSoft),
+                Icon(AppIcons.learners, color: colors.onAccentSoft),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

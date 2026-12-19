@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -386,8 +388,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   }
 
   Future<void> pickExpiryDate() async {
-    final first =
-        startDate ?? DateTime.now().subtract(const Duration(days: 1));
+    final first = startDate ?? DateTime.now().subtract(const Duration(days: 1));
     var last = DateTime.now().add(const Duration(days: 3650));
     if (format == 'online') {
       final cap = _expiryAnchor.add(onlineExpiryCap);
@@ -397,8 +398,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
     final lastDay = DateTime(last.year, last.month, last.day);
     if (lastDay.isBefore(firstDay)) {
       setState(
-        () => error =
-            'Online listings stay up for at most 1 month. Choose a start date inside that month.',
+        () => error = 'Online listings stay up for at most 1 month. Choose a start date inside that month.',
       );
       return;
     }
@@ -472,7 +472,10 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
   }
 
   Future<void> publish() async {
-    if (isSummerCamp && const ['online', 'physical', 'event'].contains(format) && (city.isEmpty || (city == '_custom' && customCity.text.trim().isEmpty))) {
+    if (isSummerCamp &&
+        const ['online', 'physical', 'event'].contains(format) &&
+        (city.isEmpty ||
+            (city == '_custom' && customCity.text.trim().isEmpty))) {
       setState(() => error = 'Select the summer camp city.');
       return;
     }
@@ -509,8 +512,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
       );
       if (expiryPrecedesStart(resolved, startDate!)) {
         setState(
-          () => error =
-              'Online listings stay up for at most 1 month. Choose a start date inside that month.',
+          () => error = 'Online listings stay up for at most 1 month. Choose a start date inside that month.',
         );
         return;
       }
@@ -618,7 +620,9 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             'id': ref.id,
             'type': legacyType,
             'listing_type': format,
-            'is_summer_camp': isSummerCamp && const ['online', 'physical', 'event'].contains(format),
+            'is_summer_camp':
+                isSummerCamp &&
+                const ['online', 'physical', 'event'].contains(format),
             'category': category == 'Custom'
                 ? customCategory.text.trim()
                 : board.categoryIds[category],
@@ -652,11 +656,16 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
             if (!academyClass && startTime != null)
               'start_time':
                   '${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}',
-            if (!academyClass) 'duration_days': int.tryParse(durationDays.text.trim()),
+            if (!academyClass)
+              'duration_days': int.tryParse(durationDays.text.trim()),
             'spoken_languages': spokenLanguages.toList()..sort(),
             'minimum_age': int.tryParse(minimumAge.text.trim()),
-            'age_groups': minimumAge.text.trim().isEmpty ? ageGroups.toList() : ['${minimumAge.text.trim()}+ years'],
-            'age_group': minimumAge.text.trim().isEmpty ? ageGroups.join(', ') : '${minimumAge.text.trim()}+ years',
+            'age_groups': minimumAge.text.trim().isEmpty
+                ? ageGroups.toList()
+                : ['${minimumAge.text.trim()}+ years'],
+            'age_group': minimumAge.text.trim().isEmpty
+                ? ageGroups.join(', ')
+                : '${minimumAge.text.trim()}+ years',
             if (!academyClass) 'expiry_date': _expiryDateString(resolvedExpiry),
             if (!academyClass) 'expires_at': Timestamp.fromDate(resolvedExpiry),
             if (format == 'online') 'postedAt': postedAt,
@@ -826,7 +835,9 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Summer camp'),
-                    subtitle: const Text('List this class or event in Summer Camps by city.'),
+                    subtitle: const Text(
+                      'List this class or event in Summer Camps by city.',
+                    ),
                     value: isSummerCamp,
                     onChanged: (value) => setState(() => isSummerCamp = value),
                   ),
@@ -989,13 +1000,19 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                 TextFormField(
                   controller: minimumAge,
                   keyboardType: TextInputType.number,
-                  decoration: _decoration(context, 'Suitable from age (years) · optional').copyWith(
-                    helperText: 'For example, 10 means suitable for ages 10 and above.',
-                  ),
+                  decoration:
+                      _decoration(
+                        context,
+                        'Suitable from age (years) · optional',
+                      ).copyWith(
+                        helperText: 'For example, 10 means suitable for ages 10 and above.',
+                      ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) return null;
                     final age = int.tryParse(value.trim());
-                    return age == null || age < 0 || age > 120 ? 'Enter an age from 0 to 120.' : null;
+                    return age == null || age < 0 || age > 120
+                        ? 'Enter an age from 0 to 120.'
+                        : null;
                   },
                 ),
               ],
@@ -1092,7 +1109,7 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
                               selectedPhoto = null;
                               clearPhoto = true;
                             }),
-                      icon: const Icon(Icons.delete_outline),
+                      icon: const Icon(AppIcons.delete),
                       label: const Text('Remove photo'),
                     ),
                 ],
@@ -1217,49 +1234,49 @@ class _MasterClassPostFormState extends State<MasterClassPostForm> {
           ),
           if (!academyClass)
             _FormCard(
-            'SCHEDULE',
-            Column(
-              children: [
-                OutlinedButton(
-                  onPressed: pickDate,
-                  child: Text(
-                    startDate == null
-                        ? 'Select start date'
-                        : 'Start: ${startDate!.day}/${startDate!.month}/${startDate!.year}',
+              'SCHEDULE',
+              Column(
+                children: [
+                  OutlinedButton(
+                    onPressed: pickDate,
+                    child: Text(
+                      startDate == null
+                          ? 'Select start date'
+                          : 'Start: ${startDate!.day}/${startDate!.month}/${startDate!.year}',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: pickExpiryDate,
-                  child: Text(_expiryButtonLabel),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: () async {
-                    final time = await showTimePicker(
-                      context: context,
-                      initialTime: startTime ?? TimeOfDay.now(),
-                    );
-                    if (time != null) setState(() => startTime = time);
-                  },
-                  child: Text(
-                    startTime == null
-                        ? 'Select start time'
-                        : startTime!.format(context),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: pickExpiryDate,
+                    child: Text(_expiryButtonLabel),
                   ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: durationDays,
-                  keyboardType: TextInputType.number,
-                  decoration: _decoration(
-                    context,
-                    'Duration in number of days',
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () async {
+                      final time = await showTimePicker(
+                        context: context,
+                        initialTime: startTime ?? TimeOfDay.now(),
+                      );
+                      if (time != null) setState(() => startTime = time);
+                    },
+                    child: Text(
+                      startTime == null
+                          ? 'Select start time'
+                          : startTime!.format(context),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: durationDays,
+                    keyboardType: TextInputType.number,
+                    decoration: _decoration(
+                      context,
+                      'Duration in number of days',
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
           if (format != 'online' || isSummerCamp)
             _FormCard(
               format == 'physical' || format == 'competition'
@@ -1377,17 +1394,17 @@ class _FormCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(letterSpacing: 1.1, color: colors.muted),
-            ),
-            const SizedBox(height: 12),
-            child,
-          ],
-        ),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(letterSpacing: 1.1, color: colors.muted),
+              ),
+              const SizedBox(height: 12),
+              child,
+            ],
+          ),
         ),
       ),
     );

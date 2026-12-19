@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
 import 'home_actions.dart';
 
 import 'dart:typed_data';
@@ -135,7 +137,10 @@ class _CreateAcademyDialogState extends State<CreateAcademyDialog> {
             TextField(
               controller: name,
               maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Academy name'),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(AppIcons.academy),
+                labelText: 'Academy name',
+              ),
               onSubmitted: (_) => _submit(),
             ),
             PhotoPickerField(onChanged: (bytes) => photo = bytes),
@@ -159,7 +164,7 @@ class _CreateAcademyDialogState extends State<CreateAcademyDialog> {
     );
     if (!widget.fullPage) return dialog;
     return Scaffold(
-      appBar: AppBar(title: const Text('Create new academy')),
+      appBar: AppPageBar(title: const Text('Create new academy')),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -253,7 +258,7 @@ Future<void> editAcademyPhoto(BuildContext context, String academyId) async {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialog, true),
-          child: const Text('Save'),
+          child: const AppActionLabel(icon: AppIcons.save, label: 'Save'),
         ),
       ],
     ),
@@ -337,13 +342,13 @@ class AcademyBranchesTab extends StatelessWidget {
             children: [
               for (final doc in docs)
                 ListTile(
-                  leading: const Icon(Icons.location_city_outlined),
+                  leading: const Icon(AppIcons.city),
                   title: Text((doc.data()['name'] ?? 'Branch').toString()),
                   subtitle: Text(branchSubtitle(doc.data())),
                   trailing: owner
                       ? IconButton(
                           tooltip: 'Delete branch',
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const Icon(AppIcons.delete),
                           onPressed: () => doc.reference.delete(),
                         )
                       : const Icon(Icons.chevron_right),
@@ -424,7 +429,7 @@ class AcademyBranchPage extends StatelessWidget {
               return DefaultTabController(
                 length: 3,
                 child: Scaffold(
-                  appBar: AppBar(
+                  appBar: AppPageBar(
                     title: Text(
                       (branch.data?.data()?['name'] ?? 'Branch').toString(),
                     ),
@@ -432,7 +437,7 @@ class AcademyBranchPage extends StatelessWidget {
                       if (admin)
                         IconButton(
                           tooltip: 'Broadcast to learners',
-                          icon: const Icon(Icons.campaign_outlined),
+                          icon: const Icon(AppIcons.broadcast),
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => AcademyBroadcastPage(
@@ -452,7 +457,7 @@ class AcademyBranchPage extends StatelessWidget {
                       if (admin)
                         IconButton(
                           tooltip: 'Edit branch',
-                          icon: const Icon(Icons.edit_outlined),
+                          icon: const Icon(AppIcons.edit),
                           onPressed: () => owner
                               ? openBranchEditor(
                                   context,
@@ -554,7 +559,7 @@ class _BranchClasses extends StatelessWidget {
               subtitle: Text((doc.data()['schedule'] ?? '').toString()),
               trailing: canManage
                   ? IconButton(
-                      icon: const Icon(Icons.edit_outlined),
+                      icon: const Icon(AppIcons.edit),
                       tooltip: 'Edit class',
                       onPressed: () => _editClass(context, doc),
                     )
@@ -657,7 +662,7 @@ class _BranchLearners extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Class learners')),
+    appBar: AppPageBar(title: const Text('Class learners')),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: classRef.collection('learners').snapshots(),
       builder: (context, snapshot) => ListView(
@@ -669,7 +674,7 @@ class _BranchLearners extends StatelessWidget {
               trailing: canManage
                   ? IconButton(
                       tooltip: 'Remove learner',
-                      icon: const Icon(Icons.person_remove_outlined),
+                      icon: const Icon(AppIcons.removePerson),
                       onPressed: () async {
                         final confirmed = await showDialog<bool>(
                           context: context,
@@ -682,7 +687,10 @@ class _BranchLearners extends StatelessWidget {
                               ),
                               FilledButton(
                                 onPressed: () => Navigator.pop(dialog, true),
-                                child: const Text('Remove'),
+                                child: const AppActionLabel(
+                                  icon: AppIcons.removePerson,
+                                  label: 'Remove',
+                                ),
                               ),
                             ],
                           ),
@@ -732,7 +740,7 @@ class _BranchLearners extends StatelessWidget {
                 }
               }
             },
-            icon: const Icon(Icons.person_add),
+            icon: const Icon(AppIcons.addPerson),
             label: const Text('Learner'),
           )
         : null,
@@ -773,7 +781,7 @@ class _BranchMembers extends StatelessWidget {
               trailing: canManage
                   ? IconButton(
                       tooltip: 'Remove from branch',
-                      icon: const Icon(Icons.person_remove_outlined),
+                      icon: const Icon(AppIcons.removePerson),
                       onPressed: () async {
                         final confirmed = await showDialog<bool>(
                           context: context,
@@ -786,7 +794,10 @@ class _BranchMembers extends StatelessWidget {
                               ),
                               FilledButton(
                                 onPressed: () => Navigator.pop(dialog, true),
-                                child: const Text('Remove'),
+                                child: const AppActionLabel(
+                                  icon: AppIcons.removePerson,
+                                  label: 'Remove',
+                                ),
                               ),
                             ],
                           ),
@@ -802,7 +813,7 @@ class _BranchMembers extends StatelessWidget {
     floatingActionButton: canManage
         ? FloatingActionButton.extended(
             onPressed: () => _inviteBranchMember(context),
-            icon: const Icon(Icons.person_add_alt),
+            icon: const Icon(AppIcons.addPerson),
             label: Text(role == 'admin' ? 'Invite admin' : 'Invite master'),
           )
         : null,
@@ -929,7 +940,10 @@ class _BranchInviteInbox extends StatelessWidget {
                         }
                       }
                     },
-                    child: const Text('Accept'),
+                    child: const AppActionLabel(
+                      icon: AppIcons.approve,
+                      label: 'Accept',
+                    ),
                   ),
           ),
       ],

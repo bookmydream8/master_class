@@ -1,3 +1,6 @@
+import 'app_icons.dart';
+import 'app_surfaces.dart';
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -6,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'firestore_database.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'academy_shortcut.dart';
@@ -396,7 +400,9 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     }
     try {
       final id = await ensureMemberId(user);
-      if (mounted && FirebaseAuth.instance.currentUser?.uid == user.uid) setState(() => memberId = id);
+      if (mounted && FirebaseAuth.instance.currentUser?.uid == user.uid) {
+        setState(() => memberId = id);
+      }
     } catch (_) {
       final preview = widget.previewMcId ?? '';
       if (mounted && preview.isNotEmpty) setState(() => memberId = preview);
@@ -791,7 +797,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
                   selectedFormats.contains('competition'))
                 OutlinedButton.icon(
                   onPressed: openAreaPicker,
-                  icon: const Icon(Icons.place_outlined, size: 18),
+                  icon: const Icon(AppIcons.physical, size: 18),
                   label: Text(area.isEmpty ? 'All areas' : area),
                   style: _filterStyle(context),
                 ),
@@ -819,8 +825,9 @@ class _MasterClassBoardState extends State<MasterClassBoard>
               onPost: () => openPost(context),
             )
           else
-            for (final data in listings) ...[
+            for (final (index, data) in listings.indexed) ...[
               CourseCard(
+                shadeIndex: index,
                 data: data,
                 onTap: () async {
                   if (await openClass(context, data)) {
@@ -920,7 +927,9 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     try {
       final shared = await CityAreaDirectory().namesFor(city);
       for (final name in shared) {
-        if (!availableAreas.any((area) => area.toLowerCase() == name.toLowerCase())) {
+        if (!availableAreas.any(
+          (area) => area.toLowerCase() == name.toLowerCase(),
+        )) {
           availableAreas.add(name);
         }
       }
@@ -990,21 +999,43 @@ class _MasterClassBoardState extends State<MasterClassBoard>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: switch (_tab) {
-        0 => SafeArea(bottom: false, child: _buildHome(context)),
-        1 => SafeArea(bottom: false, child: _buildBrowse(context)),
-        2 => SafeArea(bottom: false, child: _buildCommunity(context)),
-        _ => _buildProfileTab(context),
-      },
-      floatingActionButton: _tab == 3
-          ? null
-          : FloatingActionButton(
-              onPressed: () => openPost(context),
-              tooltip: 'Create a post',
-              child: const Icon(Icons.add),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _tab == 0
+          ? const SystemUiOverlayStyle(
+              statusBarColor: AppDesign.tealDark,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+            )
+          : const SystemUiOverlayStyle(
+              statusBarColor: AppDesign.cream,
+              statusBarIconBrightness: Brightness.dark,
+              statusBarBrightness: Brightness.light,
             ),
-      bottomNavigationBar: _homeFooter(context),
+      child: Scaffold(
+        body: switch (_tab) {
+          0 => ColoredBox(
+            color: AppDesign.headerBlue,
+            child: SafeArea(
+              bottom: false,
+              child: ColoredBox(
+                color: AppDesign.cream,
+                child: _buildHome(context),
+              ),
+            ),
+          ),
+          1 => SafeArea(bottom: false, child: _buildBrowse(context)),
+          2 => SafeArea(bottom: false, child: _buildCommunity(context)),
+          _ => _buildProfileTab(context),
+        },
+        floatingActionButton: _tab == 3
+            ? null
+            : FloatingActionButton(
+                onPressed: () => openPost(context),
+                tooltip: 'Create a post',
+                child: const Icon(Icons.add),
+              ),
+        bottomNavigationBar: _homeFooter(context),
+      ),
     );
   }
 
@@ -1019,7 +1050,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
         ),
       ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 100),
         children: [
           HomeClassBanner(
             listings: catalogue,
@@ -1029,29 +1060,41 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           const SizedBox(height: 10),
           const LearningQuoteLine(),
           const SizedBox(height: 12),
-          HomeDirectoryTabs(
-            listings: catalogue,
-            physicalCity: savedPhysicalCity,
-            eventCity: savedEventCity,
-            initialTab: _homeDirectoryTab,
-            onTabSelected: (tab) => _homeDirectoryTab = tab,
-            onOpenListing: (data) => showMasterClassDetails(context, data),
+          AppSectionSurface(
+            rich: true,
+            tint: const Color(0xFFD9EAF9),
+            emphasized: true,
+            padding: const EdgeInsets.all(12),
+            child: HomeDirectoryTabs(
+              listings: catalogue,
+              physicalCity: savedPhysicalCity,
+              eventCity: savedEventCity,
+              initialTab: _homeDirectoryTab,
+              onTabSelected: (tab) => _homeDirectoryTab = tab,
+              onOpenListing: (data) => showMasterClassDetails(context, data),
+            ),
           ),
           const SizedBox(height: 14),
           _homeDivider(context),
           const SizedBox(height: 16),
-          ForeignLanguageHomeSection(
-            listings: catalogue,
-            selected: _foreignLanguage,
-            onSelected: (language) => setState(() => _foreignLanguage = language),
-            onOpen: (data) => showMasterClassDetails(context, data),
-            onPost: () => openPost(context),
-            onViewAll: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ForeignLanguagePage(
-                  language: _foreignLanguage,
-                  listings: catalogue,
-                  onOpen: (data) => showMasterClassDetails(context, data),
+          AppSectionSurface(
+            rich: true,
+            tint: const Color(0xFFE5F2FA),
+            padding: const EdgeInsets.all(12),
+            child: ForeignLanguageHomeSection(
+              listings: catalogue,
+              selected: _foreignLanguage,
+              onSelected: (language) =>
+                  setState(() => _foreignLanguage = language),
+              onOpen: (data) => showMasterClassDetails(context, data),
+              onPost: () => openPost(context),
+              onViewAll: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ForeignLanguagePage(
+                    language: _foreignLanguage,
+                    listings: catalogue,
+                    onOpen: (data) => showMasterClassDetails(context, data),
+                  ),
                 ),
               ),
             ),
@@ -1059,15 +1102,21 @@ class _MasterClassBoardState extends State<MasterClassBoard>
           const SizedBox(height: 14),
           _homeDivider(context),
           const SizedBox(height: 16),
-          HomeCompetitionsBand(
-            listings: catalogue,
-            city: savedPhysicalCity,
-            onOpen: (data) => showMasterClassDetails(context, data),
-            onViewAll: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => CompetitionsPage(
-                  listings: catalogue,
-                  initialCity: savedPhysicalCity,
+          AppSectionSurface(
+            rich: true,
+            tint: const Color(0xFFD9EAF9),
+            emphasized: true,
+            padding: const EdgeInsets.all(12),
+            child: HomeCompetitionsBand(
+              listings: catalogue,
+              city: savedPhysicalCity,
+              onOpen: (data) => showMasterClassDetails(context, data),
+              onViewAll: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => CompetitionsPage(
+                    listings: catalogue,
+                    initialCity: savedPhysicalCity,
+                  ),
                 ),
               ),
             ),
@@ -1080,11 +1129,9 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             art: 'curriculum',
             title: 'My schedule',
             subtitle: 'This week, with a calendar file to share',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const MySchedulePage(),
-              ),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const MySchedulePage())),
           ),
           const SizedBox(height: 18),
           _homeDivider(context),
@@ -1094,7 +1141,12 @@ class _MasterClassBoardState extends State<MasterClassBoard>
             onOpen: (data) => showMasterClassDetails(context, data),
           ),
           const SizedBox(height: 18),
-          LanguageSection(listings: feed, onOpen: _openLanguage),
+          AppSectionSurface(
+            rich: true,
+            tint: AppDesign.peach,
+            padding: const EdgeInsets.all(12),
+            child: LanguageSection(listings: feed, onOpen: _openLanguage),
+          ),
           const SizedBox(height: 18),
           _homeDivider(context),
         ],
@@ -1103,68 +1155,131 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   }
 
   Widget _homeHeader(BuildContext context, {bool banner = false}) {
-    final colors = AppPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
-      decoration: BoxDecoration(color: banner ? Colors.transparent : colors.card),
-      child: Column(
-        children: [
-          Stack(
-            children: [
-              if (memberId.isNotEmpty)
-                Positioned(
-                  left: 0, right: 174, top: 2,
-                  child: Align(alignment: Alignment.centerLeft, child: FittedBox(
-                    fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-                    child: McIdBanner(mcId: memberId, compact: true),
-                  )),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: 24),
-                child: Row(children: [
-                  IconButton(
-                    tooltip: 'My Schedule',
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MySchedulePage())),
-                    icon: const HomeIllustration('curriculum', size: 28),
+    return Theme(
+      data: AppDesign.headerTheme(context).copyWith(
+        textTheme: Theme.of(context).textTheme
+            .apply(bodyColor: Colors.white, displayColor: Colors.white),
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+        decoration: BoxDecoration(
+          gradient: banner ? null : AppDesign.headerGradient,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: banner
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x20084E49),
+                    blurRadius: 12,
+                    offset: Offset(0, 4),
                   ),
-                  Expanded(child: Center(child: Image.asset('logo_jna.png', width: 70.55, height: 65.45, fit: BoxFit.contain))),
-                  const SizedBox(width: 48),
-                ]),
-              ),
-              const Positioned(
-                right: 40, top: 46, width: 48,
-                child: FittedBox(fit: BoxFit.scaleDown,
-                  child: HomeHeaderStats(logo: SizedBox.shrink())),
-              ),
-              Positioned(
-                right: 40,
-                top: 0,
-                child: IconButton(
-                  tooltip: 'Messages',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const MessagesPage()),
-                  ),
-                  icon: Icon(Icons.chat_bubble_outline, color: colors.ink),
-                ),
-              ),
-              Positioned(
-                right: 0,
-                top: 0,
-                child: IconButton(
-                  tooltip: 'Notifications',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const NotificationInboxPage(),
+                ],
+        ),
+        child: Column(
+          children: [
+            Stack(
+              children: [
+                if (memberId.isNotEmpty)
+                  Positioned(
+                    left: 0,
+                    right: 174,
+                    top: 2,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: McIdBanner(
+                          mcId: memberId,
+                          compact: true,
+                          compactFontScale: .7,
+                        ),
+                      ),
                     ),
                   ),
-                  icon: Icon(Icons.notifications_none, color: colors.ink),
+                Padding(
+                  padding: const EdgeInsets.only(top: 24),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'My Schedule',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MySchedulePage(),
+                          ),
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFF4DF),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: const HomeIllustration('curriculum', size: 28),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: Container(
+                            width: 70.55,
+                            height: 65.45,
+                            padding: const EdgeInsets.all(4),
+                            decoration: AppDesign.embossed(
+                              color: Colors.white,
+                              radius: 22,
+                            ),
+                            child: Image.asset(
+                              'logo_jna.png',
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 48),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          _pinkDivider(context),
-        ],
+                const Positioned(
+                  right: 56,
+                  top: 46,
+                  width: 48,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: HomeHeaderStats(logo: SizedBox.shrink()),
+                  ),
+                ),
+                Positioned(
+                  right: 56,
+                  top: 0,
+                  child: IconButton(
+                    tooltip: 'Messages',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MessagesPage()),
+                    ),
+                    icon: Icon(AppIcons.messages, color: AppDesign.tealDark),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: IconButton(
+                    tooltip: 'Notifications',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationInboxPage(),
+                      ),
+                    ),
+                    icon: Icon(
+                      AppIcons.notifications,
+                      color: AppDesign.tealDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            _pinkDivider(context),
+          ],
+        ),
       ),
     );
   }
@@ -1178,38 +1293,43 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     BuildContext context,
     List<Map<String, dynamic>> catalogue, {
     bool banner = false,
-  }
-  ) {
+  }) {
     final colors = AppPalette.of(context);
-    return Material(
-      color: banner ? colors.card.withValues(alpha: .65) : colors.card,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => HomeSearchPage(
-              listings: catalogue,
-              onOpen: (data) => showMasterClassDetails(context, data),
+    return DecoratedBox(
+      decoration: AppDesign.embossed(
+        color: const Color(0xFFFFF2DF),
+        radius: 24,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => HomeSearchPage(
+                listings: catalogue,
+                onOpen: (data) => showMasterClassDetails(context, data),
+              ),
             ),
           ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Row(
-            children: [
-              Icon(Icons.search, color: colors.accent),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Search classes, competitions, events…',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: colors.muted),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.search, color: colors.accent),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Search classes, competitions, events…',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: colors.muted),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1221,7 +1341,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     return SizedBox(
       width: double.infinity,
       height: 2,
-      child: ColoredBox(color: colors.accent),
+      child: ColoredBox(color: colors.line),
     );
   }
 
@@ -1243,7 +1363,11 @@ class _MasterClassBoardState extends State<MasterClassBoard>
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
-        child: Padding(
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: AppDesign.cardGradient(1),
+            borderRadius: BorderRadius.circular(20),
+          ),
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
@@ -1612,7 +1736,7 @@ class _RequestsPage extends StatelessWidget {
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
     child: Scaffold(
-      appBar: AppBar(
+      appBar: AppPageBar(
         title: const Text('Class requests'),
         bottom: const TabBar(
           tabs: [
@@ -1662,7 +1786,7 @@ class _RequestFeed extends StatelessWidget {
               .toList();
           if (requests.isEmpty) {
             return AppEmpty(
-              icon: Icons.forum_outlined,
+              icon: AppIcons.messages,
               title: 'No requests yet',
               message: mode == 'physical'
                   ? 'No nearby class requests yet. Ask for one the community can teach in person.'
@@ -1691,7 +1815,7 @@ class _DemoClassesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: AppPageBar(
       title: const Text('Demo classes'),
       actions: [
         TextButton.icon(
@@ -1791,35 +1915,33 @@ class PostCreateSheet extends StatelessWidget {
                 ),
               ),
               ListTile(
-                leading: leading(Icons.school_outlined),
+                leading: leading(AppIcons.teacher),
                 title: const Text('Post a class or event'),
                 subtitle: const Text('Share a lesson, competition, or event'),
                 onTap: onClass,
               ),
               ListTile(
-                leading: leading(Icons.wb_sunny_outlined),
+                leading: leading(AppIcons.summerCamp),
                 title: const Text('Summer camp'),
                 subtitle: const Text('Post a summer camp class or event'),
                 onTap: onSummerCamp,
               ),
               ListTile(
-                leading: leading(Icons.volunteer_activism_outlined),
+                leading: leading(AppIcons.request),
                 title: const Text('Request a class'),
                 subtitle: const Text('Other learners can show interest'),
                 onTap: onRequest,
               ),
               ListTile(
-                leading: leading(Icons.play_circle_outline),
+                leading: leading(AppIcons.demo),
                 title: const Text('Demo Class'),
                 subtitle: const Text('Master propose a demo class'),
                 onTap: onDemo,
               ),
               ListTile(
-                leading: leading(Icons.account_balance_outlined),
+                leading: leading(AppIcons.academy),
                 title: const Text('Create academy'),
-                subtitle: const Text(
-                  'Open your academy, or start one',
-                ),
+                subtitle: const Text('Open your academy, or start one'),
                 onTap: onAcademy,
               ),
             ],
@@ -2090,11 +2212,7 @@ class _Card extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Icon(
-                          Icons.location_on_outlined,
-                          color: colors.accent,
-                          size: 16,
-                        ),
+                        Icon(AppIcons.physical, color: colors.accent, size: 16),
                         const SizedBox(width: 2),
                         Text(
                           format == 'online'
@@ -2235,7 +2353,7 @@ class _HomePinkDividerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Rect.fromLTWH(-20, 0, size.width + 40, 2),
-      Paint()..color = const Color(0xFFE66A95),
+      Paint()..color = const Color(0xFFE7BB79),
     );
   }
 

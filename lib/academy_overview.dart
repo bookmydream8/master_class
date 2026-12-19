@@ -1,3 +1,5 @@
+import 'app_icons.dart';
+
 import 'package:flutter/material.dart';
 
 import 'academy_fees.dart';
@@ -178,7 +180,11 @@ class _AcademyOverviewCardState extends State<AcademyOverviewCard> {
           children: [
             Row(
               children: [
-                const Icon(Icons.account_balance_outlined),
+                const AppIconBadge(
+                  icon: AppIcons.academy,
+                  tone: AppIconTone.orange,
+                  size: 40,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -194,7 +200,10 @@ class _AcademyOverviewCardState extends State<AcademyOverviewCard> {
                 controller: name,
                 enabled: !saving,
                 maxLength: 120,
-                decoration: const InputDecoration(labelText: 'Academy name'),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(AppIcons.academy),
+                  labelText: 'Academy name',
+                ),
                 onSubmitted: saving ? null : (_) => save(),
               ),
               if (error != null)
@@ -231,12 +240,12 @@ class _AcademyOverviewCardState extends State<AcademyOverviewCard> {
                       editing = true;
                       error = null;
                     }),
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(AppIcons.edit),
                     label: const Text('Update academy'),
                   ),
                   TextButton.icon(
                     onPressed: widget.onOpenAcademy,
-                    icon: const Icon(Icons.settings_outlined),
+                    icon: const Icon(AppIcons.settings),
                     label: const Text('Manage academy'),
                   ),
                   if (widget.exportButton != null) widget.exportButton!,
@@ -254,7 +263,7 @@ class _AcademyOverviewCardState extends State<AcademyOverviewCard> {
                 ),
                 TextButton.icon(
                   onPressed: widget.onChooseMonth,
-                  icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                  icon: const Icon(AppIcons.schedule, size: 18),
                   label: Text(learnerFeeMonth(widget.month)),
                 ),
               ],
@@ -296,7 +305,10 @@ class _AcademyOverviewCardState extends State<AcademyOverviewCard> {
                   children: [
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.location_city_outlined),
+                      leading: const AppIconBadge(
+                        icon: AppIcons.branch,
+                        size: 36,
+                      ),
                       title: Text(
                         branch.name,
                         style: const TextStyle(fontWeight: FontWeight.bold),
@@ -369,12 +381,24 @@ class _FinanceLine extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: Color(0xFF17324D),
-            fontWeight: FontWeight.bold,
-          ),
+        Row(
+          children: [
+            Icon(
+              label == 'Learner fees' ? AppIcons.fees : AppIcons.salary,
+              color: const Color(0xFF17324D),
+              size: 18,
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFF17324D),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 4),
         Wrap(

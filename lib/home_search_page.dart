@@ -1,3 +1,5 @@
+import 'app_surfaces.dart';
+
 import 'package:flutter/material.dart';
 
 import 'app_footer.dart';
@@ -56,7 +58,7 @@ class _HomeSearchPageState extends State<HomeSearchPage> {
             return searchable.contains(value);
           }).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Search')),
+      appBar: AppPageBar(title: const Text('Search')),
       bottomNavigationBar: const AppFooter(),
       body: Column(
         children: [
@@ -98,6 +100,7 @@ class _HomeSearchPageState extends State<HomeSearchPage> {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: CourseCard(
+                          shadeIndex: index,
                           data: data,
                           onTap: () => widget.onOpen(data),
                         ),

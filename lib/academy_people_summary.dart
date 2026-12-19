@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'firestore_database.dart';
+import 'app_icons.dart';
 
 bool _active(Map<String, dynamic> row) => !{
   'left',
@@ -274,7 +275,21 @@ class AcademyBranchCountsList extends StatelessWidget {
                       ('Supervisors', row.supervisors),
                       ('Helpers', row.helpers),
                     ])
-                      Text('${entry.$1}: ${entry.$2 ?? '—'}'),
+                      AppCountPill(
+                        icon: switch (entry.$1) {
+                          'Teachers' => AppIcons.teacher,
+                          'Students' => AppIcons.learners,
+                          'Supervisors' => AppIcons.supervisor,
+                          _ => AppIcons.helper,
+                        },
+                        tone: switch (entry.$1) {
+                          'Students' => AppIconTone.orange,
+                          'Supervisors' => AppIconTone.blue,
+                          'Helpers' => AppIconTone.gold,
+                          _ => AppIconTone.teal,
+                        },
+                        label: '${entry.$1}: ${entry.$2 ?? '—'}',
+                      ),
                   ],
                 ),
                 if (row.supervisors == null)

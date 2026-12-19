@@ -1,3 +1,5 @@
+import 'app_surfaces.dart';
+
 import 'package:flutter/material.dart';
 
 import 'academy_fees.dart';
@@ -50,7 +52,7 @@ class _AcademyLearnersTablePageState extends State<AcademyLearnersTablePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Learners table')),
+    appBar: AppPageBar(title: const Text('Learners table')),
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: rows,
       builder: (context, snapshot) {
@@ -105,7 +107,11 @@ class AcademyPeopleTable extends StatelessWidget {
         ? const Color(0xFFE6F1FC)
         : const Color(0xFFFFF1D9);
     return Container(
-      color: background,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      clipBehavior: Clip.antiAlias,
       width: double.infinity,
       child: rows.isEmpty
           ? Padding(

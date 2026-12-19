@@ -1,12 +1,10 @@
+import 'app_icons.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// A crisp, editorial learning-marketplace palette.
-///
-/// The app deliberately uses a warm paper canvas, ink-heavy type and one vivid
-/// action colour. This keeps dense browse screens quiet while making booking
-/// and publishing actions immediately scannable.
+/// Warm cream surfaces, teal chrome and saffron actions across the app.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -49,22 +47,22 @@ class AppPalette extends ThemeExtension<AppPalette> {
       Theme.of(context).extension<AppPalette>()!;
 
   static const light = AppPalette(
-    canvas: Color(0xFFF8F7F4),
+    canvas: Color(0xFFFFF8EF),
     card: Color(0xFFFFFFFF),
-    ink: Color(0xFF151A2D),
-    muted: Color(0xFF687083),
-    line: Color(0xFFE7E7EC),
-    accent: Color(0xFF5B36D6),
+    ink: Color(0xFF203B38),
+    muted: Color(0xFF63736E),
+    line: Color(0xFFE7D5BD),
+    accent: Color(0xFFC45117),
     onAccent: Color(0xFFFFFFFF),
-    accentSoft: Color(0xFFEEE9FF),
-    onAccentSoft: Color(0xFF4526AA),
-    onlineWell: Color(0xFFE9F1FF),
-    physicalWell: Color(0xFFE7F6EF),
-    competitionWell: Color(0xFFFFF1D5),
-    eventWell: Color(0xFFFFE8ED),
-    wellInk: Color(0xFF263252),
-    imageFallback: Color(0xFFF0EFF7),
-    shadow: Color(0x14151A2D),
+    accentSoft: Color(0xFFFFE5C3),
+    onAccentSoft: Color(0xFF85370F),
+    onlineWell: Color(0xFFE7F3FC),
+    physicalWell: Color(0xFFDDF3E7),
+    competitionWell: Color(0xFFFFEFBD),
+    eventWell: Color(0xFFFFE1D1),
+    wellInk: Color(0xFF204A43),
+    imageFallback: Color(0xFFF2EADD),
+    shadow: Color(0x182D443A),
   );
 
   @override
@@ -131,23 +129,24 @@ class AppPalette extends ThemeExtension<AppPalette> {
 }
 
 class AppTheme {
-  static ThemeData light() => _build();
+  static ThemeData light({TextTheme? typography}) =>
+      _build(typography: typography);
 
-  static ThemeData _build() {
+  static ThemeData _build({TextTheme? typography}) {
     const palette = AppPalette.light;
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: const Color(0xFF5B36D6),
+          seedColor: const Color(0xFFC45117),
           brightness: Brightness.light,
           dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
           primary: palette.accent,
           onPrimary: palette.onAccent,
           primaryContainer: palette.accentSoft,
           onPrimaryContainer: palette.onAccentSoft,
-          secondary: palette.accent,
+          secondary: const Color(0xFF0B7168),
           onSecondary: palette.onAccent,
-          secondaryContainer: palette.accentSoft,
-          onSecondaryContainer: palette.onAccentSoft,
+          secondaryContainer: palette.physicalWell,
+          onSecondaryContainer: const Color(0xFF164D40),
           surface: palette.canvas,
           onSurface: palette.ink,
           onSurfaceVariant: palette.muted,
@@ -161,21 +160,17 @@ class AppTheme {
         ).copyWith(
           surfaceContainerLowest: palette.card,
           surfaceContainerLow: palette.canvas,
-          surfaceContainer: const Color(0xFFEEF3F3),
-          surfaceContainerHigh: const Color(0xFFE6EEEE),
-          surfaceContainerHighest: const Color(0xFFDCE6E6),
+          surfaceContainer: const Color(0xFFFFF0DD),
+          surfaceContainerHigh: const Color(0xFFF6E7D4),
+          surfaceContainerHighest: const Color(0xFFEEDDC5),
         );
     final seedText = ThemeData(
       brightness: Brightness.light,
       useMaterial3: true,
     ).textTheme;
-    final text = _textTheme(
-      GoogleFonts.plusJakartaSansTextTheme(seedText),
-      GoogleFonts.interTextTheme(seedText),
-      palette.ink,
-      palette.muted,
-    );
-    final radius = BorderRadius.circular(12);
+    final face = typography ?? GoogleFonts.plusJakartaSansTextTheme(seedText);
+    final text = _textTheme(face, face, palette.ink, palette.muted);
+    final radius = BorderRadius.circular(20);
     final outline = OutlineInputBorder(
       borderRadius: radius,
       borderSide: BorderSide(color: palette.line),
@@ -193,34 +188,35 @@ class AppTheme {
       extensions: [palette],
       textTheme: text,
       appBarTheme: AppBarTheme(
-        backgroundColor: palette.card,
-        foregroundColor: palette.ink,
+        backgroundColor: const Color(0xFF0B7168),
+        foregroundColor: Colors.white,
         elevation: 0,
         toolbarHeight: 60,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        titleTextStyle: text.titleMedium?.copyWith(color: palette.ink),
+        titleTextStyle: text.titleMedium?.copyWith(color: Colors.white),
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
         ),
       ),
       cardTheme: CardThemeData(
         color: palette.card,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
+        elevation: 2,
+        shadowColor: palette.shadow,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           side: BorderSide(color: palette.line),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: palette.card,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         titleTextStyle: text.titleLarge?.copyWith(color: palette.ink),
         contentTextStyle: text.bodyMedium?.copyWith(color: palette.ink),
       ),
@@ -228,7 +224,7 @@ class AppTheme {
         backgroundColor: palette.card,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
         dragHandleColor: palette.line,
         dragHandleSize: const Size(36, 4),
@@ -250,30 +246,34 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
-        elevation: 2,
+        elevation: 6,
         shape: const CircleBorder(),
         extendedTextStyle: text.labelLarge?.copyWith(color: scheme.onPrimary),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 42),
+          minimumSize: const Size(64, 44),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(26),
           ),
+          elevation: 3,
+          shadowColor: palette.shadow,
           textStyle: text.labelLarge,
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
+          backgroundBuilder: _buttonSheen,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 42),
+          minimumSize: const Size(64, 44),
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(26),
           ),
-          side: BorderSide(color: palette.line),
+          backgroundColor: const Color(0xFFFFF0D5),
+          side: const BorderSide(color: Color(0xFFEBC78D)),
           foregroundColor: palette.ink,
           textStyle: text.labelLarge,
         ),
@@ -292,8 +292,10 @@ class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        prefixIconColor: const Color(0xFF0B7168),
+        suffixIconColor: palette.muted,
         filled: true,
-        fillColor: palette.card,
+        fillColor: const Color(0xFFFFFCF7),
         hintStyle: text.bodyMedium?.copyWith(color: palette.muted),
         labelStyle: text.bodyMedium?.copyWith(color: palette.muted),
         helperStyle: text.bodySmall?.copyWith(color: palette.muted),
@@ -333,26 +335,26 @@ class AppTheme {
         height: 64,
         backgroundColor: palette.card,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: palette.accentSoft,
+        indicatorColor: palette.physicalWell,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return text.labelSmall?.copyWith(
-            color: selected ? palette.onAccentSoft : palette.muted,
+            color: selected ? const Color(0xFF0B7168) : palette.muted,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected ? palette.onAccentSoft : palette.muted,
+            color: selected ? const Color(0xFF0B7168) : palette.muted,
             size: 24,
           );
         }),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: scheme.primary,
+        labelColor: scheme.secondary,
         unselectedLabelColor: palette.muted,
-        indicatorColor: scheme.primary,
+        indicatorColor: scheme.secondary,
         dividerColor: palette.line,
         labelStyle: text.labelLarge,
         unselectedLabelStyle: text.labelLarge?.copyWith(
@@ -364,20 +366,80 @@ class AppTheme {
         textColor: palette.ink,
         titleTextStyle: text.titleSmall?.copyWith(color: palette.ink),
         subtitleTextStyle: text.bodySmall?.copyWith(color: palette.muted),
-        tileColor: palette.card,
+        tileColor: Colors.transparent,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
         minVerticalPadding: 10,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide.none,
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: palette.card,
+        elevation: 5,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
           side: BorderSide(color: palette.line),
         ),
+      ),
+      dataTableTheme: DataTableThemeData(
+        headingRowColor: WidgetStatePropertyAll(palette.physicalWell),
+        dataTextStyle: text.bodyMedium,
+        headingTextStyle: text.labelLarge,
+        dividerThickness: .6,
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        backgroundColor: palette.card,
+        collapsedBackgroundColor: palette.card,
+        iconColor: scheme.secondary,
+        collapsedIconColor: scheme.secondary,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: palette.line),
+        ),
+        collapsedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: palette.line),
+        ),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           visualDensity: VisualDensity.compact,
           textStyle: WidgetStatePropertyAll(text.labelLarge),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? const Color(0xFFFFD77B)
+                : palette.card,
+          ),
+          foregroundColor: WidgetStatePropertyAll(palette.ink),
+          side: WidgetStatePropertyAll(BorderSide(color: palette.line)),
         ),
       ),
+    );
+  }
+
+  static Widget _buttonSheen(
+    BuildContext context,
+    Set<WidgetState> states,
+    Widget? child,
+  ) {
+    if (states.contains(WidgetState.disabled)) {
+      return child ?? const SizedBox.shrink();
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x22FFFFFF), Color(0x00FFFFFF), Color(0x10000000)],
+        ),
+        border: Border.all(color: const Color(0x33FFFFFF)),
+      ),
+      child: child,
     );
   }
 
@@ -393,7 +455,7 @@ class AppTheme {
       displaySmall: paint(headings.displaySmall, ink)?.copyWith(
         fontSize: 25,
         height: 1.14,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.4,
       ),
       headlineMedium: paint(headings.headlineMedium, ink)?.copyWith(
@@ -472,31 +534,33 @@ class AppSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = AppPalette.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: (compact ? text.titleSmall : text.titleLarge)?.copyWith(
-                  color: colors.ink,
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  subtitle!,
-                  style: text.bodySmall?.copyWith(color: colors.muted),
-                ),
-              ],
-            ],
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: (compact ? text.titleSmall : text.titleLarge)?.copyWith(
+            color: colors.ink,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .2,
           ),
         ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 5),
+          Text(
+            subtitle!,
+            textAlign: TextAlign.center,
+            style: text.bodySmall?.copyWith(color: colors.muted),
+          ),
+        ],
         if (action != null && onAction != null)
-          TextButton(onPressed: onAction, child: Text(action!)),
+          Center(
+            child: TextButton(
+              onPressed: onAction,
+              child: AppActionLabel(icon: AppIcons.forward, label: action!),
+            ),
+          ),
       ],
     );
   }
@@ -576,15 +640,7 @@ class AppActionTile extends StatelessWidget {
           decoration: appCardDecoration(context, radius: 16),
           child: Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: colors.accentSoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 19, color: colors.onAccentSoft),
-              ),
+              AppIconBadge(icon: icon, tone: AppIcons.toneFor(icon), size: 40),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
@@ -612,7 +668,7 @@ class AppEmpty extends StatelessWidget {
     super.key,
     required this.title,
     required this.message,
-    this.icon = Icons.auto_stories_outlined,
+    this.icon = AppIcons.classes,
     this.actionLabel,
     this.onAction,
   });
@@ -635,14 +691,11 @@ class AppEmpty extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: colors.accentSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 32, color: colors.onAccentSoft),
+              AppIconBadge(
+                icon: icon,
+                tone: AppIcons.toneFor(icon),
+                size: 72,
+                iconSize: 34,
               ),
               const SizedBox(height: 16),
               Text(
@@ -700,17 +753,21 @@ class AppLoading extends StatelessWidget {
   }
 }
 
-BoxDecoration appCardDecoration(BuildContext context, {double radius = 16}) {
+BoxDecoration appCardDecoration(BuildContext context, {double radius = 24}) {
   final colors = AppPalette.of(context);
   return BoxDecoration(
-    color: colors.card,
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [colors.card, const Color(0xFFFFF9EF)],
+    ),
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: colors.line),
     boxShadow: [
       BoxShadow(
         color: colors.shadow,
-        blurRadius: 20,
-        offset: const Offset(0, 8),
+        blurRadius: 14,
+        offset: const Offset(0, 5),
       ),
     ],
   );
