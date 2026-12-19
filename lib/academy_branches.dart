@@ -1,4 +1,5 @@
 import 'home_actions.dart';
+
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -6,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'academy_staff.dart';
+import 'branch_invitations.dart';
 import 'academy_broadcast.dart';
 import 'firestore_database.dart';
 import 'image_store.dart';
@@ -74,10 +76,9 @@ class _FieldPromptDialogState extends State<FieldPromptDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(
-            context,
-            [for (final controller in controllers) controller.text.trim()],
-          ),
+          onPressed: () => Navigator.pop(context, [
+            for (final controller in controllers) controller.text.trim(),
+          ]),
           child: Text(widget.confirm),
         ),
       ],
@@ -96,7 +97,8 @@ class AcademyCreateResult {
 /// unmounted. Disposing the controller as soon as the route pops leaves the
 /// closing field attached and trips a framework assertion.
 class CreateAcademyDialog extends StatefulWidget {
-  const CreateAcademyDialog({super.key});
+  const CreateAcademyDialog({super.key, this.fullPage = false});
+  final bool fullPage;
 
   @override
   State<CreateAcademyDialog> createState() => _CreateAcademyDialogState();
@@ -119,15 +121,12 @@ class _CreateAcademyDialogState extends State<CreateAcademyDialog> {
       setState(() => error = 'Enter an academy name.');
       return;
     }
-    Navigator.pop(
-      context,
-      AcademyCreateResult(name: value, photo: photo),
-    );
+    Navigator.pop(context, AcademyCreateResult(name: value, photo: photo));
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    final dialog = AlertDialog(
       title: const Text('Create academy'),
       content: SingleChildScrollView(
         child: Column(
@@ -158,12 +157,33 @@ class _CreateAcademyDialogState extends State<CreateAcademyDialog> {
         FilledButton(onPressed: _submit, child: const Text('Create')),
       ],
     );
+    if (!widget.fullPage) return dialog;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Create new academy')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: dialog.content!),
+              FilledButton.icon(
+                onPressed: _submit,
+                icon: const Icon(Icons.add),
+                label: const Text('Create academy'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
 String friendlyAcademyError(Object error) {
   final text = error.toString();
-  if (text.contains('permission-denied') || text.contains('PERMISSION_DENIED')) {
+  if (text.contains('permission-denied') ||
+      text.contains('PERMISSION_DENIED')) {
     return 'You do not have permission to create this academy.';
   }
   return 'Could not create the academy. Check your connection and try again.';
@@ -172,9 +192,10 @@ String friendlyAcademyError(Object error) {
 Future<String?> createIndependentAcademy(BuildContext context) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null || user.isAnonymous) return null;
-  final result = await showDialog<AcademyCreateResult>(
-    context: context,
-    builder: (_) => const CreateAcademyDialog(),
+  final result = await Navigator.of(context).push<AcademyCreateResult>(
+    MaterialPageRoute(
+      builder: (_) => const CreateAcademyDialog(fullPage: true),
+    ),
   );
   if (result == null) return null;
   try {
@@ -201,9 +222,8 @@ Future<String?> createIndependentAcademy(BuildContext context) async {
     return doc.id;
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyAcademyError(error))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(friendlyAcademyError(error))));
     }
     return null;
   }
@@ -309,10 +329,7 @@ class AcademyBranchesTab extends StatelessWidget {
             return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('No branches yet.'),
-
-                ],
+                children: [const Text('No branches yet.')],
               ),
             );
           }
@@ -791,69 +808,14 @@ class _BranchMembers extends StatelessWidget {
         : null,
   );
 
-  Future<void> _inviteBranchMember(BuildContext context) async {
-    final identifier = TextEditingController();
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(role == 'admin' ? 'Invite branch admin' : 'Invite master'),
-        content: TextField(
-          controller: identifier,
-          decoration: const InputDecoration(labelText: 'Email or MC ID'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Invite'),
-          ),
-        ],
-      ),
-    );
-    final key = identifier.text.trim();
-    identifier.dispose();
-    if (accepted != true || key.isEmpty) return;
-    final byEmail = key.contains('@');
-    final invite = firestore
-        .collection(byEmail ? 'branchInvitesByEmail' : 'branchInvitesByMc')
-        .doc(byEmail ? key.toLowerCase() : key)
-        .collection('items')
-        .doc('${academyId}_$branchId');
-    try {
-      final branch = await firestore
-          .collection('academies')
-          .doc(academyId)
-          .collection('branches')
-          .doc(branchId)
-          .get();
-      await invite.set({
-        'academyId': academyId,
-        'branchId': branchId,
-        'academyName': branch.data()?['academyName'] ?? 'Academy',
-        'branchName': branch.data()?['name'] ?? 'Branch',
-        'role': role,
-        'status': 'invited',
-        'invitedBy': FirebaseAuth.instance.currentUser!.uid,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Invitation ready in the member’s profile.'),
-          ),
-        );
-      }
-    } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not invite member: $error')),
-        );
-      }
-    }
-  }
+  Future<void> _inviteBranchMember(BuildContext context) =>
+      openBranchInvitations(
+        context,
+        academyId: academyId,
+        branchId: branchId,
+        initialRole: role,
+        allowAdmins: role == 'admin',
+      );
 }
 
 class BranchInvitesSection extends StatelessWidget {
@@ -933,13 +895,24 @@ class _BranchInviteInbox extends StatelessWidget {
                           .collection('members')
                           .doc(user.uid);
                       try {
-                        await member.set({
-                          'userId': user.uid,
-                          'role': data['role'],
-                          'name': user.displayName ?? user.email ?? 'Member',
-                          'email': user.email ?? '',
-                          'joinedAt': FieldValue.serverTimestamp(),
-                        });
+                        final existing = await member.get(
+                          const GetOptions(source: Source.server),
+                        );
+                        if (existing.exists &&
+                            existing.data()?['role'] != data['role']) {
+                          throw StateError(
+                            'You already belong to this branch. Contact its owner to change access.',
+                          );
+                        }
+                        if (!existing.exists) {
+                          await member.set({
+                            'userId': user.uid,
+                            'role': data['role'],
+                            'name': user.displayName ?? user.email ?? 'Member',
+                            'email': user.email ?? '',
+                            'joinedAt': FieldValue.serverTimestamp(),
+                          });
+                        }
                         await doc.reference.update({
                           'status': 'accepted',
                           'memberUid': user.uid,

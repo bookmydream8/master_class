@@ -203,14 +203,16 @@ bool canSaveRosterLine(RosterLine line, {required bool teachers}) {
   return true;
 }
 
-/// A student typed by name, with no MC ID to look up.
-bool canSaveNamedStudent(RosterLine line) {
+/// Manual roster entries have a name and no account identifier.
+bool canSaveNamedPerson(RosterLine line) {
   return !canSaveRosterLine(line, teachers: false) &&
       line.slot.status == McIdStatus.notFound &&
       line.slot.uid.isEmpty &&
       line.name.trim().isNotEmpty &&
-      !mcIdLookup.hasMatch(line.slot.code);
+      line.slot.code.trim().isEmpty;
 }
+
+bool canSaveNamedStudent(RosterLine line) => canSaveNamedPerson(line);
 
 int rosterSkipCount(List<RosterLine> lines, {required bool teachers}) {
   var skipped = 0;

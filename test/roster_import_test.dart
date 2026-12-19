@@ -2,6 +2,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:master_class_mc/roster_import.dart';
 
 void main() {
+  test('manual teachers and students preserve branch details without inventing an account', () {
+    const line = RosterLine(
+      slot: McIdSlot(code: '', status: McIdStatus.notFound),
+      name: 'Anita', branchId: 'north', branchName: 'North',
+      salary: 12000, hours: {'mon': 2}, gradeLevel: 'Class 5', fee: 500,
+    );
+    expect(canSaveNamedPerson(line), isTrue);
+    expect(canSaveNamedStudent(line), isTrue);
+    final teacher = teacherRosterWrite(line);
+    final student = studentRosterWrite(line);
+    for (final record in [teacher, student]) {
+      expect(record['name'], 'Anita');
+      expect(record['userId'], '');
+      expect(record['mcId'], '');
+      expect(record['branchId'], 'north');
+    }
+    expect(teacher['salaryAmount'], 12000);
+    expect(student['gradeLevel'], 'Class 5');
+  });
+  test('manual entry requires a name and cannot bypass a failed MC ID lookup', () {
+    expect(canSaveNamedPerson(const RosterLine(slot: McIdSlot(code: '', status: McIdStatus.notFound))), isFalse);
+    for (final code in ['MC100001', 'wrong-id']) {
+      expect(canSaveNamedPerson(RosterLine(slot: McIdSlot(code: code, status: McIdStatus.notFound), name: 'Anita')), isFalse);
+    }
+  });
   const directory = {
     'MC100001': MemberHit(name: 'Asha', uid: 'u1'),
     'MC100002': MemberHit(name: 'Ravi', uid: 'u2'),

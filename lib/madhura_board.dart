@@ -371,6 +371,7 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     try {
       _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
         if (!mounted) return;
+        setState(() => memberId = '');
         if (user != null && !user.isAnonymous) {
           _loadPreferredCity();
           offerMissingProfilePhoto(context);
@@ -390,12 +391,12 @@ class _MasterClassBoardState extends State<MasterClassBoard>
     }
     if (user == null || user.isAnonymous) {
       final preview = widget.previewMcId ?? '';
-      if (mounted && preview.isNotEmpty) setState(() => memberId = preview);
+      if (mounted) setState(() => memberId = preview);
       return;
     }
     try {
       final id = await ensureMemberId(user);
-      if (mounted) setState(() => memberId = id);
+      if (mounted && FirebaseAuth.instance.currentUser?.uid == user.uid) setState(() => memberId = id);
     } catch (_) {
       final preview = widget.previewMcId ?? '';
       if (mounted && preview.isNotEmpty) setState(() => memberId = preview);
@@ -1104,12 +1105,20 @@ class _MasterClassBoardState extends State<MasterClassBoard>
   Widget _homeHeader(BuildContext context, {bool banner = false}) {
     final colors = AppPalette.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
       decoration: BoxDecoration(color: banner ? Colors.transparent : colors.card),
       child: Column(
         children: [
           Stack(
             children: [
+              if (memberId.isNotEmpty)
+                Positioned(
+                  left: 0, right: 174, top: 2,
+                  child: Align(alignment: Alignment.centerLeft, child: FittedBox(
+                    fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                    child: McIdBanner(mcId: memberId, compact: true),
+                  )),
+                ),
               Padding(
                 padding: const EdgeInsets.only(top: 24),
                 child: Row(children: [
@@ -1122,7 +1131,11 @@ class _MasterClassBoardState extends State<MasterClassBoard>
                   const SizedBox(width: 48),
                 ]),
               ),
-              const Positioned(right: 88, top: 5, child: HomeHeaderStats(logo: SizedBox.shrink())),
+              const Positioned(
+                right: 40, top: 46, width: 48,
+                child: FittedBox(fit: BoxFit.scaleDown,
+                  child: HomeHeaderStats(logo: SizedBox.shrink())),
+              ),
               Positioned(
                 right: 40,
                 top: 0,

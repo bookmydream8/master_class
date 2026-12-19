@@ -93,6 +93,7 @@ void main() {
                 initialTab: 'Online',
                 locate: false,
                 onOpenListing: (_) {},
+                onAcademy: () {},
               ),
               HomeCompetitionsBand(
                 listings: listings,
@@ -264,6 +265,7 @@ void main() {
                 initialTab: 'Online',
                 locate: false,
                 onOpenListing: (_) {},
+                onAcademy: () {},
               ),
             ],
           ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -30,7 +32,7 @@ Future<String> ensureMemberId(User user) async {
     }, SetOptions(merge: true));
     return mcId;
   });
-  await publishMemberId(user, mcId);
+  unawaited(publishMemberId(user, mcId));
   return mcId;
 }
 

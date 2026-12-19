@@ -1896,10 +1896,10 @@ class _HomeHeaderStatsState extends State<HomeHeaderStats> {
         children: [Icon(icon, size: 16), const SizedBox(width: 3), Text(value?.toString() ?? '—', style: Theme.of(context).textTheme.labelSmall)],
       )),
     );
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      count(Icons.school_outlined, masterTotal, 'Masters'),
-      const SizedBox(width: 10),
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       count(Icons.person_outline, learnerTotal, 'Learners'),
+      const SizedBox(height: 4),
+      count(Icons.school_outlined, masterTotal, 'Masters'),
     ]);
   }
 }

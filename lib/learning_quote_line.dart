@@ -60,9 +60,9 @@ class _LearningQuoteLineState extends State<LearningQuoteLine> {
   Widget build(BuildContext context) {
     if (quotes.isEmpty) return const SizedBox.shrink();
     const palettes = [
-      [Color(0xFFFFE0A3), Color(0xFFFFEBC4), Color(0xFFFFD5B8)],
-      [Color(0xFFFFD4AF), Color(0xFFFFE4BD), Color(0xFFFFEAA8)],
-      [Color(0xFFFFEDAA), Color(0xFFFFDBA8), Color(0xFFFFD7BD)],
+      [Color(0xFFFFC35C), Color(0xFFFFD578), Color(0xFFFFAA72)],
+      [Color(0xFFFFAF69), Color(0xFFFFCD79), Color(0xFFFFD895)],
+      [Color(0xFFFFD36D), Color(0xFFFFBA65), Color(0xFFFFAA80)],
     ];
     const inks = [Color(0xFF67431F), Color(0xFF713E25), Color(0xFF654C1C)];
     final quote = quotes[index];
@@ -71,7 +71,7 @@ class _LearningQuoteLineState extends State<LearningQuoteLine> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE6BD7C)),
+        border: Border.all(color: const Color(0xFFD58A32)),
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: palettes[index % palettes.length]),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

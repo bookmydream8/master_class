@@ -58,6 +58,81 @@ async function seed(writer) {
 
 const now = () => Timestamp.now();
 
+test('multiple MC invitations remain scoped to one branch and require recipient acceptance', async () => {
+  await seed(async (store) => {
+    await setDoc(doc(store, 'academies/a1'), { ownerId: 'owner', name: 'Academy' });
+    await setDoc(doc(store, 'academies/a1/branches/north'), { name: 'North' });
+    await setDoc(doc(store, 'profiles/teacher1'), { mcId: 'MC000001' });
+    await setDoc(doc(store, 'profiles/teacher2'), { mcId: 'MC000002' });
+  });
+  const owner = db('owner');
+  const batch = writeBatch(owner);
+  const invite = { academyId: 'a1', branchId: 'north', academyName: 'Academy', branchName: 'North', role: 'master', invitedBy: 'owner', status: 'invited', createdAt: serverTimestamp() };
+  for (const code of ['MC000001', 'MC000002']) batch.set(doc(owner, `branchInvitesByMc/${code}/items/a1_north`), invite);
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(doc(db('teacher1'), 'branchInvitesByMc/MC000001/items/a1_north')));
+  await assertFails(getDoc(doc(db('teacher2'), 'branchInvitesByMc/MC000001/items/a1_north')));
+  await assertSucceeds(setDoc(doc(db('teacher1'), 'academies/a1/branches/north/members/teacher1'), { userId: 'teacher1', name: 'Teacher', role: 'master' }));
+  await assertSucceeds(updateDoc(doc(db('teacher1'), 'branchInvitesByMc/MC000001/items/a1_north'), { status: 'accepted', memberUid: 'teacher1' }));
+  await assertFails(setDoc(doc(db('teacher2'), 'academies/a1/branches/north/members/teacher2'), { userId: 'teacher2', name: 'Teacher', role: 'admin' }));
+});
+
+test('branch supervisors and helpers are private name-only staff, not teacher accounts', async () => {
+  await seed(async (store) => {
+    await setDoc(doc(store, 'academies/a1'), { ownerId: 'owner', name: 'Academy' });
+    for (const branch of ['north', 'south']) await setDoc(doc(store, `academies/a1/branches/${branch}`), { name: branch });
+    await setDoc(doc(store, 'academies/a1/branches/north/members/admin'), { userId: 'admin', role: 'admin' });
+    await setDoc(doc(store, 'academies/a1/owners/coowner'), { userId: 'coowner' });
+  });
+  const staff = { name: 'Anita', role: 'helper', branchId: 'north', branchName: 'North', phone: '', salaryAmount: 1000, hours: { mon: 4 } };
+  await assertSucceeds(setDoc(doc(db('owner'), 'academies/a1/branchStaff/helper1'), staff));
+  await assertSucceeds(setDoc(doc(db('admin'), 'academies/a1/branchStaff/supervisor1'), { ...staff, role: 'supervisor' }));
+  await assertSucceeds(getDocs(collection(db('coowner'), 'academies/a1/branchStaff')));
+  await assertSucceeds(getDocs(query(collection(db('admin'), 'academies/a1/branchStaff'), where('branchId', '==', 'north'))));
+  await assertFails(getDocs(collection(db('admin'), 'academies/a1/branchStaff')));
+  await assertFails(setDoc(doc(db('admin'), 'academies/a1/branchStaff/other'), { ...staff, branchId: 'south' }));
+  await assertFails(updateDoc(doc(db('admin'), 'academies/a1/branchStaff/helper1'), { branchId: 'south' }));
+  for (const uid of [null, 'stranger', 'helper1']) {
+    await assertFails(getDoc(doc(db(uid), 'academies/a1/branchStaff/helper1')));
+    await assertFails(setDoc(doc(db(uid), 'academies/a1/branchStaff/bad'), staff));
+  }
+  await assertFails(getDocs(collection(db('helper1'), 'academies/a1/batches')));
+  await assertFails(setDoc(doc(db('owner'), 'academies/a1/branchStaff/badrole'), { ...staff, role: 'teacher' }));
+  await assertFails(setDoc(doc(db('owner'), 'academies/a1/branchStaff/account'), { ...staff, userId: 'helper1' }));
+  await assertFails(setDoc(doc(db('owner'), 'academies/a1/branchStaff/negative'), { ...staff, salaryAmount: -1 }));
+  await assertSucceeds(deleteDoc(doc(db('admin'), 'academies/a1/branchStaff/helper1')));
+});
+
+test('monthly learner fees are owner-only and survive learner deletion', async () => {
+  await seed(async (store) => {
+    await setDoc(doc(store, 'academies/a1'), { ownerId: 'owner', name: 'Academy' });
+    await setDoc(doc(store, 'academies/a1/owners/coowner'), { userId: 'coowner' });
+    await setDoc(doc(store, 'academies/a1/branches/b1/members/admin'), { userId: 'admin', role: 'admin' });
+  });
+  const record = {
+    learnerPath: 'academies/a1/students/s1', learnerId: 's1', enrollmentId: 'enrollment1', name: 'Learner',
+    mcId: 'MC-0001', branchId: 'b1', branchName: 'North', month: '2026-12',
+    billed: 1000, paid: 400, updatedAt: serverTimestamp(),
+  };
+  const ownerDb = db('owner');
+  const batch = writeBatch(ownerDb);
+  batch.set(doc(ownerDb, 'academies/a1/students/s1'), { name: 'Learner', amountPaid: 400, feeBilledTotal: 1000 });
+  batch.set(doc(ownerDb, 'academies/a1/learnerFees/s1_2026-12'), record);
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDocs(collection(db('coowner'), 'academies/a1/learnerFees')));
+  await assertSucceeds(updateDoc(doc(db('coowner'), 'academies/a1/learnerFees/s1_2026-12'), { paid: 700, updatedAt: serverTimestamp() }));
+  for (const uid of [null, 'stranger', 'admin', 's1']) {
+    await assertFails(getDocs(collection(db(uid), 'academies/a1/learnerFees')));
+    await assertFails(setDoc(doc(db(uid), 'academies/a1/learnerFees/bad'), record));
+  }
+  await assertFails(setDoc(doc(db('owner'), 'academies/a1/learnerFees/negative'), { ...record, paid: -1 }));
+  await assertFails(setDoc(doc(db('owner'), 'academies/a1/learnerFees/badmonth'), { ...record, month: '2026-13' }));
+  await assertFails(setDoc(doc(db('owner'), 'academies/a1/learnerFees/extra'), { ...record, public: true }));
+  await assertSucceeds(deleteDoc(doc(db('owner'), 'academies/a1/students/s1')));
+  await assertSucceeds(getDoc(doc(db('owner'), 'academies/a1/learnerFees/s1_2026-12')));
+  await assertFails(deleteDoc(doc(db('owner'), 'academies/a1/learnerFees/s1_2026-12')));
+});
+
 test('member totals are readable but cannot be forged by clients', async () => {
   await seed(async (store) => {
     await setDoc(doc(store, 'statistics/members'), { learners: 2, masters: 1 });

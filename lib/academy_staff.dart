@@ -157,7 +157,7 @@ String scheduleSummary(Map<String, int> hours) {
     for (final key in weekdayKeys)
       if (hours[key] != null) '${weekdayShort[key]} ${hours[key]}',
   ];
-  return parts.isEmpty ? 'No days assigned' : parts.join(', ');
+  return parts.isEmpty ? 'No work days' : parts.join(', ');
 }
 
 class TeacherCheckIn {
@@ -398,7 +398,8 @@ BranchDraft branchDraftFrom(Map<String, dynamic>? data) {
   return BranchDraft(
     name: (source['name'] ?? '').toString(),
     address: (source['address'] ?? '').toString(),
-    locationUrl: (source['location_url'] ?? source['map_link'] ?? '').toString(),
+    locationUrl: (source['location_url'] ?? source['map_link'] ?? '')
+        .toString(),
     city: (source['city'] ?? '').toString(),
     lat: (source['lat'] as num?)?.toDouble(),
     lng: (source['lng'] as num?)?.toDouble(),
@@ -497,7 +498,9 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
   late final address = TextEditingController(
     text: widget.initial?.address ?? '',
   );
-  late final locationUrl = TextEditingController(text: widget.initial?.locationUrl ?? '');
+  late final locationUrl = TextEditingController(
+    text: widget.initial?.locationUrl ?? '',
+  );
   late final city = TextEditingController(text: widget.initial?.city ?? '');
   double? lat;
   double? lng;
@@ -582,9 +585,14 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
     if (savingBranch) return;
     final link = locationUrl.text.trim();
     final uri = Uri.tryParse(link);
-    if (link.isNotEmpty && (uri == null || !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty)) {
+    if (link.isNotEmpty &&
+        (uri == null ||
+            !['http', 'https'].contains(uri.scheme) ||
+            uri.host.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid http or https location URL.')),
+        const SnackBar(
+          content: Text('Enter a valid http or https location URL.'),
+        ),
       );
       return;
     }
@@ -637,9 +645,8 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
         }, SetOptions(merge: true));
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Branch saved.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Branch saved.')));
         Navigator.pop(context, saved);
       }
     } catch (error) {
@@ -719,9 +726,7 @@ class _BranchEditorPageState extends State<BranchEditorPage> {
           ),
         ),
         const SizedBox(height: 8),
-        PhotoPickerField(
-          onChanged: (bytes) => photo = bytes,
-        ),
+        PhotoPickerField(onChanged: (bytes) => photo = bytes),
         Text(
           'Optional photo. Shown for this branch.',
           style: text.bodySmall?.copyWith(color: colors.muted),
@@ -1137,7 +1142,14 @@ class WeekHoursEditor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Working days', style: text.titleSmall),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFD8EDF7),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text('Work Days', style: text.titleSmall),
+        ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 6,
@@ -1221,7 +1233,7 @@ class _TeacherSchedulePageState extends State<TeacherSchedulePage> {
     return PinnedLogoPage(
       showFooter: false,
       children: [
-        Text('Working days', style: text.headlineSmall),
+        Text('Work Days', style: text.headlineSmall),
         const SizedBox(height: 4),
         Text(
           '${widget.teacher.name} · ${widget.teacher.mcId}',
@@ -1285,9 +1297,46 @@ class _MagicCreatePageState extends State<MagicCreatePage> {
           .collection('academies')
           .doc(academyId)
           .collection('teacherRows');
+      final branchDocs = await firestore
+          .collection('academies')
+          .doc(academyId)
+          .collection('branches')
+          .get();
+      final batch = firestore.batch();
       for (final row in rows.where((row) => row.name.trim().isNotEmpty)) {
-        await ref.doc(row.id).set(row.copyWith(name: row.name.trim()).toMap());
+        final matches = branchDocs.docs
+            .where(
+              (doc) =>
+                  doc.id == row.branchId ||
+                  (row.branchName.isNotEmpty &&
+                      doc.data()['name'] == row.branchName),
+            )
+            .toList();
+        final branch = matches.length == 1 ? matches.first : null;
+        final saved = row.copyWith(
+          name: row.name.trim(),
+          branchId: branch?.id ?? '',
+          branchName: (branch?.data()['name'] ?? '').toString(),
+        );
+        batch.set(ref.doc(row.id), saved.toMap());
+        if (row.userId.isNotEmpty) {
+          final person = firestore
+              .collection('academies')
+              .doc(academyId)
+              .collection('teachers')
+              .doc(row.userId);
+          if ((await person.get()).exists) {
+            batch.update(person, {
+              'name': saved.name,
+              'branchId': saved.branchId,
+              'branchName': saved.branchName,
+              'salaryAmount': saved.salaryAmount,
+              'hours': saved.hours,
+            });
+          }
+        }
       }
+      await batch.commit();
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (mounted) {
@@ -1352,11 +1401,16 @@ class _MagicCreatePageState extends State<MagicCreatePage> {
                   ),
                   if (widget.branches.isNotEmpty)
                     DropdownButtonFormField<String>(
-                      initialValue: rows[index].branchName.isEmpty
-                          ? widget.branches.first
-                          : rows[index].branchName,
+                      initialValue:
+                          widget.branches.contains(rows[index].branchName)
+                          ? rows[index].branchName
+                          : '',
                       decoration: const InputDecoration(labelText: 'Branch'),
                       items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('Unassigned'),
+                        ),
                         for (final name in widget.branches)
                           DropdownMenuItem(value: name, child: Text(name)),
                       ],
@@ -1445,7 +1499,6 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final colors = AppPalette.of(context);
     final shown = widget.rows
         .where((row) => branch == 'All' || row.branchName == branch)
         .toList();
@@ -1495,15 +1548,22 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: DataTable(
+            headingRowColor: const WidgetStatePropertyAll(Color(0xFFC7DFF5)),
+            dataRowColor: const WidgetStatePropertyAll(Color(0xFFE6F1FC)),
             columnSpacing: 16,
             horizontalMargin: 12,
-            headingTextStyle: text.labelMedium?.copyWith(color: colors.ink),
+            headingTextStyle: text.labelMedium?.copyWith(
+              color: const Color(0xFF17324D),
+            ),
+            dataTextStyle: text.bodyMedium?.copyWith(
+              color: const Color(0xFF17324D),
+            ),
             columns: const [
               DataColumn(label: Text('MC ID')),
               DataColumn(label: Text('Name')),
               DataColumn(label: Text('Phone')),
               DataColumn(label: Text('Branch')),
-              DataColumn(label: Text('Days')),
+              DataColumn(label: Text('Work Days')),
               DataColumn(label: Text('Logged')),
               DataColumn(label: Text('Hours')),
               DataColumn(label: Text('Expected')),
@@ -1530,8 +1590,24 @@ class _TeacherTableBodyState extends State<_TeacherTableBody> {
                     DataCell(Text(row.mcId)),
                     DataCell(Text(row.name)),
                     DataCell(Text(row.phone)),
-                    DataCell(Text(row.branchName)),
-                    DataCell(Text(scheduleSummary(row.hours))),
+                    DataCell(
+                      Text(
+                        row.branchName.isEmpty ? 'Unassigned' : row.branchName,
+                      ),
+                    ),
+                    DataCell(
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD8EDF7),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(scheduleSummary(row.hours)),
+                      ),
+                    ),
                     DataCell(Text('${_work(row).daysLogged}')),
                     DataCell(Text('${_work(row).hours} hrs')),
                     DataCell(Text('${_work(row).expected} hrs')),

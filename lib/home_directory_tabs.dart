@@ -221,9 +221,10 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFF78B9D6)),
             gradient: const LinearGradient(
               begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFFE8F3FF), Color(0xFFF3EBFF), Color(0xFFFFF2DF)],
+              colors: [Color(0xFFB9DDF7), Color(0xFFB9E8EC), Color(0xFFD0EFE5)],
             ),
           ),
           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -246,6 +247,9 @@ class _HomeDirectoryTabsState extends State<HomeDirectoryTabs>
                           }
                           setState(() => _selected = column + row * 4);
                           widget.onTabSelected?.call(_tabs[column + row * 4]);
+                          if (_tabs[column + row * 4] == 'Academy') {
+                            (widget.onAcademy ?? () => openAcademyShortcut(context))();
+                          }
                         },
                       ),
                 ]),
@@ -693,12 +697,6 @@ class _AcademyTab extends StatelessWidget {
     );
     final remote = preview == null && listingFirebaseReady();
     return PageWindow<NearbyAcademy>(
-      header: Center(child: TextButton.icon(
-        key: const Key('home-academy-button'),
-        icon: const Icon(Icons.add_business_outlined),
-        label: const Text('Create or open your academy'),
-        onPressed: onAcademy ?? () => openAcademyShortcut(context),
-      )),
       localItems: remote ? const [] : rankedPreview,
       remote: remote,
       loadRemote: (cursor) async {

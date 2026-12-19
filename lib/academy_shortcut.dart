@@ -1,7 +1,13 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'academy_staff.dart' show openBranchEditor;
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'academy.dart';
+import 'academy_overview.dart';
+import 'academy_export.dart';
 import 'academy_branches.dart';
 import 'auth_profile.dart' show requireLogin;
 import 'firestore_database.dart';
@@ -54,60 +60,95 @@ class AcademyPickerDialog extends StatelessWidget {
 }
 
 Future<void> openAcademyShortcut(BuildContext context) async {
-  final user = FirebaseAuth.instance.currentUser;
-  final signedIn = user != null && !user.isAnonymous;
-  if (!signedIn) {
-    await requireLogin(context);
-    return;
-  }
-  try {
-    final owned = await loadManagedAcademies(user.uid);
-    if (!context.mounted) return;
-    final plan = academyShortcutFor(signedIn: true, owned: owned.length);
-    if (plan == AcademyShortcut.create) {
-      await _openCreatedAcademy(context);
-      return;
-    }
-    if (plan == AcademyShortcut.open) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => AcademyPage(academyId: owned.first.id)),
-      );
-      return;
-    }
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (_) => AcademyPickerDialog(academies: owned),
-    );
-    if (choice == null || !context.mounted) return;
-    if (choice == academyCreateChoice) {
-      await _openCreatedAcademy(context);
-      return;
-    }
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => AcademyPage(academyId: choice)),
-    );
-  } catch (_) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not open your academy. Check your connection and try again.',
-          ),
-        ),
-      );
-    }
-  }
+  if (!await requireLogin(context) || !context.mounted) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const MyAcademiesPage()));
 }
 
-Future<void> _openCreatedAcademy(BuildContext context) async {
-  final id = await createIndependentAcademy(context);
-  if (id != null && context.mounted) {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AcademyPage(academyId: id, startOnBranches: true),
-      ),
-    );
+class MyAcademiesPage extends StatefulWidget {
+  const MyAcademiesPage({super.key});
+  @override
+  State<MyAcademiesPage> createState() => _MyAcademiesPageState();
+}
+
+class _MyAcademiesPageState extends State<MyAcademiesPage> {
+  late Future<List<ManagedAcademy>> academies = _load();
+  bool creating = false;
+
+  Future<void> _refresh() async {
+    final next = _load();
+    setState(() => academies = next);
+    await next;
   }
+
+  Future<List<ManagedAcademy>> _load() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) return Future.value([]);
+    return loadManagedAcademies(user.uid);
+  }
+
+  Future<void> create() async {
+    if (creating) return;
+    setState(() => creating = true);
+    await createIndependentAcademy(context);
+    if (mounted) {
+      setState(() {
+        creating = false;
+        academies = _load();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('My Academies')),
+    bottomNavigationBar: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: FilledButton.icon(
+          onPressed: creating ? null : create,
+          icon: const Icon(Icons.add),
+          label: const Text('Create new academy'),
+        ),
+      ),
+    ),
+    body: RefreshIndicator(
+      onRefresh: _refresh,
+      child: FutureBuilder<List<ManagedAcademy>>(
+        future: academies,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: TextButton(
+                onPressed: () => setState(() => academies = _load()),
+                child: const Text('Could not load academies. Tap to retry.'),
+              ),
+            );
+          }
+          final items = snapshot.data ?? const [];
+          if (items.isEmpty) {
+            return const Center(
+              child: Text('No academies yet. Create your first academy below.'),
+            );
+          }
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              for (final academy in items)
+                _ManagedAcademyBranches(
+                  key: ValueKey(academy.id),
+                  academy: academy,
+                ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }
 
 Future<List<ManagedAcademy>> loadManagedAcademies(String uid) async {
@@ -115,7 +156,6 @@ Future<List<ManagedAcademy>> loadManagedAcademies(String uid) async {
   final owned = await firestore
       .collection('academies')
       .where('ownerId', isEqualTo: uid)
-      .limit(20)
       .get();
   for (final doc in owned.docs) {
     names[doc.id] = (doc.data()['name'] ?? 'Academy').toString();
@@ -124,7 +164,6 @@ Future<List<ManagedAcademy>> loadManagedAcademies(String uid) async {
     final coOwned = await firestore
         .collectionGroup('owners')
         .where('userId', isEqualTo: uid)
-        .limit(20)
         .get();
     for (final doc in coOwned.docs) {
       final id = doc.reference.parent.parent?.id ?? '';
@@ -138,4 +177,163 @@ Future<List<ManagedAcademy>> loadManagedAcademies(String uid) async {
       ManagedAcademy(id: entry.key, name: entry.value),
   ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   return list;
+}
+
+class _ManagedAcademyBranches extends StatefulWidget {
+  const _ManagedAcademyBranches({super.key, required this.academy});
+  final ManagedAcademy academy;
+  @override
+  State<_ManagedAcademyBranches> createState() =>
+      _ManagedAcademyBranchesState();
+}
+
+class _ManagedAcademyBranchesState extends State<_ManagedAcademyBranches> {
+  late final root = firestore.collection('academies').doc(widget.academy.id);
+  late final academyStream = root.snapshots();
+  late final branchesStream = root.collection('branches').snapshots();
+  DateTime month = DateTime.now();
+  late Stream<QuerySnapshot<Map<String, dynamic>>> feesStream = _monthStream(
+    'learnerFees',
+  );
+  late Stream<QuerySnapshot<Map<String, dynamic>>> salaryStream = _monthStream(
+    'salaries',
+  );
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _monthStream(String group) => root
+      .collection(group)
+      .where(
+        'month',
+        isEqualTo: '${month.year}-${month.month.toString().padLeft(2, '0')}',
+      )
+      .snapshots();
+
+  Future<void> _chooseMonth() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: month,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(DateTime.now().year + 1, 12, 31),
+    );
+    if (date == null || !mounted) return;
+    setState(() {
+      month = date;
+      feesStream = _monthStream('learnerFees');
+      salaryStream = _monthStream('salaries');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: academyStream,
+        builder: (context, academy) =>
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: branchesStream,
+              builder: (context, branches) =>
+                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: feesStream,
+                    builder: (context, fees) =>
+                        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                          stream: salaryStream,
+                          builder: (context, salaries) => AcademyOverviewCard(
+                            name:
+                                (academy.data?.data()?['name'] ??
+                                        widget.academy.name)
+                                    .toString(),
+                            branches:
+                                [
+                                  for (final branch
+                                      in branches.data?.docs ??
+                                          <
+                                            QueryDocumentSnapshot<
+                                              Map<String, dynamic>
+                                            >
+                                          >[])
+                                    AcademyBranchSummary(
+                                      id: branch.id,
+                                      name: (branch.data()['name'] ?? 'Branch')
+                                          .toString(),
+                                      city: (branch.data()['city'] ?? '')
+                                          .toString(),
+                                    ),
+                                ]..sort(
+                                  (a, b) => a.name.toLowerCase().compareTo(
+                                    b.name.toLowerCase(),
+                                  ),
+                                ),
+                            branchesLoading:
+                                !branches.hasData && !branches.hasError,
+                            branchError: branches.hasError,
+                            financeLoading:
+                                !fees.hasError &&
+                                !salaries.hasError &&
+                                (fees.connectionState !=
+                                        ConnectionState.active ||
+                                    salaries.connectionState !=
+                                        ConnectionState.active),
+                            financeError: fees.hasError || salaries.hasError,
+                            finance: academyFinanceByBranch(
+                              [
+                                for (final doc
+                                    in fees.data?.docs ??
+                                        <
+                                          QueryDocumentSnapshot<
+                                            Map<String, dynamic>
+                                          >
+                                        >[])
+                                  doc.data(),
+                              ],
+                              [
+                                for (final doc
+                                    in salaries.data?.docs ??
+                                        <
+                                          QueryDocumentSnapshot<
+                                            Map<String, dynamic>
+                                          >
+                                        >[])
+                                  doc.data(),
+                              ],
+                            ),
+                            month: month,
+                            onChooseMonth: _chooseMonth,
+                            onUpdate: (name) => root.update({'name': name}),
+                            onOpenBranch: (branch) =>
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => AcademyBranchManagementPage(
+                                      academyId: widget.academy.id,
+                                      branchId: branch.id,
+                                      branchName: branch.name,
+                                    ),
+                                  ),
+                                ),
+                            onCreateBranch: () => openBranchEditor(
+                              context,
+                              academyId: widget.academy.id,
+                            ),
+                            onOpenAcademy: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    AcademyPage(academyId: widget.academy.id),
+                              ),
+                            ),
+                            exportButton: AcademyExportButton(
+                              academyId: widget.academy.id,
+                            ),
+                            summaryButton: TextButton.icon(
+                              icon: const Icon(Icons.groups_outlined),
+                              label: const Text('Summary'),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AcademySummaryPage(
+                                    academyId: widget.academy.id,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                  ),
+            ),
+      );
 }

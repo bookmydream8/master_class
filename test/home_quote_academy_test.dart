@@ -213,8 +213,8 @@ void main() {
     final rows = {for (final name in homeTabNames)
       tester.getTopLeft(find.byKey(ValueKey('discovery-$name'))).dy};
     expect(rows.length, 2);
-    expect(find.byKey(const Key('home-academy-button')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('home-academy-button')));
+    expect(find.text('Create or open your academy'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('discovery-Academy')));
     await tester.pump();
     expect(opened, isTrue);
     expect(find.text('No nearby academies with a location yet'), findsOneWidget);

@@ -934,6 +934,10 @@ class _ProfilePageState extends State<ProfilePage> {
         : ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              if (mcId.isNotEmpty) ...[
+                McIdBanner(mcId: mcId),
+                const SizedBox(height: 16),
+              ],
               Center(
                 child: ProfileAvatar(
                   url: photoUrl,

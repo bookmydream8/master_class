@@ -6,11 +6,19 @@ import 'app_theme.dart';
 import 'firestore_database.dart';
 import 'pinned_logo_header.dart';
 import 'roster_import.dart';
+import 'academy_fees.dart';
 
 class MagicRosterPage extends StatefulWidget {
-  const MagicRosterPage({super.key, required this.academyId});
+  const MagicRosterPage({
+    super.key,
+    required this.academyId,
+    this.branchId = '',
+    this.branchName = '',
+  });
 
   final String academyId;
+  final String branchId;
+  final String branchName;
 
   @override
   State<MagicRosterPage> createState() => _MagicRosterPageState();
@@ -24,7 +32,7 @@ class _MagicRosterPageState extends State<MagicRosterPage> {
   var looking = false;
   var saving = false;
   var generation = 0;
-  String applyBranch = '';
+  late String applyBranch = widget.branchId;
   List<AcademyBranchChoice> branches = const [];
   List<({String id, String name, String teacherUid})> batches = const [];
   List<RosterLine> lines = const [];
@@ -89,12 +97,9 @@ class _MagicRosterPageState extends State<MagicRosterPage> {
         .doc(widget.academyId)
         .collection(teachers ? 'teachers' : 'students')
         .get();
-    return rosterKeysFromDocs(
-      [
-        for (final doc in snap.docs) {...doc.data(), 'id': doc.id},
-      ],
-      teachers: teachers,
-    );
+    return rosterKeysFromDocs([
+      for (final doc in snap.docs) {...doc.data(), 'id': doc.id},
+    ], teachers: teachers);
   }
 
   Future<void> _lookup() async {
@@ -134,11 +139,17 @@ class _MagicRosterPageState extends State<MagicRosterPage> {
       );
       if (!mounted) return;
       setState(() {
-        lines = linesFromSlots(slots);
+        lines = applyRosterFields(
+          linesFromSlots(slots),
+          branchId: widget.branchId,
+          branchName: widget.branchName,
+        );
         generation += 1;
       });
     } catch (_) {
-      _message('Could not look up those MC IDs. Check your connection and try again.');
+      _message(
+        'Could not look up those MC IDs. Check your connection and try again.',
+      );
     } finally {
       if (mounted) setState(() => looking = false);
     }
@@ -152,8 +163,12 @@ class _MagicRosterPageState extends State<MagicRosterPage> {
       lines = applyRosterFields(
         lines,
         branchId: applyBranch.isEmpty ? null : applyBranch,
-        branchName: applyBranch.isEmpty || branch.isEmpty ? null : branch.first.name,
-        salary: teachers && salaryText.isNotEmpty ? int.tryParse(salaryText) ?? 0 : null,
+        branchName: applyBranch.isEmpty || branch.isEmpty
+            ? null
+            : branch.first.name,
+        salary: teachers && salaryText.isNotEmpty
+            ? int.tryParse(salaryText) ?? 0
+            : null,
         gradeLevel: !teachers && gradeText.isNotEmpty ? gradeText : null,
       );
       generation += 1;
@@ -183,7 +198,9 @@ class _MagicRosterPageState extends State<MagicRosterPage> {
             teacherRosterWrite(line),
           );
         } else {
-          batch.set(
+          addStudentWithMonthlyFee(
+            batch,
+            root,
             root.collection('students').doc(line.slot.code),
             studentRosterWrite(line),
           );
@@ -195,7 +212,9 @@ class _MagicRosterPageState extends State<MagicRosterPage> {
         context: context,
         builder: (dialog) => AlertDialog(
           title: const Text('Saved'),
-          content: Text(rosterSaveSummary(added: savable.length, skipped: skipped)),
+          content: Text(
+            rosterSaveSummary(added: savable.length, skipped: skipped),
+          ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(dialog),
@@ -373,7 +392,8 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
               name: (doc.data()['name'] ?? 'Branch').toString(),
             ),
         ];
-        if (branchId.isNotEmpty && branches.every((item) => item.id != branchId)) {
+        if (branchId.isNotEmpty &&
+            branches.every((item) => item.id != branchId)) {
           branches = [
             AcademyBranchChoice(
               id: branchId,
@@ -402,7 +422,8 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
   }
 
   RosterLine _line() {
-    final current = slot ??
+    final current =
+        slot ??
         McIdSlot(
           code: mcId.text.trim().toUpperCase(),
           status: McIdStatus.notFound,
@@ -412,8 +433,10 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
     return RosterLine(
       slot: current,
       name: name.text,
-      branchId: branch.isEmpty ? '' : branch.first.id,
-      branchName: branch.isEmpty ? '' : branch.first.name,
+      branchId: branchId,
+      branchName: branch.isEmpty
+          ? (branchId == widget.branchId ? widget.branchName : '')
+          : branch.first.name,
       salary: int.tryParse(salary.text.trim()) ?? 0,
       hours: hours,
       batchId: batch.isEmpty ? '' : batch.first.id,
@@ -428,7 +451,9 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
   Future<void> _lookup() async {
     final code = mcId.text.trim();
     if (code.isEmpty) {
-      setState(() => slot = const McIdSlot(code: '', status: McIdStatus.notFound));
+      setState(
+        () => slot = const McIdSlot(code: '', status: McIdStatus.notFound),
+      );
       return;
     }
     setState(() => looking = true);
@@ -446,12 +471,9 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
           .doc(widget.academyId)
           .collection(widget.teachers ? 'teachers' : 'students')
           .get();
-      final existing = rosterKeysFromDocs(
-        [
-          for (final doc in snap.docs) {...doc.data(), 'id': doc.id},
-        ],
-        teachers: widget.teachers,
-      );
+      final existing = rosterKeysFromDocs([
+        for (final doc in snap.docs) {...doc.data(), 'id': doc.id},
+      ], teachers: widget.teachers);
       final slots = classifyMcIdInput(
         code,
         directory: hits,
@@ -466,7 +488,9 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
         if (slot!.name.isNotEmpty) name.text = slot!.name;
       });
     } catch (_) {
-      _message('Could not look up that MC ID. Check your connection and try again.');
+      _message(
+        'Could not look up that MC ID. Check your connection and try again.',
+      );
     } finally {
       if (mounted) setState(() => looking = false);
     }
@@ -476,13 +500,16 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
     if (slot == null) await _lookup();
     if (!mounted) return;
     final line = _line();
-    final asTeacher = widget.teachers && canSaveRosterLine(line, teachers: true);
-    final asStudent = !widget.teachers &&
+    final asTeacher =
+        widget.teachers &&
+        (canSaveRosterLine(line, teachers: true) || canSaveNamedPerson(line));
+    final asStudent =
+        !widget.teachers &&
         (canSaveRosterLine(line, teachers: false) || canSaveNamedStudent(line));
     if (!asTeacher && !asStudent) {
       _message(
         widget.teachers
-            ? 'Look up a person who is not already a teacher here.'
+            ? 'Enter a name without an MC ID, or look up a registered teacher.'
             : 'Enter a name, or an MC ID that is not already a learner here.',
       );
       return;
@@ -491,18 +518,31 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
     try {
       final root = firestore.collection('academies').doc(widget.academyId);
       if (asTeacher) {
-        await root.collection('teachers').doc(line.slot.uid).set(teacherRosterWrite(line));
-      } else if (canSaveRosterLine(line, teachers: false)) {
-        await root.collection('students').doc(line.slot.code).set(studentRosterWrite(line));
+        final teacher = root.collection('teachers');
+        final ref = line.slot.uid.isEmpty
+            ? teacher.doc()
+            : teacher.doc(line.slot.uid);
+        await ref.set(teacherRosterWrite(line));
       } else {
-        final id = 'student_${DateTime.now().millisecondsSinceEpoch}';
-        await root.collection('students').doc(id).set(studentRosterWrite(line));
+        final student = canSaveRosterLine(line, teachers: false)
+            ? root.collection('students').doc(line.slot.code)
+            : root.collection('students').doc();
+        final batch = firestore.batch();
+        addStudentWithMonthlyFee(
+          batch,
+          root,
+          student,
+          studentRosterWrite(line),
+        );
+        await batch.commit();
       }
       if (!mounted) return;
       _message('Added 1 person.');
       Navigator.of(context).pop();
     } catch (_) {
-      _message('Could not add this person. Check your connection and try again.');
+      _message(
+        'Could not add this person. Check your connection and try again.',
+      );
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -534,7 +574,11 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
         const SizedBox(height: 12),
         TextField(
           controller: mcId,
-          decoration: const InputDecoration(labelText: 'MC ID'),
+          decoration: const InputDecoration(
+            labelText: 'MC ID (optional)',
+            helperText: 'Leave blank to add a person by name without a login.',
+            helperMaxLines: 2,
+          ),
           onChanged: (_) {
             if (slot != null) setState(() => slot = null);
           },
@@ -613,7 +657,10 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
             decoration: const InputDecoration(labelText: 'Fee'),
             items: const [
               DropdownMenuItem(value: 'month', child: Text('Per month')),
-              DropdownMenuItem(value: 'course', child: Text('One-time course fee')),
+              DropdownMenuItem(
+                value: 'course',
+                child: Text('One-time course fee'),
+              ),
             ],
             onChanged: (value) => setState(() => period = value ?? 'month'),
           ),
@@ -621,7 +668,10 @@ class _RosterPersonPageState extends State<RosterPersonPage> {
           TextField(
             controller: paid,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Amount already paid (₹)'),
+            decoration: const InputDecoration(
+              labelText: 'Amount paid (₹)',
+              helperText: 'Monthly fees are recorded for the current month.',
+            ),
           ),
         ],
         const SizedBox(height: 16),
@@ -689,7 +739,9 @@ class _ApplyBar extends StatelessWidget {
               TextField(
                 controller: salary,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Monthly salary (₹)'),
+                decoration: const InputDecoration(
+                  labelText: 'Monthly salary (₹)',
+                ),
               )
             else
               TextField(
@@ -697,7 +749,10 @@ class _ApplyBar extends StatelessWidget {
                 decoration: const InputDecoration(labelText: 'Grade level'),
               ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: onApply, child: const Text('Apply to all')),
+            OutlinedButton(
+              onPressed: onApply,
+              child: const Text('Apply to all'),
+            ),
           ],
         ),
       ),
@@ -756,7 +811,9 @@ class _RosterTable extends StatelessWidget {
     final colors = AppPalette.of(context);
     final editable = line.slot.status == McIdStatus.found;
     final branchIds = branches.map((item) => item.id).toSet();
-    final selectedBranch = branchIds.contains(line.branchId) ? line.branchId : '';
+    final selectedBranch = branchIds.contains(line.branchId)
+        ? line.branchId
+        : '';
     final batchIds = batches.map((item) => item.id).toSet();
     final selectedBatch = batchIds.contains(line.batchId) ? line.batchId : '';
     Color statusColor() => switch (line.slot.status) {
@@ -829,7 +886,9 @@ class _RosterTable extends StatelessWidget {
                 decoration: const InputDecoration(isDense: true),
                 onChanged: (value) => onChanged(
                   index,
-                  lines[index].copyWith(salary: int.tryParse(value.trim()) ?? 0),
+                  lines[index].copyWith(
+                    salary: int.tryParse(value.trim()) ?? 0,
+                  ),
                 ),
               ),
             ),
@@ -860,7 +919,9 @@ class _RosterTable extends StatelessWidget {
                           index,
                           lines[index].copyWith(
                             batchId: id,
-                            batchTeacherUid: match.isEmpty ? '' : match.first.teacherUid,
+                            batchTeacherUid: match.isEmpty
+                                ? ''
+                                : match.first.teacherUid,
                           ),
                         );
                       }
@@ -892,14 +953,21 @@ class _RosterTable extends StatelessWidget {
                     initialValue: line.fee == 0 ? '' : '${line.fee}',
                     enabled: editable,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(isDense: true, labelText: '₹'),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      labelText: '₹',
+                    ),
                     onChanged: (value) => onChanged(
                       index,
-                      lines[index].copyWith(fee: int.tryParse(value.trim()) ?? 0),
+                      lines[index].copyWith(
+                        fee: int.tryParse(value.trim()) ?? 0,
+                      ),
                     ),
                   ),
                   DropdownButtonFormField<String>(
-                    initialValue: line.feePeriod == 'course' ? 'course' : 'month',
+                    initialValue: line.feePeriod == 'course'
+                        ? 'course'
+                        : 'month',
                     items: const [
                       DropdownMenuItem(value: 'month', child: Text('Monthly')),
                       DropdownMenuItem(value: 'course', child: Text('Course')),
@@ -926,7 +994,9 @@ class _RosterTable extends StatelessWidget {
                 decoration: const InputDecoration(isDense: true),
                 onChanged: (value) => onChanged(
                   index,
-                  lines[index].copyWith(amountPaid: int.tryParse(value.trim()) ?? 0),
+                  lines[index].copyWith(
+                    amountPaid: int.tryParse(value.trim()) ?? 0,
+                  ),
                 ),
               ),
             ),
@@ -959,7 +1029,10 @@ class _HoursDialogState extends State<HoursDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(context, hours),
           child: const Text('Save'),
@@ -974,12 +1047,14 @@ Future<void> editAcademyTeacher(
   required String academyId,
   required String teacherId,
   required Map<String, dynamic> data,
+  bool tableRow = false,
 }) {
   return showDialog<void>(
     context: context,
     builder: (_) => _EditTeacherDialog(
       academyId: academyId,
       teacherId: teacherId,
+      tableRow: tableRow,
       data: data,
     ),
   );
@@ -990,10 +1065,12 @@ class _EditTeacherDialog extends StatefulWidget {
     required this.academyId,
     required this.teacherId,
     required this.data,
+    this.tableRow = false,
   });
 
   final String academyId;
   final String teacherId;
+  final bool tableRow;
   final Map<String, dynamic> data;
 
   @override
@@ -1042,7 +1119,9 @@ class _EditTeacherDialogState extends State<_EditTeacherDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not load branches. Check your connection and try again.'),
+          content: Text(
+            'Could not load branches. Check your connection and try again.',
+          ),
         ),
       );
     }
@@ -1055,7 +1134,7 @@ class _EditTeacherDialogState extends State<_EditTeacherDialog> {
       await firestore
           .collection('academies')
           .doc(widget.academyId)
-          .collection('teachers')
+          .collection(widget.tableRow ? 'teacherRows' : 'teachers')
           .doc(widget.teacherId)
           .update({
             'salaryAmount': int.tryParse(salary.text.trim()) ?? 0,
@@ -1068,7 +1147,9 @@ class _EditTeacherDialogState extends State<_EditTeacherDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not save the teacher. Check your connection and try again.'),
+            content: Text(
+              'Could not save the teacher. Check your connection and try again.',
+            ),
           ),
         );
       }
@@ -1103,7 +1184,9 @@ class _EditTeacherDialogState extends State<_EditTeacherDialog> {
             TextField(
               controller: salary,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Monthly salary (₹)'),
+              decoration: const InputDecoration(
+                labelText: 'Monthly salary (₹)',
+              ),
             ),
             const SizedBox(height: 8),
             WeekHoursEditor(
@@ -1114,7 +1197,10 @@ class _EditTeacherDialogState extends State<_EditTeacherDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
           onPressed: saving ? null : _save,
           child: Text(saving ? 'Saving…' : 'Save'),
@@ -1220,7 +1306,9 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not load branches. Check your connection and try again.'),
+          content: Text(
+            'Could not load branches. Check your connection and try again.',
+          ),
         ),
       );
     }
@@ -1245,14 +1333,15 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
             'batchTeacherUid': batch.isEmpty ? '' : batch.first.teacherUid,
             'unitAmount': int.tryParse(fee.text.trim()) ?? 0,
             'feePeriod': period == 'course' ? 'course' : 'month',
-            'amountPaid': int.tryParse(paid.text.trim()) ?? 0,
           });
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not save the learner. Check your connection and try again.'),
+            content: Text(
+              'Could not save the learner. Check your connection and try again.',
+            ),
           ),
         );
       }
@@ -1275,7 +1364,9 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
-              key: ValueKey('edit-student-branch-$selectedBranch-${branches.length}'),
+              key: ValueKey(
+                'edit-student-branch-$selectedBranch-${branches.length}',
+              ),
               initialValue: selectedBranch,
               decoration: const InputDecoration(labelText: 'Branch'),
               items: [
@@ -1287,7 +1378,9 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              key: ValueKey('edit-student-batch-$selectedBatch-${batches.length}'),
+              key: ValueKey(
+                'edit-student-batch-$selectedBatch-${batches.length}',
+              ),
               initialValue: selectedBatch,
               decoration: const InputDecoration(labelText: 'Batch'),
               items: [
@@ -1314,21 +1407,25 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
               decoration: const InputDecoration(labelText: 'Fee'),
               items: const [
                 DropdownMenuItem(value: 'month', child: Text('Per month')),
-                DropdownMenuItem(value: 'course', child: Text('One-time course fee')),
+                DropdownMenuItem(
+                  value: 'course',
+                  child: Text('One-time course fee'),
+                ),
               ],
               onChanged: (value) => setState(() => period = value ?? 'month'),
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: paid,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Amount already paid (₹)'),
+            const Text(
+              'Record payments from Monthly learner fees at branch level.',
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
           onPressed: saving ? null : _save,
           child: Text(saving ? 'Saving…' : 'Save'),

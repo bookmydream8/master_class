@@ -392,18 +392,20 @@ service cloud.firestore {
       );
     }
 
-    function branchInviteMatches(academyId, branchId, role) {
+    function branchInviteMatches(academyId, branchId, invitedRole) {
       let inviteId = academyId + '_' + branchId;
+      let email = request.auth.token.get('email', '');
+      let mcId = hasProfile() ? myMcId() : '';
       return (
-          request.auth.token.email is string
-          && exists(/databases/$(database)/documents/branchInvitesByEmail/$(request.auth.token.email)/items/$(inviteId))
-          && get(/databases/$(database)/documents/branchInvitesByEmail/$(request.auth.token.email)/items/$(inviteId)).data.role == role
-          && get(/databases/$(database)/documents/branchInvitesByEmail/$(request.auth.token.email)/items/$(inviteId)).data.status == 'invited'
+          email is string && email.size() > 0
+          && exists(/databases/$(database)/documents/branchInvitesByEmail/$(email)/items/$(inviteId))
+          && (get(/databases/$(database)/documents/branchInvitesByEmail/$(email)/items/$(inviteId)).data.role == invitedRole)
+          && (get(/databases/$(database)/documents/branchInvitesByEmail/$(email)/items/$(inviteId)).data.status == 'invited')
         ) || (
-          hasProfile() && validMcId(myMcId())
-          && exists(/databases/$(database)/documents/branchInvitesByMc/$(myMcId())/items/$(inviteId))
-          && get(/databases/$(database)/documents/branchInvitesByMc/$(myMcId())/items/$(inviteId)).data.role == role
-          && get(/databases/$(database)/documents/branchInvitesByMc/$(myMcId())/items/$(inviteId)).data.status == 'invited'
+          validMcId(mcId)
+          && exists(/databases/$(database)/documents/branchInvitesByMc/$(mcId)/items/$(inviteId))
+          && (get(/databases/$(database)/documents/branchInvitesByMc/$(mcId)/items/$(inviteId)).data.role == invitedRole)
+          && (get(/databases/$(database)/documents/branchInvitesByMc/$(mcId)/items/$(inviteId)).data.status == 'invited')
         );
     }
 
@@ -1022,6 +1024,30 @@ service cloud.firestore {
         allow delete: if isAcademyOwner(academyId) || isOwner(teacherUid);
       }
 
+      match /branchStaff/{staffId} {
+        allow read: if isAcademyOwner(academyId)
+          || (signedIn() && branchAdmin(academyId, resource.data.branchId));
+        function validStaff() {
+          return signedIn()
+          && (isAcademyOwner(academyId) || branchAdmin(academyId, request.resource.data.branchId))
+          && request.resource.data.keys().hasOnly(['name', 'role', 'branchId', 'branchName', 'phone', 'salaryAmount', 'hours'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+          && request.resource.data.role in ['supervisor', 'helper']
+          && request.resource.data.branchId is string
+          && exists(/databases/$(database)/documents/academies/$(academyId)/branches/$(request.resource.data.branchId))
+          && request.resource.data.branchName is string && request.resource.data.branchName.size() <= 120
+          && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+          && request.resource.data.salaryAmount is int
+          && request.resource.data.salaryAmount >= 0 && request.resource.data.salaryAmount <= 10000000
+          && hoursShape(request.resource.data.hours);
+        }
+        allow create: if validStaff();
+        allow update: if validStaff() && request.resource.data.branchId == resource.data.branchId;
+        allow delete: if isAcademyOwner(academyId)
+          || (signedIn() && branchAdmin(academyId, resource.data.branchId));
+      }
+
       match /batches/{batchId} {
         allow read: if isAcademyOwner(academyId)
           || resource.data.teacherUid == request.auth.uid;
@@ -1037,6 +1063,27 @@ service cloud.firestore {
           || (isAcademyTeacher(academyId) && resource.data.batchTeacherUid == request.auth.uid)
           || (signedIn() && resource.data.userId == request.auth.uid);
         allow create, update, delete: if isAcademyOwner(academyId);
+      }
+
+      // Monthly learner balances are private academy finance records. Keep them
+      // when a learner leaves so historical exports remain available.
+      match /learnerFees/{feeId} {
+        allow read: if isAcademyOwner(academyId);
+        allow create, update: if isAcademyOwner(academyId)
+          && request.resource.data.keys().hasOnly(['learnerPath', 'learnerId', 'enrollmentId', 'name', 'mcId', 'branchId', 'branchName', 'month', 'billed', 'paid', 'updatedAt'])
+          && request.resource.data.learnerPath is string
+          && request.resource.data.learnerId is string
+          && request.resource.data.enrollmentId is string
+          && request.resource.data.name is string
+          && request.resource.data.mcId is string
+          && request.resource.data.branchId is string
+          && request.resource.data.branchName is string
+          && request.resource.data.month is string
+          && request.resource.data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+          && request.resource.data.billed is int && request.resource.data.billed >= 0
+          && request.resource.data.paid is int && request.resource.data.paid >= 0
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
       }
 
       match /salaries/{salaryId} {

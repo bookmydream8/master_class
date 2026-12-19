@@ -10,6 +10,16 @@ import 'package:master_class_mc/madhura_board.dart';
 import 'package:master_class_mc/spark_pages.dart';
 
 void main() {
+  testWidgets('academy creation can use a full page instead of a popup', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: const CreateAcademyDialog(fullPage: true)));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Create new academy'), findsOneWidget);
+    expect(find.text('Academy name'), findsOneWidget);
+    await tester.tap(find.text('Create academy'));
+    await tester.pump();
+    expect(find.text('Enter an academy name.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('academy schedule row opens management and exposes deletion only when permitted', (tester) async {
     var opened = 0;
     var deleted = 0;
